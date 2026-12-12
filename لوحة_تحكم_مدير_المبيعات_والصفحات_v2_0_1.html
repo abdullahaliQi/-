@@ -1,0 +1,1782 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>لوحة تحكم مدير المبيعات والصفحات v2.0</title>
+
+  <!-- خط Cairo من Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Cairo', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#4f46e5',
+              600: '#4338ca',
+              700: '#3730a3',
+              900: '#1e1b4b',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Cairo', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .dark ::-webkit-scrollbar-thumb { background: #475569; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 min-h-screen pb-24 md:pb-10">
+
+  <!-- ========================================================= -->
+  <!-- الشريط العلوي الثابت (Top Header + Multi-Store Switcher) -->
+  <!-- ========================================================= -->
+  <header class="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-sm">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <!-- الشعار والعنوان -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-tight">مدير المبيعات والصفحات</h1>
+            <span class="px-1.5 py-0.5 text-[10px] font-extrabold rounded-md bg-brand-100 text-brand-700 dark:bg-brand-900/70 dark:text-brand-300">v2.0</span>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">نظام التشغيل الشامل للهاتف والتابلت</p>
+        </div>
+      </div>
+
+      <!-- مبدّل المتاجر + الوضع الليلي -->
+      <div class="flex items-center gap-2 flex-1 sm:flex-initial justify-end">
+        <div class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 max-w-[210px] sm:max-w-xs">
+          <select id="globalStoreSelect" onchange="changeActiveStore(this.value)" aria-label="تبديل المتجر النشط" class="bg-transparent text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 px-2 py-1 focus:outline-none truncate max-w-[155px] sm:max-w-[200px]">
+            <!-- يتم توليد الخيارات برمجياً -->
+          </select>
+          <button onclick="openStoreModal()" title="إدارة / إضافة متجر" class="p-1.5 rounded-lg bg-white dark:bg-slate-700 text-brand-600 dark:text-brand-300 shadow-sm hover:bg-brand-50 dark:hover:bg-slate-600 transition-colors shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+          </button>
+        </div>
+
+        <button onclick="toggleTheme()" aria-label="تبديل الوضع الليلي" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors shrink-0">
+          <svg class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+          <svg class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- شريط التبويبات العلوي للتابلت والكمبيوتر -->
+    <div class="hidden md:block border-t border-slate-100 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-900/50">
+      <nav id="desktopTabsNav" class="max-w-7xl mx-auto px-6 flex items-center gap-2 py-2 overflow-x-auto no-scrollbar"></nav>
+    </div>
+  </header>
+
+  <!-- ========================================================= -->
+  <!-- المحتوى الرئيسي -->
+  <!-- ========================================================= -->
+  <main class="max-w-7xl mx-auto px-3 sm:px-6 pt-5 space-y-6">
+
+    <!-- ======================================================= -->
+    <!-- التبويب 1: الخطة والتوازن (Plan & Balance) -->
+    <!-- ======================================================= -->
+    <section id="tab-plan" class="tab-section space-y-5">
+
+      <!-- 1. بوصلة التوازن الأسبوعي (40 ساعة) -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 dark:border-slate-800 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+              🧭 بوصلة التوازن الأسبوعي (40 ساعة)
+            </h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">حافظ على التوازن بين الدخل السريع ومستقبلك التقني</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="compassTotalBadge" class="px-3 py-1 rounded-xl text-xs font-extrabold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">0 / 40 ساعة</span>
+            <button onclick="resetWeeklyCompass()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors">تصفير الأسبوع</button>
+          </div>
+        </div>
+
+        <!-- تنبيه الفخ الذهبي -->
+        <div id="goldenTrapAlert" class="hidden p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs sm:text-sm font-bold flex items-center gap-2">
+          <span class="text-lg">⚠️</span>
+          <span>تنبيه الفخ الذهبي: تجاوزت 25 ساعة عمل! لا تدع العمل السريع يسرق وقت دراستك وتطورك في البرمجة.</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- مسار العمل والردود -->
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/80 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-bold text-slate-800 dark:text-slate-100">ساعات العمل والردود</span>
+              <span id="workHoursText" class="text-sm font-extrabold text-brand-600 dark:text-brand-400">0 / 25 ساعة</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+              <div id="workHoursBar" class="h-full bg-brand-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <span class="text-[11px] text-slate-500">الهدف: 20 - 25 ساعة</span>
+              <div class="flex items-center gap-1.5">
+                <button onclick="adjustHours('work', -1)" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold hover:bg-slate-100">-1</button>
+                <button onclick="adjustHours('work', 0.5)" class="px-2.5 py-1 rounded-lg bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800 text-xs font-bold">+0.5</button>
+                <button onclick="adjustHours('work', 1)" class="px-2.5 py-1 rounded-lg bg-brand-600 text-white text-xs font-bold hover:bg-brand-700">+1 ساعة</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- مسار المستقبل التقني -->
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/80 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-bold text-slate-800 dark:text-slate-100">المستقبل التقني (Java, SQL, English)</span>
+              <span id="techHoursText" class="text-sm font-extrabold text-emerald-600 dark:text-emerald-400">0 / 15 ساعة</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+              <div id="techHoursBar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <span class="text-[11px] text-slate-500">الهدف: 15 - 20 ساعة</span>
+              <div class="flex items-center gap-1.5">
+                <button onclick="adjustHours('tech', -1)" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold hover:bg-slate-100">-1</button>
+                <button onclick="adjustHours('tech', 0.5)" class="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold">+0.5</button>
+                <button onclick="adjustHours('tech', 1)" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700">+1 ساعة</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. خطة الـ 10 أيام الكاملة -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 dark:border-slate-800 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">📅 خطة الـ 10 أيام التنفيذية</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">من التأسيس على التابلت حتى بدء العمل مع أول عميلين</p>
+          </div>
+          <div class="text-left">
+            <span id="planOverallPct" class="text-xl font-extrabold text-brand-600 dark:text-brand-400">0%</span>
+            <p id="planOverallCount" class="text-[11px] text-slate-500">0 من 0 مهمة</p>
+          </div>
+        </div>
+        <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+          <div id="planOverallBar" class="h-full bg-brand-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+
+        <!-- المراحل والأيام (1 إلى 10) -->
+        <div class="space-y-2.5">
+          <div class="flex flex-wrap gap-1.5 text-[11px] font-bold">
+            <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">المرحلة 1 (1-4): التأسيس والأدوات</span>
+            <span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">المرحلة 2 (5-7): المحاكاة والاحتكاك</span>
+            <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">المرحلة 3 (8-10): اصطياد العملاء</span>
+          </div>
+          <div id="dayPillsContainer" class="flex gap-2 overflow-x-auto pb-1 no-scrollbar"></div>
+        </div>
+
+        <!-- مهام اليوم المحدد -->
+        <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 id="activeDayTitle" class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white"></h3>
+              <p id="activeDaySubtitle" class="text-xs text-slate-500 dark:text-slate-400"></p>
+            </div>
+            <button onclick="openTaskModal()" class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition-colors">+ مهمة مخصصة</button>
+          </div>
+
+          <div class="space-y-2.5">
+            <h4 class="text-xs font-extrabold text-brand-600 dark:text-brand-400 uppercase tracking-wide">المهام الأساسية</h4>
+            <div id="dayCoreTasks" class="space-y-2.5"></div>
+          </div>
+
+          <div class="space-y-2.5 pt-2">
+            <h4 class="text-xs font-extrabold text-amber-600 dark:text-amber-400 uppercase tracking-wide">مهام جانبية اختيارية</h4>
+            <div id="daySideTasks" class="space-y-2.5"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. سجل المتسوق الخفي (اليوم الثالث) -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 dark:border-slate-800 space-y-4">
+        <div class="flex items-center justify-between gap-2 cursor-pointer" onclick="toggleMysterySection()">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900 dark:text-white">🕵️ سجل المتسوق الخفي (اليوم الثالث)</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">سجّل سرعة رد الصفحات المحلية وانقل الضعيفة منها مباشرة إلى رادار العملاء</p>
+          </div>
+          <span id="mysteryToggleIcon" class="text-sm font-bold px-3 py-1 rounded-lg bg-slate-100 dark:bg-slate-800">عرض / إخفاء</span>
+        </div>
+
+        <div id="mysteryContent" class="hidden space-y-4 pt-3 border-t border-slate-100 dark:border-slate-800">
+          <form onsubmit="addMysteryEntry(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+            <input id="mysName" type="text" required placeholder="اسم الصفحة/المتجر" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm" />
+            <input id="mysSector" type="text" required placeholder="القطاع (ملابس، إلكترونيات...)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm" />
+            <input id="mysSpeed" type="number" required min="1" placeholder="سرعة الرد (بالدقائق)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm" />
+            <input id="mysMistake" type="text" required placeholder="الخطأ المرصود (مثلاً: رد جاف)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm" />
+            <input id="mysPhrase" type="text" placeholder="أقوى عبارة إقناع (اختياري)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm" />
+            <div class="sm:col-span-2 lg:col-span-5 flex justify-end">
+              <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">+ حفظ في السجل</button>
+            </div>
+          </form>
+          <div id="mysteryList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================= -->
+    <!-- التبويب 2: اصطياد العملاء (Prospecting CRM & WhatsApp) -->
+    <!-- ======================================================= -->
+    <section id="tab-prospects" class="tab-section hidden space-y-5">
+      <!-- مؤشرات Pipeline -->
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3">
+        <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+          <p class="text-[11px] text-slate-500 font-semibold">القائمة الذهبية (الهدف 30)</p>
+          <p id="kpiProsTotal" class="text-xl font-extrabold text-slate-900 dark:text-white mt-0.5">0 / 30</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+          <p class="text-[11px] text-slate-500 font-semibold">تم الإرسال</p>
+          <p id="kpiProsSent" class="text-xl font-extrabold text-blue-600 dark:text-blue-400 mt-0.5">0</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+          <p class="text-[11px] text-slate-500 font-semibold">متابعة 48 ساعة</p>
+          <p id="kpiProsFollow" class="text-xl font-extrabold text-amber-600 dark:text-amber-400 mt-0.5">0</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+          <p class="text-[11px] text-slate-500 font-semibold">فترة تجربة</p>
+          <p id="kpiProsTrial" class="text-xl font-extrabold text-purple-600 dark:text-purple-400 mt-0.5">0</p>
+        </div>
+        <div class="col-span-2 sm:col-span-1 bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-emerald-200 dark:border-emerald-900/60 shadow-sm">
+          <p class="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">عملاء فعليون</p>
+          <p id="kpiProsActive" class="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">0</p>
+        </div>
+      </div>
+
+      <!-- اسم المستخدم في رسائل العرض + نموذج إضافة عميل محتمل -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 dark:border-slate-800 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900 dark:text-white">🎯 إضافة صفحة مستهدفة جديدة</h2>
+            <p class="text-xs text-slate-500">يتم توليد رسالة العرض والمتابعة تلقائياً باسمك ومشكلة الصفحة</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="text-xs font-bold text-slate-600 dark:text-slate-300">اسمك في الرسائل:</label>
+            <input id="userProfileName" type="text" oninput="updateUserName(this.value)" placeholder="اكتب اسمك هنا" class="w-36 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold" />
+          </div>
+        </div>
+
+        <form onsubmit="addProspect(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <input id="prosName" type="text" required placeholder="اسم الصفحة / المتجر" class="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          <input id="prosNiche" type="text" required placeholder="المجال (إلكترونيات، عيادة...)" class="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          <input id="prosPhone" type="tel" required placeholder="رقم الواتساب (مع مفتاح الدولة)" class="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          <select id="prosPlatform" class="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
+            <option value="فيسبوك">فيسبوك</option>
+            <option value="إنستغرام">إنستغرام</option>
+            <option value="تيك توك">تيك توك</option>
+          </select>
+          <input id="prosIssue" type="text" required placeholder="المشكلة المرصودة (مثلاً: 15 تعليق بدون رد)" class="sm:col-span-2 lg:col-span-4 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          <button type="submit" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold transition-colors">+ إضافة للرادار</button>
+        </form>
+      </div>
+
+      <!-- بحث وفلترة + قائمة العملاء المحتملين -->
+      <div class="space-y-3">
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <input id="prosSearch" type="text" oninput="renderProspects()" placeholder="ابحث باسم الصفحة أو المجال..." class="flex-1 px-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm" />
+          <div id="prosStatusFilters" class="flex gap-1.5 overflow-x-auto no-scrollbar py-0.5"></div>
+        </div>
+        <div id="prospectsList" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- ======================================================= -->
+    <!-- التبويب 3: الردود والمتابعة (Replies & 24h Queue) -->
+    <!-- ======================================================= -->
+    <section id="tab-replies" class="tab-section hidden space-y-5">
+      <!-- مبدّل فرعي بين طابور 24 ساعة ومكتبة الردود -->
+      <div class="bg-white dark:bg-slate-900 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-800 grid grid-cols-2 gap-1.5 max-w-md">
+        <button id="subBtnQueue" onclick="switchRepliesSub('queue')" class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition-colors flex items-center justify-center gap-2">
+          <span>⏳ طابور المترددين (24 ساعة)</span>
+          <span id="queueOverdueBadge" class="hidden px-2 py-0.5 text-[10px] rounded-full bg-orange-500 text-white">0</span>
+        </button>
+        <button id="subBtnLib" onclick="switchRepliesSub('library')" class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition-colors">
+          💬 مكتبة الردود والاعتراضات
+        </button>
+      </div>
+
+      <!-- أ) طابور استرجاع المترددين (24 ساعة) -->
+      <div id="subview-queue" class="space-y-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 dark:border-slate-800 space-y-3">
+          <h3 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">إضافة زبون متردد للمتابعة</h3>
+          <form onsubmit="addFollowupLead(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <input id="leadName" type="text" required placeholder="اسم الزبون" class="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+            <input id="leadProduct" type="text" required placeholder="المنتج / الخدمة" class="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+            <input id="leadPrice" type="number" min="0" step="any" placeholder="السعر المعروض" class="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+            <select id="leadStore" class="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"></select>
+            <select id="leadTiming" class="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
+              <option value="24">بعد 24 ساعة (افتراضي)</option>
+              <option value="12">بعد 12 ساعة</option>
+              <option value="48">بعد 48 ساعة</option>
+              <option value="0">فوري / للتجربة الآن</option>
+            </select>
+            <div class="sm:col-span-2 lg:col-span-5 flex justify-end">
+              <button type="submit" class="px-5 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-bold transition-colors">+ إضافة للطابور</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="followupQueueList" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+      </div>
+
+      <!-- ب) مكتبة الردود والاعتراضات -->
+      <div id="subview-library" class="hidden space-y-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 dark:border-slate-800 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <input id="replySearch" type="text" oninput="renderReplies()" placeholder="ابحث في الردود (السعر، غالي، توصيل، عيادة)..." class="flex-1 min-w-[200px] px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+            <button onclick="openReplyModal()" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-bold">+ إضافة قالب رد</button>
+          </div>
+          <div id="replyCatFilters" class="flex flex-wrap gap-1.5"></div>
+        </div>
+        <div id="repliesGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+      </div>
+    </section>
+
+    <!-- ======================================================= -->
+    <!-- التبويب 4: الطلبات والتقارير (Orders Mini-CRM) -->
+    <!-- ======================================================= -->
+    <section id="tab-orders" class="tab-section hidden space-y-5">
+      <!-- بطاقات KPI -->
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3">
+        <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+          <p class="text-[11px] text-slate-500 font-semibold">إجمالي الطلبات</p>
+          <p id="ordKpiTotal" class="text-xl font-extrabold mt-0.5">0</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-emerald-200 dark:border-emerald-900/60 shadow-sm">
+          <p class="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">مبيعات واصلة</p>
+          <p id="ordKpiDelivered" class="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">0</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-amber-200 dark:border-amber-900/60 shadow-sm">
+          <p class="text-[11px] text-amber-600 dark:text-amber-400 font-semibold">قيد التوصيل</p>
+          <p id="ordKpiPending" class="text-xl font-extrabold text-amber-600 dark:text-amber-400 mt-0.5">0</p>
+        </div>
+        <div id="ordReturnCard" class="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+          <p class="text-[11px] text-slate-500 font-semibold">نسبة الراجع</p>
+          <p id="ordKpiReturn" class="text-xl font-extrabold mt-0.5">0%</p>
+        </div>
+        <div class="col-span-2 sm:col-span-1 bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-brand-200 dark:border-brand-900/60 shadow-sm">
+          <p class="text-[11px] text-brand-600 dark:text-brand-400 font-semibold">عمولتك التقديرية</p>
+          <p id="ordKpiCommission" class="text-xl font-extrabold text-brand-600 dark:text-brand-400 mt-0.5">$0</p>
+        </div>
+      </div>
+
+      <!-- شريط الأدوات: تصدير CSV + مولّد التقرير الأسبوعي -->
+      <div class="flex flex-wrap gap-2.5">
+        <button onclick="exportOrdersCSV()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm transition-colors">📥 تصدير CSV لـ Google Sheets</button>
+        <button onclick="openWeeklyReportModal()" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-bold shadow-sm transition-colors">📊 توليد التقرير الأسبوعي (5 أسطر)</button>
+      </div>
+
+      <!-- نموذج إضافة طلب سريع -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 dark:border-slate-800">
+        <h3 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white mb-3">تسجيل طلب جديد</h3>
+        <form id="orderForm" onsubmit="addOrder(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <input id="ordDate" type="date" required class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          <select id="ordStore" required class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"></select>
+          <input id="ordCustomer" type="text" required placeholder="اسم الزبون" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          <input id="ordPhone" type="tel" required placeholder="رقم الهاتف" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          <input id="ordGov" type="text" required placeholder="المحافظة" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          <input id="ordArea" type="text" required placeholder="المنطقة / أقرب نقطة دالة" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          <input id="ordItem" type="text" required placeholder="المنتج / الخدمة" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          <input id="ordPrice" type="number" required min="0" step="any" oninput="calcOrderFormTotal()" placeholder="السعر" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          <input id="ordDelivery" type="number" required min="0" step="any" value="5" oninput="calcOrderFormTotal()" placeholder="التوصيل" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          <div class="flex gap-2">
+            <input id="ordTotal" type="number" readonly placeholder="الإجمالي" class="w-1/2 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-sm font-extrabold text-brand-600 dark:text-brand-400" />
+            <select id="ordStatus" class="w-1/2 px-2 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+              <option value="قيد التوصيل">قيد التوصيل</option>
+              <option value="واصل">واصل</option>
+              <option value="راجع">راجع</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2 lg:col-span-5 flex justify-end">
+            <button type="submit" class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold">+ حفظ الطلب</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- سجل الطلبات -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 dark:border-slate-800 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <input id="ordSearch" type="text" oninput="renderOrders()" placeholder="ابحث باسم الزبون، الهاتف، أو المنتج..." class="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          <div id="ordStatusFilters" class="flex gap-1.5 overflow-x-auto no-scrollbar"></div>
+        </div>
+
+        <div class="hidden md:block overflow-x-auto">
+          <table class="w-full text-sm text-right">
+            <thead class="text-xs text-slate-500 bg-slate-50 dark:bg-slate-800/60">
+              <tr>
+                <th class="p-3 rounded-r-xl">التاريخ</th>
+                <th class="p-3">المتجر</th>
+                <th class="p-3">الزبون والهاتف</th>
+                <th class="p-3">العنوان</th>
+                <th class="p-3">المنتج</th>
+                <th class="p-3">الإجمالي</th>
+                <th class="p-3">الحالة</th>
+                <th class="p-3 rounded-l-xl">حذف</th>
+              </tr>
+            </thead>
+            <tbody id="ordersTableBody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+          </table>
+        </div>
+        <div id="ordersMobileList" class="md:hidden space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- ======================================================= -->
+    <!-- التبويب 5: المالية والأدوات (Finance, Stores, Tools) -->
+    <!-- ======================================================= -->
+    <section id="tab-finance" class="tab-section hidden space-y-5">
+
+      <!-- 1. هدف اللابتوب والمحفظة المالية -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 dark:border-slate-800 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">💻 هدف اللابتوب والمحفظة المالية (60 / 30 / 10)</h2>
+            <p class="text-xs text-slate-500">كل مبلغ تستلمه يُقسم تلقائياً: 60% للابتوب، 30% مصاريفك، 10% طوارئ</p>
+          </div>
+          <!-- مبدّل العملة وسعر الصرف -->
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1">
+              <button id="currUsdBtn" onclick="setCurrency('USD')" class="px-3 py-1 rounded-lg text-xs font-extrabold transition-colors">USD ($)</button>
+              <button id="currIqdBtn" onclick="setCurrency('IQD')" class="px-3 py-1 rounded-lg text-xs font-extrabold transition-colors">IQD (د.ع)</button>
+            </div>
+            <div class="flex items-center gap-1 text-xs bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
+              <span class="text-slate-500">1$ =</span>
+              <input id="exchangeRateInput" type="number" min="100" onchange="updateExchangeRate(this.value)" class="w-16 bg-transparent font-bold text-center focus:outline-none" />
+              <span class="text-slate-500">د.ع</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- بطاقة هدف اللابتوب -->
+        <div class="p-4 rounded-2xl bg-gradient-to-l from-brand-600 to-indigo-700 text-white space-y-3 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p class="text-xs text-indigo-100 font-semibold">شريط تقدم شراء اللابتوب</p>
+              <div class="flex items-baseline gap-2 mt-0.5">
+                <span id="laptopSavedDisplay" class="text-2xl font-extrabold">$0</span>
+                <span class="text-xs text-indigo-200">من هدف</span>
+                <button onclick="editLaptopGoal()" class="text-xs font-extrabold underline decoration-dashed hover:text-white" id="laptopGoalDisplay">$400</button>
+              </div>
+            </div>
+            <div class="text-left">
+              <span id="laptopPctDisplay" class="text-2xl font-extrabold">0%</span>
+              <p id="laptopRemainingDisplay" class="text-[11px] text-indigo-100">متبقي: $400</p>
+            </div>
+          </div>
+          <div class="w-full h-3 bg-indigo-950/50 rounded-full overflow-hidden">
+            <div id="laptopProgressBar" class="h-full bg-emerald-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- بطاقات التقسيم 60 / 30 / 10 -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/60">
+            <p class="text-xs font-bold text-emerald-700 dark:text-emerald-400">60% ادخار اللابتوب</p>
+            <p id="bucketLaptop" class="text-xl font-extrabold text-emerald-700 dark:text-emerald-300 mt-1">$0</p>
+          </div>
+          <div class="p-3.5 rounded-xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/60">
+            <p class="text-xs font-bold text-blue-700 dark:text-blue-400">30% مصاريف شخصية</p>
+            <p id="bucketPersonal" class="text-xl font-extrabold text-blue-700 dark:text-blue-300 mt-1">$0</p>
+          </div>
+          <div class="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60">
+            <p class="text-xs font-bold text-amber-700 dark:text-amber-400">10% صندوق الطوارئ</p>
+            <p id="bucketEmergency" class="text-xl font-extrabold text-amber-700 dark:text-amber-300 mt-1">$0</p>
+          </div>
+        </div>
+
+        <!-- تسجيل دخل جديد -->
+        <form onsubmit="addIncome(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 pt-2">
+          <input id="incAmount" type="number" required min="1" step="any" placeholder="المبلغ بالدولار ($)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          <input id="incSource" type="text" required placeholder="المصدر / اسم المتجر" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          <select id="incType" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
+            <option value="راتب">راتب</option>
+            <option value="عمولة">عمولة مبيعات</option>
+          </select>
+          <input id="incDate" type="date" required class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold">+ تسجيل دخل</button>
+        </form>
+
+        <div id="incomeLogList" class="space-y-2"></div>
+      </div>
+
+      <!-- 2. إدارة المتاجر -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 dark:border-slate-800 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900 dark:text-white">🏪 إدارة المتاجر والصفحات</h2>
+            <p class="text-xs text-slate-500">أضف متاجرك وحدد الراتب والعمولة لكل متجر</p>
+          </div>
+          <button onclick="openStoreModal()" class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">+ متجر جديد</button>
+        </div>
+        <div id="storesManagerList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      </div>
+
+      <!-- 3. مركز الاختصارات السريعة -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 dark:border-slate-800 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900 dark:text-white">⚡ مركز الاختصارات السريعة</h2>
+            <p class="text-xs text-slate-500">افتح أدواتك الأساسية بضغطة واحدة</p>
+          </div>
+          <button onclick="openShortcutModal()" class="px-3.5 py-2 rounded-xl bg-slate-800 dark:bg-slate-700 text-white text-xs font-bold">+ اختصار مخصص</button>
+        </div>
+        <div id="shortcutsGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5"></div>
+      </div>
+
+      <!-- 4. الحفظ والمزامنة بين الهاتف والتابلت -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 dark:border-slate-800 space-y-4">
+        <h2 class="text-base font-extrabold text-slate-900 dark:text-white">🔄 الحفظ والمزامنة بين الهاتف والتابلت</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
+            <h3 class="text-xs font-extrabold">المزامنة عبر ملف (JSON)</h3>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="exportBackupJSON()" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold">تصدير ملف JSON</button>
+              <label class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 text-xs font-bold cursor-pointer">
+                استيراد ملف JSON
+                <input type="file" accept=".json" onchange="importBackupJSON(event)" class="hidden" />
+              </label>
+            </div>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2.5">
+            <h3 class="text-xs font-extrabold">المزامنة السريعة كنص (عبر واتساب/الملاحظات)</h3>
+            <div class="flex gap-2">
+              <button onclick="copyBackupText()" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">نسخ نص البيانات</button>
+              <button onclick="restoreBackupText()" class="px-3.5 py-2 rounded-xl bg-slate-800 dark:bg-brand-600 text-white text-xs font-bold">استعادة النص</button>
+            </div>
+            <textarea id="backupPasteArea" rows="2" placeholder="ألصق نص النسخة الاحتياطية هنا..." class="w-full p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs"></textarea>
+          </div>
+        </div>
+        <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+          <span class="text-xs text-slate-500">إعادة ضبط جميع البيانات التجريبية للافتراضي</span>
+          <button onclick="confirmResetApp()" class="px-4 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800 text-xs font-bold">إعادة ضبط</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- الشريط السفلي للهواتف -->
+  <nav id="mobileBottomNav" class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-1.5 py-1.5 grid grid-cols-5 gap-1 shadow-lg"></nav>
+
+  <!-- ========================================================= -->
+  <!-- النوافذ المنبثقة (Modals) -->
+  <!-- ========================================================= -->
+
+  <!-- Modal: إضافة مهمة مخصصة -->
+  <div id="taskModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-5 shadow-xl border border-slate-200 dark:border-slate-800 space-y-4">
+      <h3 class="text-base font-extrabold">إضافة مهمة مخصصة لليوم المحدد</h3>
+      <form onsubmit="saveCustomTask(event)" class="space-y-3">
+        <input id="newTaskTitle" type="text" required placeholder="عنوان المهمة" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+        <div class="grid grid-cols-2 gap-2.5">
+          <input id="newTaskMin" type="number" min="5" value="30" required placeholder="المدة بالدقائق" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          <select id="newTaskType" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
+            <option value="core">مهمة أساسية</option>
+            <option value="side">مهمة جانبية</option>
+          </select>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('taskModal')" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">إلغاء</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold">حفظ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: إضافة/تعديل رد -->
+  <div id="replyModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-5 shadow-xl border border-slate-200 dark:border-slate-800 space-y-4">
+      <h3 id="replyModalHeading" class="text-base font-extrabold">إضافة قالب رد</h3>
+      <form onsubmit="saveReply(event)" class="space-y-3">
+        <input type="hidden" id="editReplyId" />
+        <input id="repTitle" type="text" required placeholder="عنوان الرد" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+        <div class="grid grid-cols-2 gap-2.5">
+          <select id="repCat" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
+            <option value="ترحيب">ترحيب</option>
+            <option value="السعر والإغلاق">السعر والإغلاق</option>
+            <option value="اعتراضات">اعتراضات</option>
+            <option value="تثبيت وطلب">تثبيت وطلب</option>
+            <option value="إلكترونيات">إلكترونيات</option>
+            <option value="عيادات">عيادات</option>
+          </select>
+          <select id="repStore" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"></select>
+        </div>
+        <textarea id="repText" rows="4" required placeholder="نص الرد..." class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"></textarea>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('replyModal')" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">إلغاء</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold">حفظ الرد</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: مولّد التقرير الأسبوعي (5 أسطر) -->
+  <div id="weeklyReportModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-5 shadow-xl border border-slate-200 dark:border-slate-800 space-y-4">
+      <h3 class="text-base font-extrabold">📊 مولّد التقرير الأسبوعي (5 أسطر)</h3>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div>
+          <label class="block text-[11px] font-bold mb-1">إجمالي الرسائل الأسبوعية</label>
+          <input id="wrMessages" type="number" min="1" value="120" oninput="updateWeeklyReportPreview()" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold mb-1">أكثر منتج مطلوب وغير متوفر</label>
+          <input id="wrMissing" type="text" value="سماعة AirPods Pro" oninput="updateWeeklyReportPreview()" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold mb-1">أبرز اعتراض من الزبائن</label>
+          <input id="wrObjection" type="text" value="كلفة التوصيل للمحافظات" oninput="updateWeeklyReportPreview()" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+        </div>
+      </div>
+      <textarea id="wrPreview" rows="6" readonly class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm leading-relaxed"></textarea>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('weeklyReportModal')" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">إغلاق</button>
+        <button onclick="copyWeeklyReportText()" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold">نسخ التقرير الجاهز</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: إضافة/تعديل متجر -->
+  <div id="storeModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-5 shadow-xl border border-slate-200 dark:border-slate-800 space-y-4">
+      <h3 id="storeModalHeading" class="text-base font-extrabold">إضافة متجر جديد</h3>
+      <form onsubmit="saveStore(event)" class="space-y-3">
+        <input type="hidden" id="editStoreId" />
+        <input id="stName" type="text" required placeholder="اسم المتجر / الصفحة" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+        <input id="stNiche" type="text" required placeholder="التخصص (إلكترونيات، عيادة...)" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-bold mb-1">الراتب الشهري ($)</label>
+            <input id="stSalary" type="number" min="0" value="100" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold mb-1">العمولة لكل طلب واصل ($)</label>
+            <input id="stComm" type="number" min="0" step="0.1" value="1" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('storeModal')" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">إلغاء</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold">حفظ المتجر</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: إضافة اختصار -->
+  <div id="shortcutModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-5 shadow-xl border border-slate-200 dark:border-slate-800 space-y-4">
+      <h3 class="text-base font-extrabold">إضافة اختصار مخصص</h3>
+      <form onsubmit="saveShortcut(event)" class="space-y-3">
+        <input id="scName" type="text" required placeholder="اسم الاختصار" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+        <input id="scUrl" type="url" required placeholder="الرابط https://..." class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm" />
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('shortcutModal')" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">إلغاء</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold">إضافة</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: تعديل هدف اللابتوب -->
+  <div id="goalModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-xs w-full p-5 shadow-xl border border-slate-200 dark:border-slate-800 space-y-4">
+      <h3 class="text-base font-extrabold">تعديل هدف اللابتوب ($)</h3>
+      <form onsubmit="saveLaptopGoal(event)" class="space-y-3">
+        <input id="newGoalInput" type="number" min="50" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold" />
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeModal('goalModal')" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">إلغاء</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold">حفظ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: تأكيد عام (بديل confirm) -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-5 shadow-xl border border-slate-200 dark:border-slate-800 space-y-4">
+      <h3 id="confirmTitle" class="text-base font-extrabold">تأكيد</h3>
+      <p id="confirmMsg" class="text-sm text-slate-600 dark:text-slate-300"></p>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('confirmModal')" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">إلغاء</button>
+        <button id="confirmOkBtn" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold">تأكيد</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- إشعار Toast عائم -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs sm:text-sm font-bold shadow-xl"></div>
+
+  <!-- ========================================================= -->
+  <!-- منطق التطبيق الكامل (JavaScript) -->
+  <!-- ========================================================= -->
+  <script>
+    const STORAGE_KEY = 'sales_dashboard_v2_data';
+
+    function getDefaultState() {
+      const today = new Date().toISOString().split('T')[0];
+      const now = Date.now();
+      return {
+        darkMode: false,
+        userName: 'أحمد',
+        activeStoreId: 'all',
+        currency: 'USD',
+        exchangeRate: 1500,
+        laptopGoalUsd: 400,
+        compass: { work: 8, tech: 6 },
+        stores: [
+          { id: 'st_tech', name: 'متجر تيك زون (إلكترونيات)', niche: 'إلكترونيات', salary: 120, commission: 1.5 },
+          { id: 'st_dental', name: 'عيادة الابتسامة (أسنان)', niche: 'عيادات', salary: 100, commission: 2 }
+        ],
+        days: [
+          { id: 1, phase: 1, title: 'اليوم 1: التأسيس وتجهيز الأدوات', subtitle: '3.5 ساعات | التطبيقات، الهوية الرقمية، وتقسيم الشاشة', tasks: [
+            { id: 'd1_1', type: 'core', title: 'تنصيب Meta Business Suite و Google Sheets و WhatsApp Business', min: 30, done: false },
+            { id: 'd1_2', type: 'core', title: 'تحديث صورتك واسمك الحقيقي على واتساب وفيسبوك ليكونا رسميين', min: 30, done: false },
+            { id: 'd1_3', type: 'core', title: 'إنشاء صفحة فيسبوك وإنستغرام تجريبيين وربطهما كبيئة تدريب', min: 60, done: false },
+            { id: 'd1_4', type: 'core', title: 'تفعيل تقسيم الشاشة (Split Screen) على التابلت بين الرسائل والجداول', min: 90, done: false },
+            { id: 'd1_s1', type: 'side', title: 'حفظ 10 مصطلحات إنجليزية (Inbox, Lead, Conversion Rate, COD)', min: 20, done: false }
+          ]},
+          { id: 2, phase: 1, title: 'اليوم 2: هندسة الردود والأتمتة', subtitle: '4 ساعات | الرد التلقائي، 5 تصنيفات، و12 رداً محفوظاً', tasks: [
+            { id: 'd2_1', type: 'core', title: 'ضبط رسالة الترحيب التلقائية ورسالة خارج أوقات العمل', min: 45, done: false },
+            { id: 'd2_2', type: 'core', title: 'إعداد قائمة الأسئلة الشائعة (FAQs) كأزرار جاهزة', min: 45, done: false },
+            { id: 'd2_3', type: 'core', title: 'إنشاء 5 تصنيفات ملونة (مهتم، بانتظار التأكيد، تم التثبيت، راجع، متابعة 24 ساعة)', min: 30, done: false },
+            { id: 'd2_4', type: 'core', title: 'كتابة وحفظ 12 رداً جاهزاً بصيغة (القيمة + السعر + سؤال إغلاق)', min: 120, done: false },
+            { id: 'd2_s1', type: 'side', title: 'ضبط اختصارات لوحة المفاتيح لنموذج أخذ العنوان بحرفين', min: 20, done: false }
+          ]},
+          { id: 3, phase: 1, title: 'اليوم 3: المتسوق الخفي ودليل الاعتراضات', subtitle: '4 ساعات | اختبار 12 متجراً وبناء دليل الاعتراضات', tasks: [
+            { id: 'd3_1', type: 'core', title: 'مراسلة 12 صفحة محلية نشطة كزبون وتوثيق سرعة وجودة الرد في سجل المتسوق الخفي', min: 120, done: false },
+            { id: 'd3_2', type: 'core', title: 'تحليل أخطاء الصفحات الضعيفة واستخراج أقوى 5 عبارات إقناع', min: 60, done: false },
+            { id: 'd3_3', type: 'core', title: 'بناء دليل الاعتراضات لـ 6 مواقف صعبة (غالي، سأفكر، خصم، تأخر توصيل...)', min: 60, done: false },
+            { id: 'd3_s1', type: 'side', title: 'نقل الصفحات الضعيفة من سجل المتسوق الخفي إلى رادار العملاء', min: 15, done: false }
+          ]},
+          { id: 4, phase: 1, title: 'اليوم 4: حقيبة العرض وجدول Google Sheets', subtitle: '4 ساعات | بناء Demo Kit والتقرير الأسبوعي', tasks: [
+            { id: 'd4_1', type: 'core', title: 'بناء جدول طلبات في Google Sheets بـ 10 أعمدة ومعادلات SUM/SUMIF/COUNTIF', min: 120, done: false },
+            { id: 'd4_2', type: 'core', title: 'تعبئة الجدول بـ 15 طلباً افتراضياً والتأكد من عمل المعادلات', min: 60, done: false },
+            { id: 'd4_3', type: 'core', title: 'أخذ لقطات شاشة أنيقة للجدول والتقرير الأسبوعي كحقيبة عرض (Demo Kit)', min: 60, done: false },
+            { id: 'd4_s1', type: 'side', title: 'مراجعة 45 دقيقة في Java أو SQL للحفاظ على مسارك التقني', min: 45, done: false }
+          ]},
+          { id: 5, phase: 2, title: 'اليوم 5: تمرين الضغط والصوت', subtitle: '3.5 ساعات | محاكاة 15 طلباً متتالياً ونص المكالمة', tasks: [
+            { id: 'd5_1', type: 'core', title: 'تمرين الضغط: تسجيل 15 طلباً عشوائياً خلال 20 دقيقة بدقة 100% عبر تقسيم الشاشة', min: 90, done: false },
+            { id: 'd5_2', type: 'core', title: 'كتابة وتسجيل صوتي لنص تعريفي من 60 ثانية للمكالمة الأولى مع صاحب الصفحة', min: 60, done: false },
+            { id: 'd5_s1', type: 'side', title: 'التدرب على التبديل بين نبرة المتاجر الودودة ونبرة العيادات الرسمية', min: 30, done: false }
+          ]},
+          { id: 6, phase: 2, title: 'اليوم 6: التطبيق الميداني المصغّر (1/2)', subtitle: '4 ساعات | تجربة حقيقية مع صفحة معارف أو محاكاة مكثفة', tasks: [
+            { id: 'd6_1', type: 'core', title: 'إدارة رسائل صفحة أحد المعارف مجاناً ليومين (أو محاكاة 20 محادثة بيعية كاملة)', min: 180, done: false },
+            { id: 'd6_2', type: 'core', title: 'توثيق الطلبات في الجدول وتطبيق نظام التصنيفات (Labels)', min: 60, done: false }
+          ]},
+          { id: 7, phase: 2, title: 'اليوم 7: التطبيق الميداني والتقييم (2/2)', subtitle: '4 ساعات | متابعة المترددين والتقاط صور الإثبات', tasks: [
+            { id: 'd7_1', type: 'core', title: 'إرسال رسائل متابعة 24 ساعة لجميع المترددين من اليوم السادس', min: 90, done: false },
+            { id: 'd7_2', type: 'core', title: 'التقاط صور شاشة لسرعة الرد وتنظيم الجدول (مع إخفاء بيانات الزبائن) كدليل عملي', min: 60, done: false },
+            { id: 'd7_s1', type: 'side', title: 'تحديث سجل التوازن الأسبوعي ومراجعة ساعات Java/SQL', min: 30, done: false }
+          ]},
+          { id: 8, phase: 3, title: 'اليوم 8: بناء القائمة الذهبية (30 صفحة)', subtitle: '4 ساعات | Meta Ad Library واصطياد إشارات النزيف', tasks: [
+            { id: 'd8_1', type: 'core', title: 'الدخول إلى مكتبة إعلانات ميتا وفحص الإعلانات الممولة في مدينتك', min: 120, done: false },
+            { id: 'd8_2', type: 'core', title: 'إدخال 30 صفحة تعاني من تأخر الرد في تبويب "اصطياد العملاء" مع رقم الواتساب والمشكلة', min: 120, done: false }
+          ]},
+          { id: 9, phase: 3, title: 'اليوم 9: الإطلاق الأول (15 صفحة)', subtitle: '3.5 ساعات | المراسلة بين 10:00 صباحاً و 1:00 ظهراً', tasks: [
+            { id: 'd9_1', type: 'core', title: 'إرسال رسائل العرض المخصصة لأول 15 صفحة عبر واتساب مع صور حقيبة العرض', min: 150, done: false },
+            { id: 'd9_2', type: 'core', title: 'الرد الفوري والاحترافي على أي استفسار أو مكالمة من أصحاب الصفحات', min: 60, done: false }
+          ]},
+          { id: 10, phase: 3, title: 'اليوم 10: الإطلاق الثاني وبدء التجربة', subtitle: '3.5 ساعات | متابعة أمس + مراسلة الـ 15 صفحة المتبقية', tasks: [
+            { id: 'd10_1', type: 'core', title: 'إرسال رسالة المتابعة للصفحات التي قرأت رسالة أمس ولم ترد', min: 60, done: false },
+            { id: 'd10_2', type: 'core', title: 'مراسلة الـ 15 صفحة المتبقية صباحاً والاتفاق مع أول عميلين على تجربة 3 أيام', min: 150, done: false }
+          ]}
+        ],
+        mysteryLog: [
+          { id: 'm1', name: 'متجر أناقة بغداد', sector: 'ملابس', speed: 140, mistake: 'تأخر ساعتين ورد بكلمة "25 ألف" فقط', phrase: 'لا يوجد' }
+        ],
+        prospects: [
+          { id: 'p1', name: 'متجر سمارت تك', niche: 'إلكترونيات', phone: '9647701234567', platform: 'فيسبوك', issue: '18 تعليقاً يسألون عن السعر بدون رد منذ 4 ساعات', status: 'لم يُراسل', msgType: 'initial' },
+          { id: 'p2', name: 'مركز النور للأسنان', niche: 'عيادات', phone: '9647809876543', platform: 'إنستغرام', issue: 'تأخر الرد على الخاص أكثر من 3 ساعات في إعلان تبييض الأسنان', status: 'تم الإرسال', msgType: 'followup' }
+        ],
+        followupQueue: [
+          { id: 'fq1', name: 'علي محمود', product: 'ساعة ذكية Ultra 2', price: 35, storeId: 'st_tech', dueAt: now - 3600000 }, // جاهز الآن
+          { id: 'fq2', name: 'زينب حسن', product: 'جلسة تنظيف وتبييض أسنان', price: 50, storeId: 'st_dental', dueAt: now + 18 * 3600000 } // قادم
+        ],
+        replies: [
+          { id: 'r1', storeId: 'all', category: 'ترحيب', title: 'ترحيب فوري ودود', text: 'أهلاً بك أستاذ/ة، نورتنا! كيف نقدر نساعدك اليوم؟ يسعدنا الإجابة على جميع استفساراتك.' },
+          { id: 'r2', storeId: 'all', category: 'السعر والإغلاق', title: 'معادلة القيمة + السعر + الإغلاق', text: 'أهلاً بك! هذا المنتج يتميز بـ [أهم ميزة وضمان]، وسعره حالياً [السعر] والتوصيل [كلفة التوصيل]. متوفر باللونين [لون 1] و[لون 2]، أي لون تحب نثبتلك؟' },
+          { id: 'r3', storeId: 'all', category: 'تثبيت وطلب', title: 'نموذج أخذ العنوان الصارم', text: 'تدلل! لتثبيت طلبك وتجنب أي تأخير يرجى إرسال:\n- الاسم الكامل:\n- رقم هاتف شغال (ورقم بديل إن وجد):\n- المحافظة والمنطقة مع أقرب نقطة دالة:\n- الصنف واللون/القياس:' },
+          { id: 'r4', storeId: 'all', category: 'تثبيت وطلب', title: 'تفاصيل التوصيل وسياسة الاستبدال', text: 'التوصيل متوفر لجميع المحافظات خلال 24-48 ساعة، مع إمكانية الفحص عند الاستلام والاستبدال خلال 3 أيام في حال وجود أي خلل مصنعي.' },
+          { id: 'r5', storeId: 'all', category: 'اعتراضات', title: 'اعتراض: السعر غالي', text: 'نحترم رأيك تماماً! السعر يعكس الجودة الأصلية والضمان الحقيقي حتى ما تضطر تشتري مرتين، ومع ذلك نقدم لك خدمة الفحص قبل الدفع. تحب نحجزلك قطعة قبل انتهاء العرض؟' },
+          { id: 'r6', storeId: 'all', category: 'اعتراضات', title: 'اعتراض: سأفكر وأرجعلكم', text: 'خذ راحتك بالكامل أستاذنا! فقط حبيت أنبهك أن الكمية المتبقية محدودة جداً. إذا عندك أي استفسار بخصوص المواصفات أو الاستخدام أنا حاضر أساعدك الآن.' },
+          { id: 'r7', storeId: 'all', category: 'اعتراضات', title: 'اعتراض: أريد خصم', text: 'أسعارنا مخفضة أصلاً ومنافسة جداً مقارنة بالجودة، لكن تدلل إذا أخذت قطعتين يكون التوصيل مجاني بالكامل! تحب نضيفلك قطعة ثانية؟' },
+          { id: 'r8', storeId: 'all', category: 'اعتراضات', title: 'اعتراض: تأخر التوصيل', text: 'حقك علينا تماماً، نعتذر جداً عن هذا التأخير غير المقصود. سأتابع شحنتك بنفسي الآن مع شركة التوصيل وأرجعلك بخبر أكيد خلال دقائق.' },
+          { id: 'r9', storeId: 'all', category: 'اعتراضات', title: 'امتصاص غضب زبون منزعج', text: 'أستاذنا العزيز، رضاك هو أولويتنا الأولى وحقك محفوظ بالكامل. نعتذر عن أي إزعاج حصل، تفضل أخبرني بالتفاصيل وسأحل الموضوع لك فوراً وبما يرضيك.' },
+          { id: 'r10', storeId: 'st_tech', category: 'إلكترونيات', title: 'ضمان ومواصفات الأجهزة (تيك زون)', text: 'الجهاز أصلي 100% مع ضمان حقيقي لمدة 6 أشهر ضد العيوب المصنعية، ويأتي بكامل ملحقاته الأصلية. هل استخدامك له يومي أم للألعاب والعمل الثقيل لأرشح لك الأنسب؟' },
+          { id: 'r11', storeId: 'st_tech', category: 'إلكترونيات', title: 'إغلاق بيع إكسسوارات (تيك زون)', text: 'السماعة تدعم عزل الضوضاء وبطاريتها تدوم 24 ساعة متواصلة، سعرها 25$ فقط مع توصيل سريع. تحب نثبتلك قطعة اليوم؟' },
+          { id: 'r12', storeId: 'st_dental', category: 'عيادات', title: 'حجز موعد واستشارة (عيادة الابتسامة)', text: 'أهلاً بك في عيادة الابتسامة! الكشف الأولي مع خطة العلاج متاح بأحدث الأجهزة وبإشراف أطباء اختصاص. هل تفضل حجز موعدك في الفترة الصباحية أم المسائية؟' }
+        ],
+        orders: [
+          { id: 'o1', date: today, storeId: 'st_tech', customer: 'مصطفى كامل', phone: '07701112233', gov: 'البصرة', area: 'العشار - قرب السوق', item: 'سماعة بلوتوث Pro', price: 25, delivery: 5, total: 30, status: 'واصل' },
+          { id: 'o2', date: today, storeId: 'st_tech', customer: 'نور الهدى', phone: '07804445566', gov: 'بغداد', area: 'المنصور - شارع 14', item: 'ساعة ذكية Ultra', price: 35, delivery: 5, total: 40, status: 'قيد التوصيل' },
+          { id: 'o3', date: today, storeId: 'st_tech', customer: 'كرار جاسم', phone: '07507778899', gov: 'النجف', area: 'حي السعد', item: 'شاحن سريع 65W', price: 15, delivery: 5, total: 20, status: 'راجع' },
+          { id: 'o4', date: today, storeId: 'st_dental', customer: 'سارة عبد الله', phone: '07712223344', gov: 'البصرة', area: 'الجزائر - قرب المستشفى', item: 'حجز تنظيف وتبييض', price: 50, delivery: 0, total: 50, status: 'واصل' }
+        ],
+        incomes: [
+          { id: 'inc1', amountUsd: 100, source: 'متجر تيك زون (دفعة أولى)', type: 'راتب', date: today }
+        ],
+        shortcuts: [
+          { id: 'sc1', name: 'Meta Business Suite', url: 'https://business.facebook.com/', def: true },
+          { id: 'sc2', name: 'مكتبة إعلانات ميتا', url: 'https://www.facebook.com/ads/library/', def: true },
+          { id: 'sc3', name: 'Google Sheets', url: 'https://sheets.google.com/', def: true },
+          { id: 'sc4', name: 'واتساب ويب', url: 'https://web.whatsapp.com/', def: true },
+          { id: 'sc5', name: 'Google Keep', url: 'https://keep.google.com/', def: true }
+        ]
+      };
+    }
+
+    let state = loadState();
+    let activeTab = 'plan';
+    let activeDayId = 1;
+    let activeProsFilter = 'الكل';
+    let activeRepliesSub = 'queue';
+    let activeReplyCat = 'الكل';
+    let activeOrdFilter = 'الكل';
+    const taskTimers = {};
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return getDefaultState();
+        const parsed = JSON.parse(raw);
+        return parsed && parsed.days && parsed.stores ? parsed : getDefaultState();
+      } catch (e) {
+        return getDefaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('تعذر الحفظ التلقائي في المتصفح');
+      }
+    }
+
+    // =========================================================
+    // التنقل الرئيسي (5 تبويبات) ومبدّل المتاجر والوضع الليلي
+    // =========================================================
+    const mainTabs = [
+      { id: 'plan', label: 'الخطة والتوازن', short: 'الخطة', icon: '📅' },
+      { id: 'prospects', label: 'اصطياد العملاء', short: 'العملاء', icon: '🎯' },
+      { id: 'replies', label: 'الردود والمتابعة', short: 'المتابعة', icon: '💬' },
+      { id: 'orders', label: 'الطلبات والتقارير', short: 'الطلبات', icon: '📦' },
+      { id: 'finance', label: 'المالية والأدوات', short: 'المالية', icon: '💰' }
+    ];
+
+    function getOverdueCount() {
+      const now = Date.now();
+      return state.followupQueue.filter(l => (state.activeStoreId === 'all' || l.storeId === state.activeStoreId) && l.dueAt <= now).length;
+    }
+
+    function renderNavigation() {
+      const overdue = getOverdueCount();
+      const desk = document.getElementById('desktopTabsNav');
+      const mob = document.getElementById('mobileBottomNav');
+
+      desk.innerHTML = mainTabs.map(t => `
+        <button onclick="switchTab('${t.id}')" class="relative px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold whitespace-nowrap transition-colors flex items-center gap-1.5 ${activeTab === t.id ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800'}">
+          <span>${t.icon}</span>
+          <span>${t.label}</span>
+          ${t.id === 'replies' && overdue > 0 ? `<span class="px-1.5 py-0.5 text-[10px] rounded-full bg-orange-500 text-white">${overdue}</span>` : ''}
+        </button>
+      `).join('');
+
+      mob.innerHTML = mainTabs.map(t => `
+        <button onclick="switchTab('${t.id}')" class="relative flex flex-col items-center justify-center py-1 rounded-xl transition-colors ${activeTab === t.id ? 'text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-950/60' : 'text-slate-500 dark:text-slate-400'}">
+          <span class="text-lg leading-none">${t.icon}</span>
+          <span class="text-[10px] font-extrabold mt-1">${t.short}</span>
+          ${t.id === 'replies' && overdue > 0 ? `<span class="absolute top-0.5 left-2 w-4 h-4 text-[9px] font-extrabold rounded-full bg-orange-500 text-white flex items-center justify-center">${overdue}</span>` : ''}
+        </button>
+      `).join('');
+    }
+
+    function switchTab(tabId) {
+      activeTab = tabId;
+      document.querySelectorAll('.tab-section').forEach(s => s.classList.add('hidden'));
+      document.getElementById('tab-' + tabId).classList.remove('hidden');
+      renderNavigation();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderStoreSelectors() {
+      const globalSel = document.getElementById('globalStoreSelect');
+      globalSel.innerHTML = `<option value="all">🌐 كل المتاجر (${state.stores.length})</option>` +
+        state.stores.map(s => `<option value="${s.id}" ${state.activeStoreId === s.id ? 'selected' : ''}>🏪 ${s.name}</option>`).join('');
+      globalSel.value = state.activeStoreId;
+
+      const storeOpts = state.stores.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+      const leadStore = document.getElementById('leadStore');
+      const ordStore = document.getElementById('ordStore');
+      const repStore = document.getElementById('repStore');
+
+      if (leadStore) {
+        leadStore.innerHTML = storeOpts;
+        if (state.activeStoreId !== 'all') leadStore.value = state.activeStoreId;
+      }
+      if (ordStore) {
+        ordStore.innerHTML = storeOpts;
+        if (state.activeStoreId !== 'all') ordStore.value = state.activeStoreId;
+      }
+      if (repStore) {
+        repStore.innerHTML = `<option value="all">عام (لجميع المتاجر)</option>` + storeOpts;
+      }
+    }
+
+    function changeActiveStore(storeId) {
+      state.activeStoreId = storeId;
+      saveState();
+      renderStoreSelectors();
+      renderNavigation();
+      renderFollowupQueue();
+      renderReplies();
+      renderOrders();
+      showToast(storeId === 'all' ? 'عرض بيانات كل المتاجر' : 'تم التبديل إلى: ' + getStoreName(storeId));
+    }
+
+    function getStoreName(id) {
+      if (id === 'all') return 'عام';
+      const st = state.stores.find(s => s.id === id);
+      return st ? st.name : 'متجر محذوف';
+    }
+
+    function applyTheme() {
+      document.documentElement.classList.toggle('dark', !!state.darkMode);
+    }
+
+    function toggleTheme() {
+      state.darkMode = !state.darkMode;
+      applyTheme();
+      saveState();
+    }
+
+    // =========================================================
+    // التبويب 1: البوصلة + خطة الـ 10 أيام + المتسوق الخفي
+    // =========================================================
+    function renderCompass() {
+      const w = Number(state.compass.work || 0);
+      const t = Number(state.compass.tech || 0);
+      const total = w + t;
+
+      document.getElementById('compassTotalBadge').textContent = `${total} / 40 ساعة`;
+      document.getElementById('workHoursText').textContent = `${w} / 25 ساعة`;
+      document.getElementById('techHoursText').textContent = `${t} / 15 ساعة`;
+
+      const wPct = Math.min(100, Math.round((w / 25) * 100));
+      const tPct = Math.min(100, Math.round((t / 15) * 100));
+      const wBar = document.getElementById('workHoursBar');
+      wBar.style.width = wPct + '%';
+      wBar.className = `h-full rounded-full transition-all duration-300 ${w > 25 ? 'bg-rose-500' : 'bg-brand-600'}`;
+      document.getElementById('techHoursBar').style.width = tPct + '%';
+
+      document.getElementById('goldenTrapAlert').classList.toggle('hidden', w <= 25);
+    }
+
+    function adjustHours(type, delta) {
+      state.compass[type] = Math.max(0, Number((state.compass[type] + delta).toFixed(1)));
+      saveState();
+      renderCompass();
+    }
+
+    function resetWeeklyCompass() {
+      state.compass = { work: 0, tech: 0 };
+      saveState();
+      renderCompass();
+      showToast('تم تصفير ساعات الأسبوع');
+    }
+
+    // مؤقتات المهام
+    function formatSec(sec) {
+      const m = Math.floor(sec / 60), s = sec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function playChime() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator(), g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(660, ctx.currentTime);
+        g.gain.setValueAtTime(0.15, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
+        osc.connect(g); g.connect(ctx.destination);
+        osc.start(); osc.stop(ctx.currentTime + 0.6);
+      } catch (e) {}
+    }
+
+    function toggleTaskTimer(taskId, mins) {
+      if (!taskTimers[taskId]) taskTimers[taskId] = { rem: mins * 60, id: null, run: false };
+      const tm = taskTimers[taskId];
+      if (tm.run) {
+        clearInterval(tm.id); tm.run = false;
+      } else {
+        if (tm.rem <= 0) tm.rem = mins * 60;
+        tm.run = true;
+        tm.id = setInterval(() => {
+          tm.rem--;
+          const el = document.getElementById('tm-' + taskId);
+          if (el) el.textContent = formatSec(tm.rem);
+          if (tm.rem <= 0) {
+            clearInterval(tm.id); tm.run = false;
+            playChime();
+            showToast('انتهى وقت المهمة! أحسنت العمل.');
+            renderPlan();
+          }
+        }, 1000);
+      }
+      renderPlan();
+    }
+
+    function resetTaskTimer(taskId, mins) {
+      if (taskTimers[taskId]) clearInterval(taskTimers[taskId].id);
+      taskTimers[taskId] = { rem: mins * 60, id: null, run: false };
+      renderPlan();
+    }
+
+    function renderPlan() {
+      let total = 0, done = 0;
+      state.days.forEach(d => { total += d.tasks.length; done += d.tasks.filter(t => t.done).length; });
+      const pct = total ? Math.round((done / total) * 100) : 0;
+      document.getElementById('planOverallPct').textContent = pct + '%';
+      document.getElementById('planOverallCount').textContent = `${done} من ${total} مهمة`;
+      document.getElementById('planOverallBar').style.width = pct + '%';
+
+      const phaseColors = { 1: 'border-indigo-300 dark:border-indigo-800', 2: 'border-amber-300 dark:border-amber-800', 3: 'border-emerald-300 dark:border-emerald-800' };
+      document.getElementById('dayPillsContainer').innerHTML = state.days.map(d => {
+        const dDone = d.tasks.filter(t => t.done).length;
+        const dPct = d.tasks.length ? Math.round((dDone / d.tasks.length) * 100) : 0;
+        const active = d.id === activeDayId;
+        return `
+          <button onclick="selectDay(${d.id})" class="shrink-0 px-3.5 py-2 rounded-xl border text-center transition-all ${active ? 'bg-brand-600 text-white border-brand-600 shadow-sm' : 'bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 ' + phaseColors[d.phase]}">
+            <div class="text-xs font-extrabold">اليوم ${d.id}</div>
+            <div class="text-[10px] font-bold ${active ? 'text-indigo-100' : 'text-slate-400'}">${dPct}%</div>
+          </button>
+        `;
+      }).join('');
+
+      const day = state.days.find(d => d.id === activeDayId);
+      document.getElementById('activeDayTitle').textContent = day.title;
+      document.getElementById('activeDaySubtitle').textContent = day.subtitle;
+
+      const renderTask = t => {
+        const tm = taskTimers[t.id] || { rem: t.min * 60, run: false };
+        return `
+          <div class="p-3 rounded-xl border flex items-start gap-3 ${t.done ? 'bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/50' : 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700/80'}">
+            <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTask(${day.id}, '${t.id}')" class="mt-1 w-5 h-5 rounded text-brand-600 cursor-pointer shrink-0" />
+            <div class="flex-1 min-w-0">
+              <p class="text-xs sm:text-sm font-bold ${t.done ? 'line-through text-slate-400' : ''}">${t.title}</p>
+              <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <div class="inline-flex items-center gap-1.5 bg-white dark:bg-slate-900 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700">
+                  <span id="tm-${t.id}" class="text-xs font-mono font-extrabold ${tm.run ? 'text-brand-600 dark:text-brand-400' : ''}">${formatSec(tm.rem)}</span>
+                  <button onclick="toggleTaskTimer('${t.id}', ${t.min})" class="px-2 py-0.5 rounded text-[11px] font-bold ${tm.run ? 'bg-amber-100 text-amber-700' : 'bg-brand-100 text-brand-700'}">${tm.run ? 'إيقاف' : 'تشغيل'}</button>
+                  <button onclick="resetTaskTimer('${t.id}', ${t.min})" class="text-xs text-slate-400 px-1">↺</button>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] text-slate-400">${t.min} د</span>
+                  ${t.custom ? `<button onclick="deleteCustomTask(${day.id}, '${t.id}')" class="text-[11px] text-rose-500 font-bold">حذف</button>` : ''}
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      };
+
+      document.getElementById('dayCoreTasks').innerHTML = day.tasks.filter(t => t.type === 'core').map(renderTask).join('');
+      const side = day.tasks.filter(t => t.type === 'side');
+      document.getElementById('daySideTasks').innerHTML = side.length ? side.map(renderTask).join('') : `<p class="text-xs text-slate-400">لا توجد مهام جانبية لهذا اليوم.</p>`;
+    }
+
+    function selectDay(id) { activeDayId = id; renderPlan(); }
+    function toggleTask(dayId, taskId) {
+      const t = state.days.find(d => d.id === dayId).tasks.find(x => x.id === taskId);
+      if (t) { t.done = !t.done; saveState(); renderPlan(); }
+    }
+    function openTaskModal() { document.getElementById('newTaskTitle').value = ''; openModal('taskModal'); }
+    function saveCustomTask(e) {
+      e.preventDefault();
+      state.days.find(d => d.id === activeDayId).tasks.push({
+        id: 'ct_' + Date.now(), type: document.getElementById('newTaskType').value,
+        title: document.getElementById('newTaskTitle').value.trim(),
+        min: parseInt(document.getElementById('newTaskMin').value, 10) || 30, done: false, custom: true
+      });
+      saveState(); closeModal('taskModal'); renderPlan(); showToast('تمت إضافة المهمة');
+    }
+    function deleteCustomTask(dayId, taskId) {
+      const d = state.days.find(x => x.id === dayId);
+      d.tasks = d.tasks.filter(t => t.id !== taskId);
+      saveState(); renderPlan();
+    }
+
+    // سجل المتسوق الخفي
+    function toggleMysterySection() { document.getElementById('mysteryContent').classList.toggle('hidden'); }
+    function renderMysteryLog() {
+      const el = document.getElementById('mysteryList');
+      if (!state.mysteryLog.length) { el.innerHTML = `<p class="text-xs text-slate-400">لم تسجل أي صفحة بعد.</p>`; return; }
+      el.innerHTML = state.mysteryLog.map(m => `
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-extrabold">${m.name} <span class="text-xs font-normal text-slate-500">(${m.sector})</span></span>
+            <span class="text-xs font-bold px-2 py-0.5 rounded-lg ${m.speed > 30 ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">${m.speed} دقيقة</span>
+          </div>
+          <p class="text-xs text-slate-600 dark:text-slate-300"><b>الخطأ:</b> ${m.mistake}</p>
+          ${m.phrase ? `<p class="text-xs text-slate-500"><b>أقوى عبارة:</b> ${m.phrase}</p>` : ''}
+          <div class="flex items-center justify-between pt-1.5">
+            <button onclick="sendMysteryToRadar('${m.id}')" class="px-3 py-1 rounded-lg bg-brand-600 text-white text-[11px] font-bold">نقل إلى رادار العملاء 🎯</button>
+            <button onclick="deleteMystery('${m.id}')" class="text-[11px] text-rose-500 font-bold">حذف</button>
+          </div>
+        </div>
+      `).join('');
+    }
+    function addMysteryEntry(e) {
+      e.preventDefault();
+      state.mysteryLog.unshift({
+        id: 'm_' + Date.now(), name: document.getElementById('mysName').value.trim(),
+        sector: document.getElementById('mysSector').value.trim(), speed: parseInt(document.getElementById('mysSpeed').value, 10) || 0,
+        mistake: document.getElementById('mysMistake').value.trim(), phrase: document.getElementById('mysPhrase').value.trim()
+      });
+      e.target.reset(); saveState(); renderMysteryLog(); showToast('تمت الإضافة لسجل المتسوق الخفي');
+    }
+    function deleteMystery(id) { state.mysteryLog = state.mysteryLog.filter(m => m.id !== id); saveState(); renderMysteryLog(); }
+    function sendMysteryToRadar(id) {
+      const m = state.mysteryLog.find(x => x.id === id);
+      if (!m) return;
+      state.prospects.unshift({
+        id: 'p_' + Date.now(), name: m.name, niche: m.sector, phone: '', platform: 'فيسبوك',
+        issue: `تأخر الرد (${m.speed} دقيقة) - ${m.mistake}`, status: 'لم يُراسل', msgType: 'initial'
+      });
+      saveState(); renderProspects(); showToast('تم نقل الصفحة إلى رادار العملاء! أضف رقم الواتساب هناك.');
+      switchTab('prospects');
+    }
+
+    // =========================================================
+    // التبويب 2: اصطياد العملاء ومولّد رسائل واتساب
+    // =========================================================
+    const prospectStatuses = ['الكل', 'لم يُراسل', 'تم الإرسال', 'متابعة 48 ساعة', 'فترة تجربة', 'عميل فعلي', 'مرفوض'];
+
+    function updateUserName(val) { state.userName = val.trim() || 'أحمد'; saveState(); renderProspects(); }
+
+    function buildPitchMessage(p) {
+      const myName = state.userName || 'أحمد';
+      if (p.msgType === 'followup') {
+        return `السلام عليكم أستاذنا في ${p.name}، يعطيك العافية. حبيت أتأكد فقط إذا وصلتك رسالتي السابقة بخصوص تنظيم رسائل وطلبات الصفحة وتجربة الـ 3 أيام المجانية. بالتوفيق دائماً!`;
+      }
+      return `السلام عليكم أستاذنا في ${p.name}، يعطيك العافية.\nلاحظت في إعلانكم الأخير على ${p.platform} وجود (${p.issue})، وهذا عادةً يضيع جزءاً كبيراً من ميزانية الإعلان لصالح المنافسين.\nأنا ${myName}، طالب برمجة وأعمل في إدارة مبيعات الصفحات وتنظيم الطلبات، أقدم لكم:\n1. رد سريع ومقنع لتحويل الرسائل إلى مبيعات.\n2. متابعة الزبائن المترددين بعد 24 ساعة.\n3. جدول Google Sheets مشترك يحسب المبيعات والراجع تلقائياً مع تقرير أسبوعي.\nجاهز أعمل معكم تجربة 3 أيام مجاناً لتشوف الفرق بنفسك. متى يناسبك نتكلم 5 دقائق؟`;
+    }
+
+    function renderProspects() {
+      document.getElementById('userProfileName').value = state.userName || '';
+      document.getElementById('kpiProsTotal').textContent = `${state.prospects.length} / 30`;
+      document.getElementById('kpiProsSent').textContent = state.prospects.filter(p => p.status === 'تم الإرسال').length;
+      document.getElementById('kpiProsFollow').textContent = state.prospects.filter(p => p.status === 'متابعة 48 ساعة').length;
+      document.getElementById('kpiProsTrial').textContent = state.prospects.filter(p => p.status === 'فترة تجربة').length;
+      document.getElementById('kpiProsActive').textContent = state.prospects.filter(p => p.status === 'عميل فعلي').length;
+
+      document.getElementById('prosStatusFilters').innerHTML = prospectStatuses.map(st => `
+        <button onclick="setProsFilter('${st}')" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold ${activeProsFilter === st ? 'bg-brand-600 text-white' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'}">${st}</button>
+      `).join('');
+
+      const q = (document.getElementById('prosSearch').value || '').trim().toLowerCase();
+      const list = state.prospects.filter(p => (activeProsFilter === 'الكل' || p.status === activeProsFilter) && (!q || p.name.toLowerCase().includes(q) || p.niche.toLowerCase().includes(q)));
+
+      const container = document.getElementById('prospectsList');
+      if (!list.length) { container.innerHTML = `<div class="col-span-full text-center py-10 text-slate-400 text-sm">لا توجد صفحات مطابقة.</div>`; return; }
+
+      container.innerHTML = list.map(p => {
+        const msg = buildPitchMessage(p);
+        const cleanPhone = (p.phone || '').replace(/[^\d]/g, '');
+        const waUrl = cleanPhone ? `https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}` : '#';
+        return `
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-sm border border-slate-200 dark:border-slate-800 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">${p.name}</h3>
+                <p class="text-[11px] text-slate-500">${p.niche} • ${p.platform} • ${p.phone || 'بدون رقم'}</p>
+              </div>
+              <select onchange="updateProsStatus('${p.id}', this.value)" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                ${prospectStatuses.slice(1).map(s => `<option value="${s}" ${p.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+              </select>
+            </div>
+            <p class="text-xs bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 px-3 py-2 rounded-xl border border-rose-100 dark:border-rose-900/50"><b>المشكلة:</b> ${p.issue}</p>
+
+            <!-- تبديل نوع الرسالة -->
+            <div class="flex items-center gap-1.5">
+              <button onclick="setProsMsgType('${p.id}', 'initial')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${p.msgType !== 'followup' ? 'bg-brand-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}">رسالة العرض الأولى</button>
+              <button onclick="setProsMsgType('${p.id}', 'followup')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${p.msgType === 'followup' ? 'bg-amber-500 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}">رسالة المتابعة (48 ساعة)</button>
+            </div>
+
+            <div class="text-[11px] text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/50 p-2.5 rounded-xl whitespace-pre-line max-h-28 overflow-y-auto">${msg}</div>
+
+            <div class="flex items-center gap-2 pt-1">
+              ${cleanPhone
+                ? `<a href="${waUrl}" target="_blank" rel="noopener noreferrer" onclick="markSentIfNew('${p.id}')" class="flex-1 text-center py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors">إرسال عبر واتساب 📲</a>`
+                : `<button onclick="showToast('أضف رقم الواتساب أولاً')" class="flex-1 py-2 px-3 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-500 text-xs font-bold">بدون رقم واتساب</button>`
+              }
+              <button onclick="copyProspectMsg('${p.id}')" class="py-2 px-3 rounded-xl bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 text-xs font-bold">نسخ الرسالة</button>
+              <button onclick="deleteProspect('${p.id}')" class="py-2 px-2.5 rounded-xl text-rose-500 text-xs font-bold">حذف</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function setProsFilter(st) { activeProsFilter = st; renderProspects(); }
+    function addProspect(e) {
+      e.preventDefault();
+      state.prospects.unshift({
+        id: 'p_' + Date.now(), name: document.getElementById('prosName').value.trim(),
+        niche: document.getElementById('prosNiche').value.trim(), phone: document.getElementById('prosPhone').value.trim(),
+        platform: document.getElementById('prosPlatform').value, issue: document.getElementById('prosIssue').value.trim(),
+        status: 'لم يُراسل', msgType: 'initial'
+      });
+      e.target.reset(); saveState(); renderProspects(); showToast('تمت إضافة الصفحة إلى الرادار');
+    }
+    function updateProsStatus(id, st) { const p = state.prospects.find(x => x.id === id); if (p) { p.status = st; saveState(); renderProspects(); } }
+    function setProsMsgType(id, type) { const p = state.prospects.find(x => x.id === id); if (p) { p.msgType = type; saveState(); renderProspects(); } }
+    function markSentIfNew(id) { const p = state.prospects.find(x => x.id === id); if (p && p.status === 'لم يُراسل') { p.status = 'تم الإرسال'; saveState(); renderProspects(); } }
+    function copyProspectMsg(id) { const p = state.prospects.find(x => x.id === id); if (p) copyToClipboard(buildPitchMessage(p), 'تم نسخ الرسالة!'); }
+    function deleteProspect(id) { state.prospects = state.prospects.filter(p => p.id !== id); saveState(); renderProspects(); }
+
+    // =========================================================
+    // التبويب 3: طابور المترددين (24 ساعة) + مكتبة الردود
+    // =========================================================
+    function switchRepliesSub(sub) {
+      activeRepliesSub = sub;
+      const isQ = sub === 'queue';
+      document.getElementById('subview-queue').classList.toggle('hidden', !isQ);
+      document.getElementById('subview-library').classList.toggle('hidden', isQ);
+      document.getElementById('subBtnQueue').className = `py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition-colors flex items-center justify-center gap-2 ${isQ ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'}`;
+      document.getElementById('subBtnLib').className = `py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition-colors ${!isQ ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'}`;
+    }
+
+    function renderFollowupQueue() {
+      const now = Date.now();
+      const filtered = state.followupQueue
+        .filter(l => state.activeStoreId === 'all' || l.storeId === state.activeStoreId)
+        .sort((a, b) => a.dueAt - b.dueAt);
+
+      const overdue = filtered.filter(l => l.dueAt <= now).length;
+      const badge = document.getElementById('queueOverdueBadge');
+      badge.textContent = overdue;
+      badge.classList.toggle('hidden', overdue === 0);
+      renderNavigation();
+
+      const el = document.getElementById('followupQueueList');
+      if (!filtered.length) { el.innerHTML = `<div class="col-span-full text-center py-10 text-slate-400 text-sm">لا يوجد زبائن مترددون في الطابور حالياً.</div>`; return; }
+
+      el.innerHTML = filtered.map(l => {
+        const isReady = l.dueAt <= now;
+        const hrsLeft = Math.max(1, Math.ceil((l.dueAt - now) / 3600000));
+        return `
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-sm border-2 transition-all ${isReady ? 'border-orange-400 dark:border-orange-500/80' : 'border-slate-200 dark:border-slate-800'} space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h4 class="text-sm font-extrabold text-slate-900 dark:text-white">${l.name}</h4>
+                <p class="text-xs text-slate-500">${l.product} ${l.price ? `• السعر: ${l.price}` : ''} • ${getStoreName(l.storeId)}</p>
+              </div>
+              <span class="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-extrabold ${isReady ? 'bg-orange-100 text-orange-700 dark:bg-orange-950/70 dark:text-orange-300 animate-pulse' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">
+                ${isReady ? '🔥 مطلوب مراسلته الآن' : `بعد ${hrsLeft} ساعة`}
+              </span>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button onclick="copyFollowupMsg('${l.id}')" class="flex-1 py-2 px-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">نسخ رسالة المتابعة</button>
+              <button onclick="convertLeadToOrder('${l.id}')" class="py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">تحويل لطلب مؤكد ✅</button>
+              <button onclick="deleteLead('${l.id}')" class="py-2 px-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-rose-500 text-xs font-bold">إغلاق</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function addFollowupLead(e) {
+      e.preventDefault();
+      const hrs = parseFloat(document.getElementById('leadTiming').value);
+      state.followupQueue.unshift({
+        id: 'fq_' + Date.now(), name: document.getElementById('leadName').value.trim(),
+        product: document.getElementById('leadProduct').value.trim(),
+        price: parseFloat(document.getElementById('leadPrice').value) || 0,
+        storeId: document.getElementById('leadStore').value,
+        dueAt: Date.now() + (hrs * 3600000)
+      });
+      e.target.reset(); renderStoreSelectors(); saveState(); renderFollowupQueue(); showToast('تمت إضافة الزبون لطابور المتابعة');
+    }
+
+    function copyFollowupMsg(id) {
+      const l = state.followupQueue.find(x => x.id === id);
+      if (!l) return;
+      const msg = `السلام عليكم أستاذ ${l.name}، إن شاء الله تكون بخير. حبيت أذكرك بخصوص (${l.product}) اللي سألت عنه، بعده متوفر حالياً إذا تحب نثبتلك طلب قبل نفاد الكمية!`;
+      copyToClipboard(msg, 'تم نسخ رسالة المتابعة المخصصة!');
+    }
+
+    function convertLeadToOrder(id) {
+      const l = state.followupQueue.find(x => x.id === id);
+      if (!l) return;
+      state.orders.unshift({
+        id: 'o_' + Date.now(), date: new Date().toISOString().split('T')[0],
+        storeId: l.storeId, customer: l.name, phone: 'يرجى التحديث', gov: 'غير محدد', area: 'يرجى التحديث',
+        item: l.product, price: l.price || 0, delivery: 5, total: (l.price || 0) + 5, status: 'قيد التوصيل'
+      });
+      state.followupQueue = state.followupQueue.filter(x => x.id !== id);
+      saveState(); renderFollowupQueue(); renderOrders();
+      showToast('تم تحويل الزبون إلى طلب مؤكد في تبويب الطلبات!');
+      switchTab('orders');
+    }
+
+    function deleteLead(id) { state.followupQueue = state.followupQueue.filter(x => x.id !== id); saveState(); renderFollowupQueue(); }
+
+    // مكتبة الردود
+    const replyCats = ['الكل', 'ترحيب', 'السعر والإغلاق', 'اعتراضات', 'تثبيت وطلب', 'إلكترونيات', 'عيادات'];
+    function renderReplies() {
+      document.getElementById('replyCatFilters').innerHTML = replyCats.map(c => `
+        <button onclick="setReplyCat('${c}')" class="px-3 py-1.5 rounded-xl text-xs font-bold ${activeReplyCat === c ? 'bg-brand-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}">${c}</button>
+      `).join('');
+
+      const q = (document.getElementById('replySearch').value || '').trim().toLowerCase();
+      const list = state.replies.filter(r => {
+        const matchStore = state.activeStoreId === 'all' || r.storeId === 'all' || r.storeId === state.activeStoreId;
+        const matchCat = activeReplyCat === 'الكل' || r.category === activeReplyCat;
+        const matchQ = !q || r.title.toLowerCase().includes(q) || r.text.toLowerCase().includes(q);
+        return matchStore && matchCat && matchQ;
+      });
+
+      const grid = document.getElementById('repliesGrid');
+      if (!list.length) { grid.innerHTML = `<div class="col-span-full text-center py-10 text-slate-400 text-sm">لا توجد ردود مطابقة.</div>`; return; }
+
+      grid.innerHTML = list.map(r => `
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-sm border border-slate-200 dark:border-slate-800 flex flex-col justify-between gap-3">
+          <div>
+            <div class="flex items-start justify-between gap-2 mb-2">
+              <h4 class="text-sm font-extrabold">${r.title}</h4>
+              <span class="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300">${r.category}</span>
+            </div>
+            <p class="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-line bg-slate-50 dark:bg-slate-800/50 p-3 rounded-xl leading-relaxed">${r.text}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="copyReply('${r.id}')" class="flex-1 py-2 px-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">نسخ سريع 📋</button>
+            <button onclick="openReplyModal('${r.id}')" class="py-2 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">تعديل</button>
+            <button onclick="deleteReply('${r.id}')" class="py-2 px-2.5 rounded-xl text-rose-500 text-xs font-bold">حذف</button>
+          </div>
+        </div>
+      `).join('');
+    }
+    function setReplyCat(c) { activeReplyCat = c; renderReplies(); }
+    function copyReply(id) { const r = state.replies.find(x => x.id === id); if (r) copyToClipboard(r.text, 'تم النسخ السريع!'); }
+    function openReplyModal(id = null) {
+      renderStoreSelectors();
+      if (id) {
+        const r = state.replies.find(x => x.id === id);
+        document.getElementById('replyModalHeading').textContent = 'تعديل الرد';
+        document.getElementById('editReplyId').value = r.id;
+        document.getElementById('repTitle').value = r.title;
+        document.getElementById('repCat').value = r.category;
+        document.getElementById('repStore').value = r.storeId || 'all';
+        document.getElementById('repText').value = r.text;
+      } else {
+        document.getElementById('replyModalHeading').textContent = 'إضافة قالب رد جديد';
+        document.getElementById('editReplyId').value = '';
+        document.getElementById('repTitle').value = '';
+        document.getElementById('repText').value = '';
+        document.getElementById('repStore').value = state.activeStoreId;
+      }
+      openModal('replyModal');
+    }
+    function saveReply(e) {
+      e.preventDefault();
+      const id = document.getElementById('editReplyId').value;
+      const obj = {
+        id: id || 'r_' + Date.now(), title: document.getElementById('repTitle').value.trim(),
+        category: document.getElementById('repCat').value, storeId: document.getElementById('repStore').value,
+        text: document.getElementById('repText').value.trim()
+      };
+      if (id) { const i = state.replies.findIndex(x => x.id === id); state.replies[i] = obj; }
+      else state.replies.unshift(obj);
+      saveState(); closeModal('replyModal'); renderReplies(); showToast('تم حفظ الرد');
+    }
+    function deleteReply(id) { state.replies = state.replies.filter(r => r.id !== id); saveState(); renderReplies(); }
+
+    // =========================================================
+    // التبويب 4: الطلبات والتقارير (Orders Mini-CRM)
+    // =========================================================
+    function calcOrderFormTotal() {
+      const p = parseFloat(document.getElementById('ordPrice').value) || 0;
+      const d = parseFloat(document.getElementById('ordDelivery').value) || 0;
+      document.getElementById('ordTotal').value = p + d;
+    }
+
+    function getScopedOrders() {
+      return state.orders.filter(o => state.activeStoreId === 'all' || o.storeId === state.activeStoreId);
+    }
+
+    function renderOrders() {
+      const scoped = getScopedOrders();
+      const total = scoped.length;
+      const delivered = scoped.filter(o => o.status === 'واصل');
+      const pending = scoped.filter(o => o.status === 'قيد التوصيل');
+      const returned = scoped.filter(o => o.status === 'راجع');
+
+      const delRev = delivered.reduce((s, o) => s + Number(o.total || 0), 0);
+      const penRev = pending.reduce((s, o) => s + Number(o.total || 0), 0);
+      const retRate = total ? Math.round((returned.length / total) * 100) : 0;
+
+      // حساب العمولة التقديرية من الطلبات الواصلة
+      let commUsd = 0;
+      delivered.forEach(o => {
+        const st = state.stores.find(x => x.id === o.storeId);
+        if (st) commUsd += Number(st.commission || 0);
+      });
+
+      document.getElementById('ordKpiTotal').textContent = total;
+      document.getElementById('ordKpiDelivered').textContent = delRev.toLocaleString();
+      document.getElementById('ordKpiPending').textContent = penRev.toLocaleString();
+      document.getElementById('ordKpiReturn').textContent = retRate + '%';
+      document.getElementById('ordKpiCommission').textContent = formatMoney(commUsd);
+
+      const retCard = document.getElementById('ordReturnCard');
+      retCard.className = retRate >= 20
+        ? 'bg-rose-50 dark:bg-rose-950/30 p-3.5 rounded-2xl border border-rose-300 dark:border-rose-800 shadow-sm text-rose-600 dark:text-rose-400'
+        : 'bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm';
+
+      const statuses = ['الكل', 'قيد التوصيل', 'واصل', 'راجع'];
+      document.getElementById('ordStatusFilters').innerHTML = statuses.map(s => `
+        <button onclick="setOrdFilter('${s}')" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold ${activeOrdFilter === s ? 'bg-brand-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}">${s}</button>
+      `).join('');
+
+      const q = (document.getElementById('ordSearch').value || '').trim().toLowerCase();
+      const list = scoped.filter(o => (activeOrdFilter === 'الكل' || o.status === activeOrdFilter) && (!q || o.customer.toLowerCase().includes(q) || o.phone.includes(q) || o.item.toLowerCase().includes(q)));
+
+      const badgeCls = s => s === 'واصل' ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : s === 'راجع' ? 'bg-rose-100 text-rose-700 border-rose-200' : 'bg-amber-100 text-amber-700 border-amber-200';
+
+      document.getElementById('ordersTableBody').innerHTML = list.length ? list.map(o => `
+        <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+          <td class="p-3 text-xs whitespace-nowrap">${o.date}</td>
+          <td class="p-3 text-xs font-bold">${getStoreName(o.storeId)}</td>
+          <td class="p-3"><div class="font-bold text-xs">${o.customer}</div><div class="text-[11px] text-slate-400 font-mono">${o.phone}</div></td>
+          <td class="p-3 text-xs">${o.gov} - ${o.area}</td>
+          <td class="p-3 text-xs">${o.item}</td>
+          <td class="p-3 font-extrabold text-xs">${Number(o.total).toLocaleString()}</td>
+          <td class="p-3">
+            <select onchange="updateOrderStatus('${o.id}', this.value)" class="text-xs font-bold px-2 py-1 rounded-lg border ${badgeCls(o.status)}">
+              <option value="قيد التوصيل" ${o.status === 'قيد التوصيل' ? 'selected' : ''}>قيد التوصيل</option>
+              <option value="واصل" ${o.status === 'واصل' ? 'selected' : ''}>واصل</option>
+              <option value="راجع" ${o.status === 'راجع' ? 'selected' : ''}>راجع</option>
+            </select>
+          </td>
+          <td class="p-3"><button onclick="deleteOrder('${o.id}')" class="text-xs text-rose-500 font-bold">حذف</button></td>
+        </tr>
+      `).join('') : `<tr><td colspan="8" class="text-center py-8 text-slate-400 text-xs">لا توجد طلبات.</td></tr>`;
+
+      document.getElementById('ordersMobileList').innerHTML = list.length ? list.map(o => `
+        <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="font-extrabold text-sm">${o.customer}</span>
+            <span class="text-[11px] text-slate-400">${o.date}</span>
+          </div>
+          <p class="text-xs text-slate-600 dark:text-slate-300">${o.item} • <b class="text-brand-600 dark:text-brand-400">${Number(o.total).toLocaleString()}</b></p>
+          <p class="text-[11px] text-slate-500">${getStoreName(o.storeId)} | ${o.gov} - ${o.area} | ${o.phone}</p>
+          <div class="flex justify-between items-center pt-1.5 border-t border-slate-200/70 dark:border-slate-700">
+            <select onchange="updateOrderStatus('${o.id}', this.value)" class="text-xs font-bold px-2.5 py-1 rounded-lg border ${badgeCls(o.status)}">
+              <option value="قيد التوصيل" ${o.status === 'قيد التوصيل' ? 'selected' : ''}>قيد التوصيل</option>
+              <option value="واصل" ${o.status === 'واصل' ? 'selected' : ''}>واصل</option>
+              <option value="راجع" ${o.status === 'راجع' ? 'selected' : ''}>راجع</option>
+            </select>
+            <button onclick="deleteOrder('${o.id}')" class="text-xs text-rose-500 font-bold">حذف</button>
+          </div>
+        </div>
+      `).join('') : `<div class="text-center py-8 text-slate-400 text-xs">لا توجد طلبات.</div>`;
+    }
+
+    function setOrdFilter(s) { activeOrdFilter = s; renderOrders(); }
+    function addOrder(e) {
+      e.preventDefault();
+      const price = parseFloat(document.getElementById('ordPrice').value) || 0;
+      const delivery = parseFloat(document.getElementById('ordDelivery').value) || 0;
+      state.orders.unshift({
+        id: 'o_' + Date.now(), date: document.getElementById('ordDate').value,
+        storeId: document.getElementById('ordStore').value, customer: document.getElementById('ordCustomer').value.trim(),
+        phone: document.getElementById('ordPhone').value.trim(), gov: document.getElementById('ordGov').value.trim(),
+        area: document.getElementById('ordArea').value.trim(), item: document.getElementById('ordItem').value.trim(),
+        price, delivery, total: price + delivery, status: document.getElementById('ordStatus').value
+      });
+      e.target.reset();
+      document.getElementById('ordDate').value = new Date().toISOString().split('T')[0];
+      document.getElementById('ordDelivery').value = 5;
+      renderStoreSelectors(); calcOrderFormTotal(); saveState(); renderOrders(); showToast('تم تسجيل الطلب بنجاح');
+    }
+    function updateOrderStatus(id, st) { const o = state.orders.find(x => x.id === id); if (o) { o.status = st; saveState(); renderOrders(); } }
+    function deleteOrder(id) { state.orders = state.orders.filter(x => x.id !== id); saveState(); renderOrders(); }
+
+    function exportOrdersCSV() {
+      const list = getScopedOrders();
+      if (!list.length) { showToast('لا توجد طلبات لتصديرها'); return; }
+      const headers = ['التاريخ', 'المتجر', 'الزبون', 'الهاتف', 'المحافظة', 'المنطقة', 'المنتج', 'السعر', 'التوصيل', 'الإجمالي', 'الحالة'];
+      const rows = list.map(o => [o.date, getStoreName(o.storeId), o.customer, o.phone, o.gov, o.area, o.item, o.price, o.delivery, o.total, o.status].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
+      const blob = new Blob(['\uFEFF' + headers.join(',') + '\n' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `orders_${new Date().toISOString().split('T')[0]}.csv`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); showToast('تم تصدير ملف CSV بنجاح');
+    }
+
+    function openWeeklyReportModal() { updateWeeklyReportPreview(); openModal('weeklyReportModal'); }
+    function updateWeeklyReportPreview() {
+      const scoped = getScopedOrders();
+      const msgs = parseInt(document.getElementById('wrMessages').value, 10) || 1;
+      const missing = document.getElementById('wrMissing').value.trim() || 'لا يوجد';
+      const obj = document.getElementById('wrObjection').value.trim() || 'لا يوجد';
+      const total = scoped.length;
+      const delivered = scoped.filter(o => o.status === 'واصل').length;
+      const returned = scoped.filter(o => o.status === 'راجع').length;
+      const conv = ((total / msgs) * 100).toFixed(1);
+      const retPct = total ? Math.round((returned / total) * 100) : 0;
+      const scopeName = state.activeStoreId === 'all' ? 'جميع المتاجر' : getStoreName(state.activeStoreId);
+
+      document.getElementById('wrPreview').value =
+        `📊 التقرير الأسبوعي المختصر (${scopeName}):\n` +
+        `1. إجمالي الرسائل المستلمة: ${msgs} رسالة.\n` +
+        `2. الطلبات المثبتة: ${total} طلب (نسبة التحويل: ${conv}%).\n` +
+        `3. حالة التوصيل: ${delivered} واصل | ${returned} راجع (نسبة الراجع: ${retPct}%).\n` +
+        `4. أكثر منتج سُئل عنه وهو غير متوفر: ${missing}.\n` +
+        `5. أبرز اعتراض واجهناه من الزبائن: ${obj}.`;
+    }
+    function copyWeeklyReportText() { copyToClipboard(document.getElementById('wrPreview').value, 'تم نسخ التقرير الأسبوعي!'); }
+
+    // =========================================================
+    // التبويب 5: المالية، هدف اللابتوب، المتاجر، الاختصارات، المزامنة
+    // =========================================================
+    function formatMoney(usdAmount) {
+      if (state.currency === 'IQD') {
+        return Math.round(usdAmount * (state.exchangeRate || 1500)).toLocaleString() + ' د.ع';
+      }
+      return '$' + Number(usdAmount.toFixed(1)).toLocaleString();
+    }
+
+    function setCurrency(curr) { state.currency = curr; saveState(); renderFinance(); renderOrders(); }
+    function updateExchangeRate(val) { state.exchangeRate = parseInt(val, 10) || 1500; saveState(); renderFinance(); renderOrders(); }
+
+    function renderFinance() {
+      const isUsd = state.currency === 'USD';
+      document.getElementById('currUsdBtn').className = `px-3 py-1 rounded-lg text-xs font-extrabold ${isUsd ? 'bg-brand-600 text-white' : 'text-slate-500'}`;
+      document.getElementById('currIqdBtn').className = `px-3 py-1 rounded-lg text-xs font-extrabold ${!isUsd ? 'bg-brand-600 text-white' : 'text-slate-500'}`;
+      document.getElementById('exchangeRateInput').value = state.exchangeRate;
+
+      const totalUsd = state.incomes.reduce((s, i) => s + Number(i.amountUsd || 0), 0);
+      const laptopUsd = totalUsd * 0.6;
+      const personalUsd = totalUsd * 0.3;
+      const emergencyUsd = totalUsd * 0.1;
+
+      const goal = state.laptopGoalUsd || 400;
+      const pct = Math.min(100, Math.round((laptopUsd / goal) * 100));
+      const rem = Math.max(0, goal - laptopUsd);
+
+      document.getElementById('laptopSavedDisplay').textContent = formatMoney(laptopUsd);
+      document.getElementById('laptopGoalDisplay').textContent = formatMoney(goal) + ' ✏️';
+      document.getElementById('laptopPctDisplay').textContent = pct + '%';
+      document.getElementById('laptopRemainingDisplay').textContent = `متبقي: ${formatMoney(rem)}`;
+      document.getElementById('laptopProgressBar').style.width = pct + '%';
+
+      document.getElementById('bucketLaptop').textContent = formatMoney(laptopUsd);
+      document.getElementById('bucketPersonal').textContent = formatMoney(personalUsd);
+      document.getElementById('bucketEmergency').textContent = formatMoney(emergencyUsd);
+
+      document.getElementById('incomeLogList').innerHTML = state.incomes.length ? state.incomes.map(i => `
+        <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 text-xs">
+          <div>
+            <span class="font-extrabold text-emerald-600 dark:text-emerald-400">${formatMoney(i.amountUsd)}</span>
+            <span class="mx-1.5 font-bold">${i.source}</span>
+            <span class="px-2 py-0.5 rounded-md bg-slate-200 dark:bg-slate-700 text-[10px]">${i.type}</span>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <span class="text-slate-400">${i.date}</span>
+            <button onclick="deleteIncome('${i.id}')" class="text-rose-500 font-bold">حذف</button>
+          </div>
+        </div>
+      `).join('') : `<p class="text-xs text-slate-400 text-center py-3">لم تسجل أي دخل بعد.</p>`;
+    }
+
+    function addIncome(e) {
+      e.preventDefault();
+      state.incomes.unshift({
+        id: 'inc_' + Date.now(), amountUsd: parseFloat(document.getElementById('incAmount').value) || 0,
+        source: document.getElementById('incSource').value.trim(), type: document.getElementById('incType').value,
+        date: document.getElementById('incDate').value
+      });
+      e.target.reset(); document.getElementById('incDate').value = new Date().toISOString().split('T')[0];
+      saveState(); renderFinance(); showToast('تم تسجيل الدخل وتقسيمه تلقائياً (60/30/10)');
+    }
+    function deleteIncome(id) { state.incomes = state.incomes.filter(i => i.id !== id); saveState(); renderFinance(); }
+    function editLaptopGoal() { document.getElementById('newGoalInput').value = state.laptopGoalUsd; openModal('goalModal'); }
+    function saveLaptopGoal(e) { e.preventDefault(); state.laptopGoalUsd = parseFloat(document.getElementById('newGoalInput').value) || 400; saveState(); closeModal('goalModal'); renderFinance(); }
+
+    // إدارة المتاجر
+    function renderStoresManager() {
+      document.getElementById('storesManagerList').innerHTML = state.stores.map(s => `
+        <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
+          <div>
+            <h4 class="text-sm font-extrabold">${s.name}</h4>
+            <p class="text-xs text-slate-500">${s.niche} • راتب: $${s.salary} • عمولة: $${s.commission}/طلب</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="openStoreModal('${s.id}')" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">تعديل</button>
+            ${state.stores.length > 1 ? `<button onclick="deleteStore('${s.id}')" class="px-2 py-1 text-xs text-rose-500 font-bold">حذف</button>` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+    function openStoreModal(id = null) {
+      if (id) {
+        const s = state.stores.find(x => x.id === id);
+        document.getElementById('storeModalHeading').textContent = 'تعديل المتجر';
+        document.getElementById('editStoreId').value = s.id;
+        document.getElementById('stName').value = s.name;
+        document.getElementById('stNiche').value = s.niche;
+        document.getElementById('stSalary').value = s.salary;
+        document.getElementById('stComm').value = s.commission;
+      } else {
+        document.getElementById('storeModalHeading').textContent = 'إضافة متجر جديد';
+        document.getElementById('editStoreId').value = '';
+        document.getElementById('stName').value = '';
+        document.getElementById('stNiche').value = '';
+        document.getElementById('stSalary').value = 100;
+        document.getElementById('stComm').value = 1;
+      }
+      openModal('storeModal');
+    }
+    function saveStore(e) {
+      e.preventDefault();
+      const id = document.getElementById('editStoreId').value;
+      const obj = {
+        id: id || 'st_' + Date.now(), name: document.getElementById('stName').value.trim(),
+        niche: document.getElementById('stNiche').value.trim(),
+        salary: parseFloat(document.getElementById('stSalary').value) || 0,
+        commission: parseFloat(document.getElementById('stComm').value) || 0
+      };
+      if (id) { const i = state.stores.findIndex(x => x.id === id); state.stores[i] = obj; }
+      else state.stores.push(obj);
+      saveState(); closeModal('storeModal'); renderStoreSelectors(); renderStoresManager(); renderOrders(); showToast('تم حفظ المتجر');
+    }
+    function deleteStore(id) {
+      state.stores = state.stores.filter(s => s.id !== id);
+      if (state.activeStoreId === id) state.activeStoreId = 'all';
+      saveState(); renderStoreSelectors(); renderStoresManager(); renderOrders();
+    }
+
+    // الاختصارات
+    function renderShortcuts() {
+      document.getElementById('shortcutsGrid').innerHTML = state.shortcuts.map(s => `
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-col justify-between gap-2">
+          <div class="flex items-start justify-between gap-1">
+            <span class="text-xs font-extrabold">${s.name}</span>
+            ${!s.def ? `<button onclick="deleteShortcut('${s.id}')" class="text-[10px] text-rose-500 font-bold">✕</button>` : ''}
+          </div>
+          <a href="${s.url}" target="_blank" rel="noopener noreferrer" class="text-center py-1.5 rounded-lg bg-white dark:bg-slate-900 hover:bg-brand-600 hover:text-white border border-slate-200 dark:border-slate-700 text-[11px] font-bold transition-colors">فتح ↗</a>
+        </div>
+      `).join('');
+    }
+    function openShortcutModal() { document.getElementById('scName').value = ''; document.getElementById('scUrl').value = ''; openModal('shortcutModal'); }
+    function saveShortcut(e) {
+      e.preventDefault();
+      state.shortcuts.push({ id: 'sc_' + Date.now(), name: document.getElementById('scName').value.trim(), url: document.getElementById('scUrl').value.trim(), def: false });
+      saveState(); closeModal('shortcutModal'); renderShortcuts(); showToast('تمت إضافة الاختصار');
+    }
+    function deleteShortcut(id) { state.shortcuts = state.shortcuts.filter(s => s.id !== id); saveState(); renderShortcuts(); }
+
+    // النسخ الاحتياطي والمزامنة
+    function exportBackupJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `sales_v2_backup_${new Date().toISOString().split('T')[0]}.json`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); showToast('تم تحميل ملف النسخة الاحتياطية');
+    }
+    function importBackupJSON(e) {
+      const f = e.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = ev => {
+        try {
+          const p = JSON.parse(ev.target.result);
+          if (!p.days || !p.stores) throw new Error();
+          state = p; saveState(); initApp(); showToast('تمت استعادة البيانات بنجاح!');
+        } catch { showToast('ملف النسخة الاحتياطية غير صالح'); }
+      };
+      r.readAsText(f); e.target.value = '';
+    }
+    function copyBackupText() { copyToClipboard(JSON.stringify(state), 'تم نسخ نص البيانات! ألصقه في الجهاز الآخر'); }
+    function restoreBackupText() {
+      try {
+        const p = JSON.parse(document.getElementById('backupPasteArea').value.trim());
+        if (!p.days || !p.stores) throw new Error();
+        state = p; document.getElementById('backupPasteArea').value = ''; saveState(); initApp(); showToast('تمت استعادة البيانات بنجاح!');
+      } catch { showToast('النص الملصق غير صالح'); }
+    }
+    function confirmResetApp() {
+      document.getElementById('confirmTitle').textContent = 'تأكيد إعادة الضبط';
+      document.getElementById('confirmMsg').textContent = 'هل أنت متأكد من مسح جميع تعديلاتك واستعادة البيانات التجريبية الافتراضية؟';
+      document.getElementById('confirmOkBtn').onclick = () => {
+        state = getDefaultState(); saveState(); closeModal('confirmModal'); initApp(); showToast('تمت إعادة الضبط للافتراضي');
+      };
+      openModal('confirmModal');
+    }
+
+    // =========================================================
+    // أدوات مساعدة عامة
+    // =========================================================
+    function copyToClipboard(text, msg) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+        showToast(msg || 'تم النسخ!');
+      } catch (e) { showToast('تعذر النسخ التلقائي'); }
+    }
+    function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+    let toastTimer;
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg; t.classList.remove('hidden');
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), 2600);
+    }
+
+    function initApp() {
+      applyTheme();
+      const today = new Date().toISOString().split('T')[0];
+      document.getElementById('ordDate').value = today;
+      document.getElementById('incDate').value = today;
+      calcOrderFormTotal();
+      renderStoreSelectors();
+      renderNavigation();
+      renderCompass();
+      renderPlan();
+      renderMysteryLog();
+      renderProspects();
+      switchRepliesSub(activeRepliesSub);
+      renderFollowupQueue();
+      renderReplies();
+      renderOrders();
+      renderFinance();
+      renderStoresManager();
+      renderShortcuts();
+    }
+
+    window.onload = initApp;
+  </script>
+</body>
+</html>
