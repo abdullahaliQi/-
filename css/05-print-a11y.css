@@ -1,0 +1,33 @@
+#printInvoiceContainer { display: none; }
+
+@media print {
+  body > *:not(#printInvoiceContainer) { display: none !important; }
+  body { background: #ffffff !important; padding: 0 !important; margin: 0 !important; color: #000000 !important; }
+  #printInvoiceContainer { display: block !important; width: 100%; padding: 8px; }
+  .invoice-sheet {
+    border: 1px solid #000 !important;
+    border-radius: 0 !important;
+    page-break-inside: avoid;
+    break-inside: avoid;
+    margin-bottom: 16px;
+    box-shadow: none !important;
+    color: #000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .invoice-table th, .invoice-table td { border-color: #64748b !important; color: #000 !important; }
+  .invoice-sheet.thermal { width: 78mm !important; max-width: 78mm !important; border: 1px dashed #000 !important; }
+}
+
+/* =========================================================
+   6. REDUCED MOTION ACCESSIBILITY
+   ========================================================= */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .glow-orb { animation: none !important; }
+}

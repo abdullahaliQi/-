@@ -1,0 +1,188 @@
+/* =========================================================
+   لوحة تحكم إدارة الصفحات والمبيعات — الإصدار v4.2 (style.css)
+   1. DESIGN TOKENS & 3-MODE THEME SYSTEM (Luxury / Daylight / Lite)
+   ========================================================= */
+:root {
+  color-scheme: dark;
+  --bg-base: #030712;
+  --bg-deep: #060d1f;
+  --surface: rgba(10, 21, 48, 0.74);
+  --surface-solid: #0a1530;
+  --surface-2: rgba(15, 31, 68, 0.66);
+  --surface-3: rgba(23, 45, 94, 0.56);
+  --border: rgba(56, 189, 248, 0.22);
+  --border-strong: rgba(56, 189, 248, 0.44);
+  --specular: inset 0 1px 0 rgba(186, 230, 253, 0.18);
+  --text: #f0f9ff;
+  --text-2: #bae6fd;
+  --text-3: #7dd3fc;
+  --muted: #64748b;
+  --primary: #3b82f6;
+  --primary-hover: #2563eb;
+  --cyan: #38bdf8;
+  --primary-soft: rgba(56, 189, 248, 0.15);
+  --primary-text: #7dd3fc;
+  --success: #10b981;
+  --success-soft: rgba(16, 185, 129, 0.16);
+  --warning: #f59e0b;
+  --warning-soft: rgba(245, 158, 11, 0.16);
+  --danger: #f43f5e;
+  --danger-soft: rgba(244, 63, 94, 0.18);
+  --orange: #fb923c;
+  --orange-soft: rgba(251, 146, 60, 0.18);
+  --indigo: #818cf8;
+  --indigo-soft: rgba(129, 140, 248, 0.18);
+  --glow-card: 0 10px 32px rgba(2, 6, 23, 0.65), 0 0 24px rgba(29, 78, 216, 0.14);
+  --glow-focus: 0 0 0 3px rgba(56, 189, 248, 0.28), 0 0 18px rgba(56, 189, 248, 0.25);
+  --blur: blur(14px);
+  --blur-modal: blur(6px);
+  --spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --radius-sm: 11px;
+  --radius-md: 15px;
+  --radius-lg: 22px;
+  --font: system-ui, -apple-system, 'Segoe UI', Tahoma, Arial, sans-serif;
+}
+
+html[data-theme="daylight"] {
+  color-scheme: light;
+  --bg-base: #f1f5f9;
+  --bg-deep: #e2e8f0;
+  --surface: rgba(255, 255, 255, 0.94);
+  --surface-solid: #ffffff;
+  --surface-2: #f8fafc;
+  --surface-3: #eef2f7;
+  --border: #cbd5e1;
+  --border-strong: #94a3b8;
+  --specular: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --text: #0f172a;
+  --text-2: #334155;
+  --text-3: #475569;
+  --muted: #64748b;
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --cyan: #0284c7;
+  --primary-soft: #eff6ff;
+  --primary-text: #1d4ed8;
+  --success: #059669;
+  --success-soft: #ecfdf5;
+  --warning: #d97706;
+  --warning-soft: #fffbeb;
+  --danger: #e11d48;
+  --danger-soft: #fff1f2;
+  --orange: #ea580c;
+  --orange-soft: #fff7ed;
+  --indigo: #4f46e5;
+  --indigo-soft: #eef2ff;
+  --glow-card: 0 6px 20px rgba(15, 23, 42, 0.06);
+  --glow-focus: 0 0 0 3px rgba(37, 99, 235, 0.18);
+  --blur: blur(10px);
+  --blur-modal: blur(4px);
+}
+
+html[data-theme="lite"] {
+  color-scheme: dark;
+  --bg-base: #070d19;
+  --bg-deep: #070d19;
+  --surface: #0e182e;
+  --surface-solid: #0e182e;
+  --surface-2: #142240;
+  --surface-3: #1b2d52;
+  --border: #233863;
+  --border-strong: #314e87;
+  --specular: none;
+  --text: #f8fafc;
+  --text-2: #cbd5e1;
+  --text-3: #94a3b8;
+  --muted: #64748b;
+  --primary: #3b82f6;
+  --primary-hover: #2563eb;
+  --cyan: #38bdf8;
+  --primary-soft: #172a4f;
+  --primary-text: #93c5fd;
+  --success: #10b981;
+  --success-soft: #0d2e28;
+  --warning: #f59e0b;
+  --warning-soft: #332510;
+  --danger: #f43f5e;
+  --danger-soft: #361320;
+  --orange: #fb923c;
+  --orange-soft: #362013;
+  --indigo: #818cf8;
+  --indigo-soft: #1e224d;
+  --glow-card: none;
+  --glow-focus: 0 0 0 2px #38bdf8;
+  --blur: none;
+  --blur-modal: none;
+  --spring: linear;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: var(--font);
+  background: var(--bg-base);
+  color: var(--text);
+  line-height: 1.6;
+  min-height: 100vh;
+  padding-bottom: calc(94px + env(safe-area-inset-bottom));
+  overflow-x: hidden;
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (min-width: 768px) { body { padding-bottom: 48px; } }
+
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: var(--surface-3);
+  color: var(--cyan);
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* =========================================================
+   2. AMBIENT DEEP-BLUE GLOW ORBS & CONFETTI CANVAS
+   ========================================================= */
+.ambient-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 0%, #091636 0%, var(--bg-base) 70%);
+}
+html[data-theme="daylight"] .ambient-bg {
+  background: radial-gradient(circle at 50% 0%, #dbeafe 0%, var(--bg-base) 65%);
+}
+html[data-theme="lite"] .ambient-bg { display: none; }
+
+.glow-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.45;
+  will-change: transform;
+  animation: floatOrb 18s ease-in-out infinite alternate;
+}
+.orb-1 { width: 380px; height: 380px; top: -110px; right: -80px; background: #1d4ed8; }
+.orb-2 { width: 320px; height: 320px; bottom: 8%; left: -90px; background: #0284c7; animation-delay: -6s; }
+.orb-3 { width: 260px; height: 260px; top: 42%; right: 28%; background: #38bdf8; opacity: 0.22; animation-delay: -11s; }
+html[data-theme="daylight"] .glow-orb { opacity: 0.25; }
+
+@keyframes floatOrb {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(-24px, 28px, 0) scale(1.08); }
+}
+
+#confettiCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 95;
+}
+
