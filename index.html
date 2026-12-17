@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>لوحة تحكم إدارة الصفحات والمبيعات — الإصدار v3.0</title>
-  <link rel="stylesheet" href="style.css?v=3.0" />
+  <title>لوحة تحكم إدارة الصفحات والمبيعات — الإصدار v4.0</title>
+  <link rel="stylesheet" href="style.css?v=4.1" />
 </head>
 <body>
 
@@ -26,9 +26,9 @@
         <div>
           <div class="flex-row" style="gap:6px">
             <h1>لوحة تحكم إدارة الصفحات والمبيعات</h1>
-            <span class="badge-v">v3.0</span>
+            <span class="badge-v">v4.0</span>
           </div>
-          <div class="brand-sub">إنجاز الخطة: <strong id="headerPlanPct" style="color:var(--cyan)">0%</strong> • أدلة شاملة + Google Sheets تنفيذي</div>
+          <div class="brand-sub">إنجاز الخطة: <strong id="headerPlanPct" style="color:var(--cyan)">0%</strong> • كتالوج ومخزون + عمولات تلقائية + دفعات وفواتير</div>
         </div>
       </div>
 
@@ -36,6 +36,14 @@
         <div class="store-switcher">
           <select id="globalStoreSelect" aria-label="اختيار المتجر النشط"></select>
           <button type="button" class="btn btn-sm btn-primary-soft" data-action="open-stores-manager">المتاجر</button>
+          <button type="button" class="btn btn-sm btn-soft" data-action="open-products-manager" title="كتالوج المنتجات والمخزون">
+            🏷️ المنتجات
+            <span id="lowStockTopBadge" class="badge-count hidden" style="background:var(--danger)">0</span>
+          </button>
+          <button type="button" class="btn btn-sm btn-soft" data-action="open-customers-manager" title="دليل الزبائن والـ VIP والقائمة السوداء (Alt+C)">
+            👥 الزبائن
+            <span id="blacklistTopBadge" class="badge-count hidden" style="background:var(--danger)">0</span>
+          </button>
         </div>
 
         <button type="button" class="btn btn-sm btn-soft" data-action="quick-cloud-sync" title="مزامنة ذكية مع Google Sheets">
@@ -166,6 +174,30 @@
 
     <!-- ==================== TAB 2: الطلبات والمستخرج الذكي ==================== -->
     <section id="tab-orders" class="tab-panel stack-lg hidden">
+      <!-- Daily Command Bar & Goal Tracker -->
+      <div id="todayCommandBar" class="today-cmd-bar">
+        <div class="today-cmd-top">
+          <div class="today-goal-box">
+            <strong style="font-size:13.5px">🎯 قيادة اليوم (<span id="todayDateLabel">--</span>)</strong>
+            <span class="pill pill-primary">طلبات اليوم: <strong id="todayOrdersCount">0</strong> /</span>
+            <input id="todayGoalInput" class="today-goal-input" type="number" min="1" max="500" value="10" title="تعديل الهدف اليومي للطلبات" aria-label="الهدف اليومي للطلبات" />
+            <span id="todayGoalPct" style="font-weight:800; color:var(--success)">0%</span>
+          </div>
+          <div class="today-goal-box">
+            <span class="pill pill-success">مبيعات اليوم: <strong id="todaySalesVal">0</strong> د.ع</span>
+          </div>
+        </div>
+        <div class="goal-mini-bar"><div id="todayGoalFill" class="goal-mini-fill"></div></div>
+        <div class="today-quick-pills">
+          <button type="button" class="btn btn-sm btn-warning-soft" data-action="quick-filter-pending">⏳ بانتظار التأكيد (<span id="todayPendingCount">0</span>)</button>
+          <button type="button" class="btn btn-sm btn-primary-soft" data-action="quick-jump-due-leads">⏰ مستحقي المتابعة (<span id="todayDueLeadsCount">0</span>)</button>
+          <button type="button" class="btn btn-sm btn-soft" data-action="open-customers-manager">👥 دليل الزبائن</button>
+          <span class="kbd-hint" title="اختصارات لوحة المفاتيح السريعة">
+            ⌨️ <kbd>Alt+1..4</kbd> تبويبات · <kbd>Alt+N</kbd> محلل · <kbd>Alt+P</kbd> منتجات · <kbd>Alt+C</kbd> زبائن
+          </span>
+        </div>
+      </div>
+
       <div class="grid-4">
         <div class="kpi-card"><p class="kpi-label">إجمالي الطلبات</p><p id="kpiOrdTotal" class="kpi-val" style="color:var(--cyan)">0</p></div>
         <div class="kpi-card"><p class="kpi-label">إجمالي المبيعات</p><p id="kpiOrdSales" class="kpi-val" style="color:var(--primary)">0</p></div>
@@ -173,12 +205,21 @@
         <div class="kpi-card"><p class="kpi-label">نسبة الراجع</p><p id="kpiOrdReturn" class="kpi-val">0%</p></div>
       </div>
 
+      <!-- Low Stock Alert Banner -->
+      <div id="lowStockAlert" class="alert-box alert-danger hidden" style="justify-content:space-between; align-items:center; flex-wrap:wrap">
+        <div style="display:flex; align-items:center; gap:8px">
+          <span>📉</span>
+          <span id="lowStockAlertMsg"></span>
+        </div>
+        <button type="button" class="btn btn-sm btn-danger-soft" data-action="open-products-manager">مراجعة المخزون 🏷️</button>
+      </div>
+
       <!-- Smart Order Parser -->
       <div class="parser-box stack-sm">
         <div class="flex-between">
           <div>
-            <h2 class="section-title">⚡ مستخرج الطلبات الذكي (سطر واحد أو متعدد + 60 مدينة)</h2>
-            <p class="section-sub">ألصق رسالة الزبون من ماسنجر أو واتساب لاستخراج الأرقام والمحافظة وكلفة التوصيل فوراً</p>
+            <h2 class="section-title">⚡ مستخرج الطلبات الذكي (60+ مدينة + المنتجات والكمية والسعر)</h2>
+            <p class="section-sub">ألصق رسالة الزبون من ماسنجر أو واتساب لاستخراج الأرقام والمحافظة والمنتج من الكتالوج والكمية وكلفة التوصيل فوراً</p>
           </div>
           <button type="button" class="btn btn-sm btn-soft" data-action="try-parser-example">تجربة مثال</button>
         </div>
@@ -193,24 +234,34 @@
       <div class="card stack-md">
         <div class="flex-between">
           <h2 class="section-title" id="orderFormTitle">📦 تسجيل طلب جديد</h2>
-          <button type="button" id="cancelOrdEditBtn" class="btn btn-sm btn-soft hidden" data-action="cancel-ord-edit">إلغاء التعديل</button>
+          <div class="flex-row">
+            <button type="button" class="btn btn-sm btn-primary-soft" data-action="open-products-manager">🏷️ كتالوج المنتجات والمخزون</button>
+            <button type="button" id="cancelOrdEditBtn" class="btn btn-sm btn-soft hidden" data-action="cancel-ord-edit">إلغاء التعديل</button>
+          </div>
         </div>
 
         <div id="fraudAlertsWrap" class="stack-sm hidden"></div>
 
         <form id="orderForm" class="form-grid cols-4">
           <input type="hidden" id="editOrdId" />
+          <input type="hidden" id="ordProductId" />
           <div><label class="field-label">التاريخ</label><input id="ordDate" type="date" required /></div>
           <div><label class="field-label">المتجر</label><select id="ordStore" required></select></div>
+          <div style="grid-column: span 2">
+            <label class="field-label">اختيار سريع من الكتالوج (يعبّئ السعر ويخصم المخزون تلقائياً)</label>
+            <select id="ordProductSelect"><option value="">— إدخال منتج يدوي —</option></select>
+          </div>
           <div><label class="field-label">اسم الزبون</label><input id="ordCustomer" type="text" required placeholder="الاسم الكامل" /></div>
           <div><label class="field-label">رقم الهاتف الأساسي</label><input id="ordPhone" type="tel" required placeholder="077..." /></div>
           <div><label class="field-label">الرقم البديل (اختياري)</label><input id="ordAltPhone" type="tel" placeholder="078..." /></div>
           <div><label class="field-label">المحافظة (18 محافظة)</label><select id="ordGov" required></select></div>
           <div><label class="field-label">العنوان التفصيلي</label><input id="ordArea" type="text" required placeholder="القضاء / المنطقة / نقطة دالة" /></div>
           <div><label class="field-label">المنتج / الصنف</label><input id="ordItem" type="text" required placeholder="اسم المنتج واللون/القياس" /></div>
-          <div><label class="field-label">سعر المنتج</label><input id="ordPrice" type="number" min="0" step="any" required placeholder="25000" /></div>
+          <div><label class="field-label">سعر القطعة</label><input id="ordPrice" type="number" min="0" step="any" required placeholder="25000" /></div>
+          <div><label class="field-label">الكمية</label><input id="ordQty" type="number" min="1" step="1" required value="1" /></div>
+          <div><label class="field-label">الخصم (اختياري)</label><input id="ordDiscount" type="number" min="0" step="any" value="0" /></div>
           <div><label class="field-label">كلفة التوصيل (تلقائي)</label><input id="ordDelivery" type="number" min="0" step="any" required value="5000" /></div>
-          <div><label class="field-label">الإجمالي</label><input id="ordTotal" type="number" readonly style="font-weight:800; color:var(--cyan)" /></div>
+          <div><label class="field-label">الإجمالي النهائي</label><input id="ordTotal" type="number" readonly style="font-weight:800; color:var(--cyan)" /></div>
           <div>
             <label class="field-label">الحالة</label>
             <select id="ordStatus">
@@ -221,7 +272,8 @@
               <option value="راجع">راجع</option>
             </select>
           </div>
-          <div class="col-span-full"><label class="field-label">ملاحظات (اختياري)</label><input id="ordNotes" type="text" placeholder="ملاحظة للمندوب أو المتجر..." /></div>
+          <div><label class="field-label">رقم الوصل / التتبع (اختياري)</label><input id="ordTrackingNo" type="text" placeholder="مثال: INV-1042" /></div>
+          <div style="grid-column: span 3"><label class="field-label">ملاحظات (اختياري)</label><input id="ordNotes" type="text" placeholder="ملاحظة للمندوب أو المتجر..." /></div>
           <div class="col-span-full flex-row" style="justify-content:flex-end">
             <button type="submit" id="saveOrdBtn" class="btn btn-primary">+ حفظ الطلب</button>
           </div>
@@ -240,6 +292,32 @@
             <input id="ordSearch" type="text" placeholder="🔍 بحث بالاسم، الرقم، المنتج..." style="max-width:210px; padding:7px 10px" />
           </div>
         </div>
+        <div class="flex-row" style="gap:10px">
+          <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-size:12.5px; font-weight:800">
+            <input type="checkbox" id="selectAllOrdersCb" class="ord-select-cb" />
+            <span>تحديد كل الطلبات المعروضة</span>
+          </label>
+        </div>
+
+        <div id="bulkOrdersBar" class="bulk-bar hidden">
+          <div class="flex-row">
+            <span class="pill pill-primary">✅ تم تحديد <strong id="bulkSelectedCount">0</strong> طلب</span>
+            <select id="bulkStatusSelect" style="width:auto; padding:6px 10px; font-size:12px; font-weight:700">
+              <option value="تم التثبيت">تحويل إلى: تم التثبيت</option>
+              <option value="قيد التوصيل">تحويل إلى: قيد التوصيل</option>
+              <option value="تم التوصيل">تحويل إلى: تم التوصيل</option>
+              <option value="بانتظار التأكيد">تحويل إلى: بانتظار التأكيد</option>
+              <option value="راجع">تحويل إلى: راجع</option>
+            </select>
+            <button type="button" class="btn btn-sm btn-primary" data-action="bulk-apply-status">تطبيق الحالة</button>
+          </div>
+          <div class="flex-row">
+            <button type="button" class="btn btn-sm btn-success" data-action="bulk-copy-manifest">📋 نسخ كشف التوصيل</button>
+            <button type="button" class="btn btn-sm btn-primary-soft" data-action="bulk-print-invoices">🖨️ طباعة الفواتير</button>
+            <button type="button" class="btn btn-sm btn-soft" data-action="bulk-clear-selection">إلغاء التحديد</button>
+          </div>
+        </div>
+
         <div id="ordFilterStrip" class="filter-strip no-scrollbar"></div>
         <div id="ordersList" class="stack-sm"></div>
         <div id="loadMoreWrap" class="hidden" style="text-align:center; padding-top:6px">
@@ -397,6 +475,105 @@
         <div id="incomeList" class="stack-sm"></div>
       </div>
 
+      <!-- Auto-Commission & Salary Calculator per Store -->
+      <div class="card stack-md">
+        <div class="flex-between">
+          <div>
+            <h2 class="section-title">🤝 حاسبة العمولات والرواتب التلقائية (حسب المتجر)</h2>
+            <p class="section-sub">تحتسب تلقائياً راتبك الثابت + عمولتك عن كل طلب بحالة «تم التوصيل» مع إمكانية الترحيل المباشر للمحفظة</p>
+          </div>
+          <div class="flex-row">
+            <select id="commMonthFilter" style="width:auto; padding:6px 10px; font-size:12px; font-weight:700"></select>
+            <button type="button" class="btn btn-sm btn-primary-soft" data-action="open-stores-manager">ضبط العمولات ⚙️</button>
+          </div>
+        </div>
+        <div id="commissionsGrid" class="grid-2"></div>
+      </div>
+
+      <!-- True Net Profit & Product Profitability (COGS) -->
+      <div class="card stack-md">
+        <div class="flex-between">
+          <div>
+            <h2 class="section-title">📊 صافي الربح الحقيقي وربحية المنتجات (COGS)</h2>
+            <p class="section-sub">يحسب مبيعات المنتجات الواصلة − تكلفة الجملة من الكتالوج − المصروفات والإعلانات (يتبع فلتر المتجر النشط)</p>
+          </div>
+          <div class="flex-row">
+            <select id="profitMonthFilter" style="width:auto; padding:6px 10px; font-size:12px; font-weight:700"></select>
+          </div>
+        </div>
+        <div class="grid-4">
+          <div class="kpi-card"><p class="kpi-label">مبيعات المنتجات الواصلة</p><p id="kpiNetSales" class="kpi-val" style="color:var(--cyan)">0</p></div>
+          <div class="kpi-card"><p class="kpi-label">تكلفة البضاعة (COGS)</p><p id="kpiNetCogs" class="kpi-val" style="color:var(--warning)">0</p></div>
+          <div class="kpi-card"><p class="kpi-label">المصروفات والإعلانات</p><p id="kpiNetExpenses" class="kpi-val" style="color:var(--danger)">0</p></div>
+          <div class="kpi-card">
+            <p class="kpi-label">صافي الربح (<span id="kpiNetMargin">0%</span>)</p>
+            <p id="kpiNetProfit" class="kpi-val" style="color:var(--success)">0</p>
+            <p id="kpiNetProfitUsd" style="font-size:11px; color:var(--text-3); margin-top:2px">≈ $0.0</p>
+          </div>
+        </div>
+        <div id="cogsCoverageNote" class="alert-box alert-warning hidden"></div>
+        <div class="stack-sm">
+          <strong style="font-size:13px">🏆 جدول ربحية المنتجات (حسب الطلبات الواصلة)</strong>
+          <div class="profit-table-wrap">
+            <table class="profit-table">
+              <thead>
+                <tr>
+                  <th>المنتج</th>
+                  <th>واصل (قطعة)</th>
+                  <th>راجع</th>
+                  <th>إيراد المنتج</th>
+                  <th>التكلفة (COGS)</th>
+                  <th>صافي الربح</th>
+                  <th>الهامش</th>
+                </tr>
+              </thead>
+              <tbody id="productProfitBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Expenses & Ads Log -->
+      <div class="card stack-md">
+        <div class="flex-between">
+          <div>
+            <h2 class="section-title">💸 سجل المصروفات وتمويل الإعلانات</h2>
+            <p class="section-sub">سجّل تمويل الإعلانات، التغليف، البضاعة، أو أي مصروفات تشغيلية لاحتساب صافي ربحك الحقيقي بدقة</p>
+          </div>
+          <span id="expensesTotalBadge" class="pill pill-danger">إجمالي الشهر: 0 د.ع</span>
+        </div>
+        <form id="expenseForm" class="card-soft form-grid cols-3">
+          <input type="hidden" id="editExpId" />
+          <div><label class="field-label">المبلغ</label><input id="expAmount" type="number" min="0" step="any" required placeholder="50000" /></div>
+          <div>
+            <label class="field-label">العملة</label>
+            <select id="expCurrency">
+              <option value="IQD">دينار عراقي (د.ع)</option>
+              <option value="USD">دولار أمريكي ($)</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">التصنيف</label>
+            <select id="expCategory">
+              <option value="تمويل إعلانات">📣 تمويل إعلانات</option>
+              <option value="بضاعة وشراء">📦 بضاعة وشراء</option>
+              <option value="تغليف وطباعة">🛍️ تغليف وطباعة</option>
+              <option value="شحن وتوصيل">🚚 شحن وتوصيل</option>
+              <option value="اشتراك وأدوات">🛠️ اشتراك وأدوات</option>
+              <option value="أخرى">🧾 أخرى</option>
+            </select>
+          </div>
+          <div><label class="field-label">المتجر</label><select id="expStore"></select></div>
+          <div><label class="field-label">التاريخ</label><input id="expDate" type="date" required /></div>
+          <div><label class="field-label">ملاحظة / الحملة الإعلانية</label><input id="expNote" type="text" placeholder="مثال: حملة مبيعات إنستغرام..." /></div>
+          <div class="col-span-full flex-row" style="justify-content:flex-end">
+            <button type="button" id="cancelExpEditBtn" class="btn btn-sm btn-soft hidden" data-action="cancel-exp-edit">إلغاء</button>
+            <button type="submit" id="saveExpBtn" class="btn btn-sm btn-danger-soft">+ تسجيل مصروف</button>
+          </div>
+        </form>
+        <div id="expensesList" class="stack-sm"></div>
+      </div>
+
       <!-- Interactive SVG Analytics & GROUP BY Governorate -->
       <div class="card stack-md">
         <div class="flex-between">
@@ -513,6 +690,7 @@
   <div class="fab-wrap">
     <div id="fabMenu" class="fab-menu hidden">
       <button type="button" class="btn btn-sm btn-primary" data-action="fab-quick-order">⚡ لصق طلب ذكي</button>
+      <button type="button" class="btn btn-sm btn-primary-soft" data-action="open-products-manager">🏷️ كتالوج المنتجات</button>
       <button type="button" class="btn btn-sm btn-orange" data-action="fab-quick-lead">⏳ إضافة متردد 24س</button>
       <button type="button" class="btn btn-sm btn-success" data-action="quick-cloud-sync">☁️ مزامنة السحابة</button>
     </div>
@@ -543,7 +721,7 @@
   <div id="gasModal" class="modal-backdrop hidden">
     <div class="modal-dialog">
       <div class="modal-header">
-        <h3>📜 كود Google Apps Script v3.0 (الملخص التنفيذي + تلوين الحالات)</h3>
+        <h3>📜 كود Google Apps Script v4.0 (الملخص التنفيذي + المنتجات + المصروفات)</h3>
         <button type="button" class="btn btn-sm btn-soft" data-action="close-modal" data-modal="gasModal">✕</button>
       </div>
       <div class="modal-body stack-md">
@@ -630,7 +808,7 @@
   <!-- 7. Multi-Store Manager Modal -->
   <div id="storesModal" class="modal-backdrop hidden">
     <div class="modal-dialog">
-      <div class="modal-header"><h3>🏪 إدارة المتاجر وقواعد التوصيل</h3><button type="button" class="btn btn-sm btn-soft" data-action="close-modal" data-modal="storesModal">✕</button></div>
+      <div class="modal-header"><h3>🏪 إدارة المتاجر، التوصيل والعمولات</h3><button type="button" class="btn btn-sm btn-soft" data-action="close-modal" data-modal="storesModal">✕</button></div>
       <div class="modal-body stack-md">
         <form id="storeForm" class="card-soft form-grid">
           <input type="hidden" id="editStoreId" />
@@ -638,6 +816,16 @@
           <div><label class="field-label">محافظة المتجر</label><select id="stLocalGov" required></select></div>
           <div><label class="field-label">توصيل داخل المحافظة</label><input id="stLocalFee" type="number" min="0" value="5000" required /></div>
           <div><label class="field-label">توصيل باقي المحافظات</label><input id="stOutsideFee" type="number" min="0" value="8000" required /></div>
+          <div><label class="field-label">الراتب الشهري الثابت (اختياري)</label><input id="stSalary" type="number" min="0" step="any" value="0" /></div>
+          <div>
+            <label class="field-label">عملة الراتب</label>
+            <select id="stSalaryCurr">
+              <option value="USD">دولار (USD $)</option>
+              <option value="IQD">دينار عراقي (IQD)</option>
+            </select>
+          </div>
+          <div><label class="field-label">عمولة ثابتة لكل طلب واصل (د.ع)</label><input id="stCommPerOrder" type="number" min="0" step="any" value="0" placeholder="مثلاً 500 أو 1000" /></div>
+          <div><label class="field-label">أو نسبة عمولة من المبيعات (%)</label><input id="stCommPct" type="number" min="0" max="100" step="0.1" value="0" placeholder="مثلاً 3" /></div>
           <div class="col-span-full flex-row" style="justify-content:flex-end">
             <button type="button" id="cancelStoreEditBtn" class="btn btn-sm btn-soft hidden" data-action="cancel-store-edit">إلغاء</button>
             <button type="submit" id="saveStoreBtn" class="btn btn-sm btn-primary">+ حفظ المتجر</button>
@@ -675,6 +863,125 @@
     </div>
   </div>
 
+  <!-- 10. Product Catalog & Stock Manager Modal -->
+  <div id="productsModal" class="modal-backdrop hidden">
+    <div class="modal-dialog">
+      <div class="modal-header"><h3>🏷️ كتالوج المنتجات والمخزون</h3><button type="button" class="btn btn-sm btn-soft" data-action="close-modal" data-modal="productsModal">✕</button></div>
+      <div class="modal-body stack-md">
+        <form id="productForm" class="card-soft form-grid cols-3">
+          <input type="hidden" id="editProdId" />
+          <div><label class="field-label">المتجر</label><select id="prodStore" required></select></div>
+          <div style="grid-column: span 2"><label class="field-label">اسم المنتج</label><input id="prodName" type="text" required placeholder="مثال: ساعة ذكية Ultra 2" /></div>
+          <div><label class="field-label">سعر البيع (د.ع)</label><input id="prodPrice" type="number" min="0" step="any" required placeholder="35000" /></div>
+          <div><label class="field-label">سعر الجملة / التكلفة (اختياري)</label><input id="prodCost" type="number" min="0" step="any" value="0" /></div>
+          <div><label class="field-label">الكمية بالمخزون</label><input id="prodStock" type="number" min="0" step="1" required value="10" /></div>
+          <div><label class="field-label">حد التنبيه للانخفاض</label><input id="prodMinStock" type="number" min="0" step="1" value="3" /></div>
+          <div style="grid-column: span 2"><label class="field-label">الألوان / القياسات / الكلمات المفتاحية</label><input id="prodVariants" type="text" placeholder="أسود، فضي، Ultra..." /></div>
+          <div class="col-span-full flex-row" style="justify-content:flex-end">
+            <button type="button" id="cancelProdEditBtn" class="btn btn-sm btn-soft hidden" data-action="cancel-prod-edit">إلغاء</button>
+            <button type="submit" id="saveProdBtn" class="btn btn-sm btn-primary">+ إضافة منتج للكتالوج</button>
+          </div>
+        </form>
+        <div class="flex-between">
+          <strong style="font-size:13px">قائمة المنتجات (<span id="productsCountText">0</span>)</strong>
+          <div class="flex-row">
+            <select id="prodFilterStore" style="width:auto; padding:5px 10px; font-size:12px"></select>
+            <button type="button" class="btn btn-sm btn-success" data-action="export-products-csv">📥 CSV</button>
+          </div>
+        </div>
+        <div id="productsModalList" class="stack-sm"></div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-soft" data-action="close-modal" data-modal="productsModal">إغلاق</button></div>
+    </div>
+  </div>
+
+  <!-- 11. Print Invoice Preview Modal -->
+  <div id="invoiceModal" class="modal-backdrop hidden">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3>🖨️ معاينة وطباعة الفواتير (<span id="invoiceCountLabel">1</span>)</h3>
+        <button type="button" class="btn btn-sm btn-soft" data-action="close-modal" data-modal="invoiceModal">✕</button>
+      </div>
+      <div class="modal-body stack-md">
+        <div class="flex-between">
+          <div class="sub-tabs">
+            <button type="button" class="sub-tab-btn active" id="invModeA4Btn" data-action="set-invoice-mode" data-mode="a4">📄 قياسي (A4)</button>
+            <button type="button" class="sub-tab-btn" id="invModeThermalBtn" data-action="set-invoice-mode" data-mode="thermal">🧾 وصل حراري (80mm)</button>
+          </div>
+          <button type="button" class="btn btn-primary" data-action="trigger-print-invoices">🖨️ طباعة / حفظ PDF</button>
+        </div>
+        <div id="invoicePreviewBody"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-action="trigger-print-invoices">🖨️ طباعة الآن</button>
+        <button type="button" class="btn btn-soft" data-action="close-modal" data-modal="invoiceModal">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 12. Customer CRM Directory & VIP/Blacklist Modal -->
+  <div id="customersModal" class="modal-backdrop hidden">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3>👥 دليل الزبائن التلقائي (VIP & القائمة السوداء)</h3>
+        <button type="button" class="btn btn-sm btn-soft" data-action="close-modal" data-modal="customersModal">✕</button>
+      </div>
+      <div class="modal-body stack-md">
+        <div class="grid-4">
+          <div class="kpi-card"><p class="kpi-label">إجمالي الزبائن</p><p id="crmTotalCount" class="kpi-val" style="color:var(--cyan)">0</p></div>
+          <div class="kpi-card"><p class="kpi-label">زبائن VIP 🌟</p><p id="crmVipCount" class="kpi-val" style="color:var(--success)">0</p></div>
+          <div class="kpi-card"><p class="kpi-label">القائمة السوداء 🚫</p><p id="crmBlacklistedCount" class="kpi-val" style="color:var(--danger)">0</p></div>
+          <div class="kpi-card"><p class="kpi-label">لديهم راجع سابق ⚠️</p><p id="crmReturnRiskCount" class="kpi-val" style="color:var(--warning)">0</p></div>
+        </div>
+
+        <div class="flex-between">
+          <div id="crmFilterStrip" class="chip-strip"></div>
+          <div class="flex-row">
+            <input id="crmSearch" type="search" placeholder="🔍 بحث بالاسم، الرقم، المحافظة..." style="width:210px; padding:6px 10px; font-size:12px" />
+            <button type="button" class="btn btn-sm btn-success" data-action="export-customers-csv">📥 CSV</button>
+          </div>
+        </div>
+
+        <!-- Inline Customer Meta / Blacklist / VIP Editor -->
+        <form id="crmMetaForm" class="card-soft form-grid cols-2 hidden" style="border:1.5px solid var(--cyan)">
+          <input type="hidden" id="crmMetaPhone" />
+          <div class="col-span-full flex-between">
+            <strong style="font-size:13px">⚙️ إدارة حالة الزبون: <span id="crmMetaTitle" style="color:var(--cyan)"></span></strong>
+            <button type="button" class="btn btn-sm btn-soft" data-action="cancel-crm-meta">إغلاق</button>
+          </div>
+          <label class="flex-row" style="font-size:12.5px; cursor:pointer">
+            <input id="crmMetaVipCheck" type="checkbox" style="width:auto" />
+            <span>🌟 تصنيف كـ VIP يدوي</span>
+          </label>
+          <label class="flex-row" style="font-size:12.5px; cursor:pointer; color:var(--danger)">
+            <input id="crmMetaBlackCheck" type="checkbox" style="width:auto" />
+            <span>🚫 إدراج في القائمة السوداء (حظر)</span>
+          </label>
+          <div>
+            <label class="field-label">سبب الحظر / التصنيف</label>
+            <input id="crmMetaReason" type="text" placeholder="مثال: رفض الاستلام مرتين / زبون متعاون جداً" />
+          </div>
+          <div>
+            <label class="field-label">ملاحظة إضافية</label>
+            <input id="crmMetaNote" type="text" placeholder="مثال: يفضل التوصيل مساءً" />
+          </div>
+          <div class="col-span-full flex-row" style="justify-content:flex-end">
+            <button type="button" class="btn btn-sm btn-soft" data-action="cancel-crm-meta">إلغاء</button>
+            <button type="submit" class="btn btn-sm btn-primary">💾 حفظ الحالة</button>
+          </div>
+        </form>
+
+        <div id="customersModalList" class="stack-sm"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-soft" data-action="close-modal" data-modal="customersModal">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dedicated Print Container -->
+  <div id="printInvoiceContainer" aria-hidden="true"></div>
+
   <!-- Toasts -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
   <div id="undoToast" class="undo-toast hidden" role="alert">
@@ -685,6 +992,6 @@
     <div id="undoBar" class="undo-bar"></div>
   </div>
 
-  <script src="app.js?v=3.0"></script>
+  <script src="app.js?v=4.1"></script>
 </body>
 </html>
