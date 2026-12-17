@@ -1,18 +1,22 @@
 /* =========================================================
-   لوحة تحكم إدارة الصفحات والمبيعات — الإصدار v4.2 (style.css)
-   1. DESIGN TOKENS & 3-MODE THEME SYSTEM (Luxury / Daylight / Lite)
+   لوحة تحكم إدارة الصفحات والمبيعات — الإصدار v4.3 (01-themes-base.css)
+   1. DESIGN TOKENS, ARABIC TYPOGRAPHY & 3-MODE THEME SYSTEM
    ========================================================= */
 :root {
   color-scheme: dark;
+  --theme-color: #030712;
   --bg-base: #030712;
   --bg-deep: #060d1f;
-  --surface: rgba(10, 21, 48, 0.74);
+  --surface: rgba(11, 23, 52, 0.74);
   --surface-solid: #0a1530;
+  --surface-grad: linear-gradient(160deg, rgba(16, 33, 74, 0.80) 0%, rgba(8, 17, 40, 0.76) 100%);
   --surface-2: rgba(15, 31, 68, 0.66);
+  --surface-2-grad: linear-gradient(155deg, rgba(19, 39, 86, 0.70) 0%, rgba(11, 24, 56, 0.64) 100%);
   --surface-3: rgba(23, 45, 94, 0.56);
-  --border: rgba(56, 189, 248, 0.22);
-  --border-strong: rgba(56, 189, 248, 0.44);
-  --specular: inset 0 1px 0 rgba(186, 230, 253, 0.18);
+  --topbar-bg: rgba(7, 15, 36, 0.78);
+  --border: rgba(56, 189, 248, 0.24);
+  --border-strong: rgba(56, 189, 248, 0.48);
+  --specular: inset 0 1px 0 rgba(186, 230, 253, 0.22);
   --text: #f0f9ff;
   --text-2: #bae6fd;
   --text-3: #7dd3fc;
@@ -32,28 +36,33 @@
   --orange-soft: rgba(251, 146, 60, 0.18);
   --indigo: #818cf8;
   --indigo-soft: rgba(129, 140, 248, 0.18);
-  --glow-card: 0 10px 32px rgba(2, 6, 23, 0.65), 0 0 24px rgba(29, 78, 216, 0.14);
+  --glow-card: 0 12px 34px rgba(2, 6, 23, 0.62), 0 0 28px rgba(37, 99, 235, 0.14);
+  --glow-card-hover: 0 16px 40px rgba(2, 6, 23, 0.72), 0 0 34px rgba(56, 189, 248, 0.20);
   --glow-focus: 0 0 0 3px rgba(56, 189, 248, 0.28), 0 0 18px rgba(56, 189, 248, 0.25);
-  --blur: blur(14px);
+  --blur: blur(16px);
   --blur-modal: blur(6px);
   --spring: cubic-bezier(0.22, 1, 0.36, 1);
   --radius-sm: 11px;
   --radius-md: 15px;
   --radius-lg: 22px;
-  --font: system-ui, -apple-system, 'Segoe UI', Tahoma, Arial, sans-serif;
+  --font: 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', Tahoma, Arial, sans-serif;
 }
 
 html[data-theme="daylight"] {
   color-scheme: light;
+  --theme-color: #f1f5f9;
   --bg-base: #f1f5f9;
   --bg-deep: #e2e8f0;
   --surface: rgba(255, 255, 255, 0.94);
   --surface-solid: #ffffff;
+  --surface-grad: linear-gradient(165deg, rgba(255, 255, 255, 0.96) 0%, rgba(244, 248, 255, 0.92) 100%);
   --surface-2: #f8fafc;
+  --surface-2-grad: linear-gradient(165deg, #f8fafc 0%, #f1f5f9 100%);
   --surface-3: #eef2f7;
-  --border: #cbd5e1;
-  --border-strong: #94a3b8;
-  --specular: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --topbar-bg: rgba(255, 255, 255, 0.86);
+  --border: rgba(148, 163, 184, 0.45);
+  --border-strong: rgba(37, 99, 235, 0.45);
+  --specular: inset 0 1px 0 rgba(255, 255, 255, 1);
   --text: #0f172a;
   --text-2: #334155;
   --text-3: #475569;
@@ -73,20 +82,25 @@ html[data-theme="daylight"] {
   --orange-soft: #fff7ed;
   --indigo: #4f46e5;
   --indigo-soft: #eef2ff;
-  --glow-card: 0 6px 20px rgba(15, 23, 42, 0.06);
+  --glow-card: 0 10px 28px rgba(15, 23, 42, 0.06), 0 2px 6px rgba(37, 99, 235, 0.04);
+  --glow-card-hover: 0 14px 32px rgba(15, 23, 42, 0.09), 0 4px 12px rgba(37, 99, 235, 0.08);
   --glow-focus: 0 0 0 3px rgba(37, 99, 235, 0.18);
-  --blur: blur(10px);
+  --blur: blur(12px);
   --blur-modal: blur(4px);
 }
 
 html[data-theme="lite"] {
   color-scheme: dark;
+  --theme-color: #070d19;
   --bg-base: #070d19;
   --bg-deep: #070d19;
   --surface: #0e182e;
   --surface-solid: #0e182e;
+  --surface-grad: #0e182e;
   --surface-2: #142240;
+  --surface-2-grad: #142240;
   --surface-3: #1b2d52;
+  --topbar-bg: #0e182e;
   --border: #233863;
   --border-strong: #314e87;
   --specular: none;
@@ -110,6 +124,7 @@ html[data-theme="lite"] {
   --indigo: #818cf8;
   --indigo-soft: #1e224d;
   --glow-card: none;
+  --glow-card-hover: none;
   --glow-focus: 0 0 0 2px #38bdf8;
   --blur: none;
   --blur-modal: none;
@@ -121,16 +136,41 @@ html { scroll-behavior: smooth; }
 body {
   margin: 0;
   font-family: var(--font);
+  font-variant-numeric: tabular-nums;
   background: var(--bg-base);
   color: var(--text);
-  line-height: 1.6;
+  line-height: 1.65;
   min-height: 100vh;
   padding-bottom: calc(94px + env(safe-area-inset-bottom));
   overflow-x: hidden;
   overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 @media (min-width: 768px) { body { padding-bottom: 48px; } }
+
+::selection {
+  background: rgba(56, 189, 248, 0.30);
+  color: var(--text);
+}
+html[data-theme="daylight"] ::selection {
+  background: rgba(37, 99, 235, 0.18);
+  color: #0f172a;
+}
+
+/* Custom Sleek Scrollbar */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgba(56, 189, 248, 0.25);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover { background: rgba(56, 189, 248, 0.45); }
+html[data-theme="daylight"] ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.30); }
+html[data-theme="daylight"] ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.50); }
+html[data-theme="lite"] ::-webkit-scrollbar-thumb { background: #233863; }
 
 code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -144,7 +184,7 @@ code {
 }
 
 /* =========================================================
-   2. AMBIENT DEEP-BLUE GLOW ORBS & CONFETTI CANVAS
+   2. AMBIENT DEEP-BLUE GLOW ORBS, DOT GRID & CONFETTI CANVAS
    ========================================================= */
 .ambient-bg {
   position: fixed;
@@ -152,25 +192,42 @@ code {
   z-index: -1;
   pointer-events: none;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 0%, #091636 0%, var(--bg-base) 70%);
+  background:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(29, 78, 216, 0.28) 0%, transparent 65%),
+    radial-gradient(circle at 12% 85%, rgba(14, 165, 233, 0.14) 0%, transparent 50%),
+    radial-gradient(circle at 50% 0%, #091636 0%, var(--bg-base) 72%);
+}
+.ambient-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(125, 211, 252, 0.055) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.75) 0%, rgba(0, 0, 0, 0.15) 75%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.75) 0%, rgba(0, 0, 0, 0.15) 75%, transparent 100%);
 }
 html[data-theme="daylight"] .ambient-bg {
-  background: radial-gradient(circle at 50% 0%, #dbeafe 0%, var(--bg-base) 65%);
+  background:
+    radial-gradient(ellipse 80% 48% at 50% -8%, rgba(59, 130, 246, 0.14) 0%, transparent 65%),
+    radial-gradient(circle at 50% 0%, #dbeafe 0%, var(--bg-base) 68%);
+}
+html[data-theme="daylight"] .ambient-bg::after {
+  background-image: radial-gradient(rgba(37, 99, 235, 0.065) 1px, transparent 1px);
 }
 html[data-theme="lite"] .ambient-bg { display: none; }
 
 .glow-orb {
   position: absolute;
   border-radius: 50%;
-  filter: blur(80px);
-  opacity: 0.45;
+  filter: blur(84px);
+  opacity: 0.44;
   will-change: transform;
   animation: floatOrb 18s ease-in-out infinite alternate;
 }
-.orb-1 { width: 380px; height: 380px; top: -110px; right: -80px; background: #1d4ed8; }
-.orb-2 { width: 320px; height: 320px; bottom: 8%; left: -90px; background: #0284c7; animation-delay: -6s; }
-.orb-3 { width: 260px; height: 260px; top: 42%; right: 28%; background: #38bdf8; opacity: 0.22; animation-delay: -11s; }
-html[data-theme="daylight"] .glow-orb { opacity: 0.25; }
+.orb-1 { width: 400px; height: 400px; top: -120px; right: -80px; background: #1d4ed8; }
+.orb-2 { width: 340px; height: 340px; bottom: 6%; left: -95px; background: #0284c7; animation-delay: -6s; }
+.orb-3 { width: 280px; height: 280px; top: 40%; right: 26%; background: #4f46e5; opacity: 0.24; animation-delay: -11s; }
+html[data-theme="daylight"] .glow-orb { opacity: 0.22; }
 
 @keyframes floatOrb {
   0% { transform: translate3d(0, 0, 0) scale(1); }
@@ -185,4 +242,3 @@ html[data-theme="daylight"] .glow-orb { opacity: 0.25; }
   pointer-events: none;
   z-index: 95;
 }
-
