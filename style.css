@@ -1,5 +1,5 @@
 /* =========================================================
-   لوحة تحكم إدارة الصفحات والمبيعات — الإصدار v3.0 (style.css)
+   لوحة تحكم إدارة الصفحات والمبيعات — الإصدار v4.0 - الدفعة 1 (style.css)
    1. DESIGN TOKENS & 3-MODE THEME SYSTEM (Luxury / Daylight / Lite)
    ========================================================= */
 :root {
@@ -555,3 +555,163 @@ textarea { resize: vertical; min-height: 76px; }
 .step-num { width: 24px; height: 24px; border-radius: 8px; background: linear-gradient(135deg, #2563eb, #0ea5e9); color: #fff; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .flex-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .flex-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+
+/* =========================================================
+   v4.0 BATCH 1: SUB-TABS, BULK ACTIONS & PRINT INVOICES
+   ========================================================= */
+.sub-tabs {
+  display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px;
+  background: var(--surface-2); border: 1px solid var(--border);
+}
+.sub-tab-btn {
+  padding: 6px 13px; border-radius: 9px; border: none;
+  background: transparent; color: var(--text-3);
+  font-family: var(--font); font-size: 12px; font-weight: 800; cursor: pointer;
+  transition: all 0.16s ease;
+}
+.sub-tab-btn.active {
+  background: linear-gradient(135deg, #2563eb, #0284c7); color: #fff;
+}
+
+.bulk-bar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 11px 14px; border-radius: var(--radius-md);
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.25), var(--surface-2));
+  border: 1.5px solid var(--cyan);
+  box-shadow: 0 6px 20px rgba(56, 189, 248, 0.18);
+  animation: panelEnter 0.2s var(--spring);
+}
+.ord-select-cb {
+  width: 18px; height: 18px; accent-color: var(--cyan); cursor: pointer; flex-shrink: 0;
+}
+
+.invoice-sheet {
+  background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1;
+  border-radius: 12px; padding: 16px; margin-bottom: 14px;
+  font-family: var(--font);
+}
+.invoice-sheet.thermal {
+  max-width: 310px; margin-inline: auto; padding: 12px; font-size: 12px;
+  border: 1px dashed #64748b;
+}
+.invoice-head {
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+  border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 10px;
+}
+.invoice-table {
+  width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 12.5px;
+}
+.invoice-table th, .invoice-table td {
+  border: 1px solid #cbd5e1; padding: 6px 8px; text-align: right;
+}
+.invoice-table th { background: #f1f5f9; font-weight: 800; }
+.invoice-totals {
+  display: flex; flex-direction: column; gap: 4px; font-size: 12.5px;
+  border-top: 1px dashed #94a3b8; padding-top: 8px;
+}
+
+#printInvoiceContainer { display: none; }
+
+@media print {
+  body > *:not(#printInvoiceContainer) { display: none !important; }
+  body { background: #ffffff !important; padding: 0 !important; margin: 0 !important; color: #000000 !important; }
+  #printInvoiceContainer {
+    display: block !important; width: 100%; padding: 8px;
+  }
+  .invoice-sheet {
+    border: 1px solid #000 !important; border-radius: 0 !important;
+    page-break-inside: avoid; break-inside: avoid; margin-bottom: 16px;
+    box-shadow: none !important;
+  }
+  .invoice-sheet.thermal {
+    width: 78mm !important; max-width: 78mm !important; border: 1px dashed #000 !important;
+  }
+}
+
+
+/* =========================================================
+   BATCH 2 (v4.1): DAILY COMMAND BAR, CRM, NET PROFIT & KBD
+   ========================================================= */
+.alert-success {
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.38);
+  color: #34d399;
+}
+[data-theme="daylight"] .alert-success { color: #047857; background: #ecfdf5; border-color: #a7f3d0; }
+
+.today-cmd-bar {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 14px 16px; border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.08), rgba(16, 185, 129, 0.07)), var(--surface-2);
+  border: 1px solid var(--border);
+  box-shadow: var(--glow-card);
+}
+.today-cmd-top {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+}
+.today-goal-box {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px;
+}
+.today-goal-input {
+  width: 64px !important; padding: 4px 8px !important; text-align: center;
+  font-weight: 800; font-size: 12.5px !important; border-radius: 8px;
+}
+.goal-mini-bar {
+  width: 100%; height: 8px; border-radius: 999px;
+  background: rgba(148, 163, 184, 0.18); overflow: hidden;
+}
+.goal-mini-fill {
+  height: 100%; width: 0%; border-radius: 999px;
+  background: linear-gradient(90deg, var(--cyan), var(--success));
+  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.today-quick-pills {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+}
+.kbd-hint {
+  font-size: 11px; color: var(--text-3); margin-inline-start: auto;
+  display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap;
+}
+.kbd-hint kbd {
+  font-family: inherit; font-size: 10.5px; font-weight: 700;
+  padding: 2px 6px; border-radius: 6px;
+  background: var(--surface-3, rgba(148,163,184,0.14));
+  border: 1px solid var(--border); color: var(--text-2);
+}
+
+/* Customer CRM Cards */
+.crm-card {
+  padding: 12px 14px; border-radius: var(--radius-md);
+  background: var(--surface-2); border: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 8px;
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+.crm-card.is-vip { border-right: 4px solid #10b981; }
+.crm-card.is-blacklisted { border-right: 4px solid var(--danger); background: rgba(239, 68, 68, 0.05); }
+.crm-card.is-risk { border-right: 4px solid #f59e0b; }
+.crm-stats-row {
+  display: flex; flex-wrap: wrap; gap: 6px; font-size: 11.5px; color: var(--text-2);
+}
+.crm-stat-chip {
+  padding: 3px 8px; border-radius: 999px;
+  background: rgba(148, 163, 184, 0.12); font-weight: 700;
+}
+
+/* Product Profitability Table */
+.profit-table-wrap {
+  width: 100%; overflow-x: auto; border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+}
+.profit-table {
+  width: 100%; border-collapse: collapse; font-size: 12px; min-width: 560px;
+}
+.profit-table th, .profit-table td {
+  padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--border);
+}
+.profit-table th {
+  background: rgba(148, 163, 184, 0.1); color: var(--text-2); font-weight: 800; font-size: 11.5px;
+}
+.profit-table tr:last-child td { border-bottom: none; }
+.profit-pos { color: var(--success); font-weight: 800; }
+.profit-neg { color: var(--danger); font-weight: 800; }
