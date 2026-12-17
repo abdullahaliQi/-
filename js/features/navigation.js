@@ -1,11 +1,33 @@
 /* =========================================================
-   12. NAVIGATION, THEME SWITCHER & SWIPE GESTURES (v4.3)
+   12. NAVIGATION, SVG ICONS, THEME SWITCHER & SWIPE (v4.4)
    ========================================================= */
+const NAV_SVG_ATTRS = 'class="nav-ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+
 const TABS = [
-  { id: 'roadmap', label: 'خارطة الـ 10 أيام والأدلة', short: 'الخارطة', icon: '📅' },
-  { id: 'orders', label: 'الطلبات والمستخرج الذكي', short: 'الطلبات', icon: '📦' },
-  { id: 'leads', label: 'المترددون والصفحات', short: 'المترددون', icon: '⏳' },
-  { id: 'wallet', label: 'المحفظة والتحليلات والمزامنة', short: 'المحفظة', icon: '💎' }
+  {
+    id: 'roadmap',
+    label: 'خارطة الـ 10 أيام والأدلة',
+    short: 'الخارطة',
+    icon: `<svg ${NAV_SVG_ATTRS}><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg>`
+  },
+  {
+    id: 'orders',
+    label: 'الطلبات والمستخرج الذكي',
+    short: 'الطلبات',
+    icon: `<svg ${NAV_SVG_ATTRS}><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>`
+  },
+  {
+    id: 'leads',
+    label: 'المترددون والصفحات',
+    short: 'المترددون',
+    icon: `<svg ${NAV_SVG_ATTRS}><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>`
+  },
+  {
+    id: 'wallet',
+    label: 'المحفظة والتحليلات والمزامنة',
+    short: 'المحفظة',
+    icon: `<svg ${NAV_SVG_ATTRS}><path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20"/><path d="M12 21 8.5 9 11 3"/><path d="M12 21l3.5-12L13 3"/></svg>`
+  }
 ];
 
 const NAV_THEME_COLORS = {
@@ -28,7 +50,7 @@ function renderNav() {
       : '';
     return `
     <button type="button" class="nav-pill ${isActive ? 'active' : ''}" data-action="switch-tab" data-tab="${t.id}"${isActive ? ' aria-current="page"' : ''}>
-      <span aria-hidden="true">${t.icon}</span><span>${t.label}</span>${badge}
+      ${t.icon}<span>${t.label}</span>${badge}
     </button>
   `;
   }).join('');

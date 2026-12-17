@@ -1,5 +1,5 @@
 /* =========================================================
-   14. RENDER FUNCTIONS: ORDERS, SMART PARSER & FRAUD DETECTOR
+   14. RENDER FUNCTIONS: ORDERS, SMART PARSER & FRAUD DETECTOR (v4.4)
    ========================================================= */
 function getActiveStores() { return activeItems(state.stores); }
 function getStoreById(id) { return getActiveStores().find(s => s.id === id) || null; }
@@ -100,18 +100,13 @@ function parseSmartOrder() {
   let customer = '', address = '', product = '';
 
   if (lines.length === 1) {
-    // Single-line message smart extraction
     let single = lines[0];
     rawMatches.forEach(m => { single = single.replace(m, ' | '); });
     const parts = single.split(/\s*[\|،,]+\s*/).map(s => s.trim()).filter(Boolean);
     if (parts.length >= 2) {
       customer = parts[0];
       const rest = parts.slice(1).join(' ');
-      if (matchedAlias && rest.includes(matchedAlias)) {
-        address = rest;
-      } else {
-        address = rest;
-      }
+      address = rest;
     } else if (matchedAlias) {
       const idx = single.indexOf(matchedAlias);
       customer = single.slice(0, idx).replace(/[\/\-]+/g, ' ').trim();
@@ -179,11 +174,46 @@ function getStatusVisuals(status) {
   return { border: 'status-border-pending', pill: 'pill-warning' };
 }
 
+function buildOrdersEmptyState(total, q) {
+  const pkgIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>';
+  const searchIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>';
+
+  if (total === 0 && activeOrdMonth === 'all') {
+    return `<div class="empty-state">
+      <div class="empty-state-icon">${pkgIcon}</div>
+      <p class="empty-state-title">سجل الطلبات فارغ حالياً</p>
+      <p class="empty-state-sub">ألصق رسالة الزبون في المستخرج الذكي لالتقاط الاسم والرقم والمحافظة تلقائياً، أو جرّب مثالاً جاهزاً الآن.</p>
+      <div class="empty-state-actions">
+        <button type="button" class="btn btn-sm btn-primary" data-action="try-parser-example">⚡ تجربة مثال ذكي</button>
+        <button type="button" class="btn btn-sm btn-soft" data-action="fab-quick-order">📝 لصق رسالة طلب</button>
+      </div>
+    </div>`;
+  }
+  if (activeOrdFilter !== 'الكل') {
+    return `<div class="empty-state">
+      <div class="empty-state-icon">${searchIcon}</div>
+      <p class="empty-state-title">لا توجد طلبات بحالة «${escapeHTML(activeOrdFilter)}»</p>
+      <p class="empty-state-sub">جرّب التبديل إلى كل الحالات${q ? ' أو تعديل كلمة البحث' : ''} لإظهار بقية الطلبات.</p>
+      <div class="empty-state-actions">
+        <button type="button" class="btn btn-sm btn-primary-soft" data-action="filter-ord" data-status="الكل">عرض كل الحالات</button>
+      </div>
+    </div>`;
+  }
+  return `<div class="empty-state">
+    <div class="empty-state-icon">${searchIcon}</div>
+    <p class="empty-state-title">لا توجد طلبات مطابقة</p>
+    <p class="empty-state-sub">جرّب مسح نص البحث أو اختيار «كل الأشهر» من القائمة، أو سجّل طلباً جديداً.</p>
+    <div class="empty-state-actions">
+      <button type="button" class="btn btn-sm btn-primary" data-action="fab-quick-order">+ تسجيل طلب جديد</button>
+    </div>
+  </div>`;
+}
+
 function renderOrders() {
   const allActive = activeItems(state.orders);
   const months = Array.from(new Set(allActive.map(o => (o.date || '').slice(0, 7)).filter(Boolean))).sort().reverse();
   const mSel = document.getElementById('ordMonthFilter');
-  mSel.innerHTML = `<option value="all">📅 كل الأشهر</option>` + months.map(m => `<option value="${m}">${m}</option>`).join('');
+  mSel.innerHTML = `<option value="all">📅 كل الأشهر</option>` + months.map(m => `<option value="${escapeHTML(m)}">${escapeHTML(m)}</option>`).join('');
   if (activeOrdMonth !== 'all' && !months.includes(activeOrdMonth)) activeOrdMonth = 'all';
   mSel.value = activeOrdMonth;
 
@@ -202,7 +232,7 @@ function renderOrders() {
   document.getElementById('kpiOrdReturn').style.color = retPct >= 20 ? 'var(--danger)' : 'var(--text)';
 
   document.getElementById('ordFilterStrip').innerHTML = ['الكل', ...ORDER_STATUSES].map(st =>
-    `<button type="button" class="chip ${activeOrdFilter === st ? 'active' : ''}" data-action="filter-ord" data-status="${st}">${st}</button>`
+    `<button type="button" class="chip ${activeOrdFilter === st ? 'active' : ''}" data-action="filter-ord" data-status="${escapeHTML(st)}">${escapeHTML(st)}</button>`
   ).join('');
 
   const q = (document.getElementById('ordSearch').value || '').trim().toLowerCase();
@@ -246,7 +276,7 @@ function renderOrders() {
         </div>
         <div class="flex-between">
           <select data-action="change-ord-status" data-id="${escapeHTML(o.id)}" style="width:auto; padding:5px 10px; font-size:12px; font-weight:700">
-            ${ORDER_STATUSES.map(s => `<option value="${s}" ${o.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+            ${ORDER_STATUSES.map(s => `<option value="${escapeHTML(s)}" ${o.status === s ? 'selected' : ''}>${escapeHTML(s)}</option>`).join('')}
           </select>
           <div class="flex-row">
             <button type="button" class="btn btn-sm btn-primary-soft" data-action="print-single-ord" data-id="${escapeHTML(o.id)}" title="طباعة الفاتورة">🖨️</button>
@@ -257,7 +287,7 @@ function renderOrders() {
         </div>
       </div>
     </div>`;
-  }).join('') : `<div class="card-soft" style="text-align:center;color:var(--text-3)">لا توجد طلبات مطابقة.</div>`;
+  }).join('') : buildOrdersEmptyState(total, q);
 
   const sa = document.getElementById('selectAllOrdersCb');
   if (sa) sa.checked = visible.length > 0 && visible.every(o => selectedOrderIds.has(o.id));
@@ -277,8 +307,7 @@ function exportOrdersCSV() {
   const rows = [headers.map(safeCell).join(','), ...list.map(o => [o.date, o.trackingNo||'', getStoreName(o.storeId), o.customer, o.phone, o.altPhone||'', o.gov, o.area, o.item, o.price, o.qty||1, o.discount||0, o.delivery, o.total, o.status, o.notes||''].map(safeCell).join(','))];
   const blob = new Blob(['\uFEFF' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href = url; a.download = `orders_v4_2_${getLocalDateStr()}.csv`;
+  const a = document.createElement('a'); a.href = url; a.download = `orders_v4_4_${getLocalDateStr()}.csv`;
   document.body.appendChild(a); a.click(); document.body.removeChild(a); safeRevokeObjectUrl(url);
   showToast('تم تصدير ملف CSV الآمن!');
 }
-

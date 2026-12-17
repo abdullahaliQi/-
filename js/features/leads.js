@@ -1,5 +1,5 @@
 /* =========================================================
-   15. RENDER FUNCTIONS: HESITANT QUEUE, OBJECTIONS & B2B CRM
+   15. RENDER FUNCTIONS: HESITANT QUEUE, OBJECTIONS & B2B CRM (v4.4)
    ========================================================= */
 function convertLeadToOrder(id) {
   const l = activeItems(state.followUps).find(x => x.id === id);
@@ -35,6 +35,27 @@ function renderFollowupQueue() {
   list.sort((a, b) => a.createdAt - b.createdAt);
   renderNav();
 
+  const checkIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="8.5 12.5 11 15 16 9.5"/></svg>';
+  const clockIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>';
+
+  const emptyLeadsHtml = showDueOnly
+    ? `<div class="empty-state">
+        <div class="empty-state-icon is-success">${checkIcon}</div>
+        <p class="empty-state-title">ممتاز! لا توجد متابعات متأخرة حالياً</p>
+        <p class="empty-state-sub">تمت متابعة جميع الزبائن الذين مرّ عليهم أكثر من 24 ساعة.</p>
+        <div class="empty-state-actions">
+          <button type="button" class="btn btn-sm btn-primary-soft" data-action="toggle-due-only">عرض كامل الطابور</button>
+        </div>
+      </div>`
+    : `<div class="empty-state">
+        <div class="empty-state-icon">${clockIcon}</div>
+        <p class="empty-state-title">طابور المترددين فارغ</p>
+        <p class="empty-state-sub">سجّل أي زبون استفسر ولم يُثبّت طلبه، وستصلك إشارة تلقائية لمتابعته بعد 24 ساعة.</p>
+        <div class="empty-state-actions">
+          <button type="button" class="btn btn-sm btn-primary" data-action="fab-quick-lead">+ إضافة زبون متردد</button>
+        </div>
+      </div>`;
+
   document.getElementById('followupQueueList').innerHTML = list.length ? list.map(l => {
     const hrs = Math.floor((now - l.createdAt) / 3600000);
     const isDue = hrs >= 24;
@@ -56,14 +77,15 @@ function renderFollowupQueue() {
         </div>
       </div>
     </div>`;
-  }).join('') : `<div class="card-soft col-span-full" style="text-align:center;color:var(--text-3)">لا يوجد مترددون في هذه القائمة.</div>`;
+  }).join('') : emptyLeadsHtml;
   renderTodayCommandBar();
 }
 
-// Refresh today command bar lead counter when queue changes
 function renderObjections() {
   const list = activeItems(state.replies);
-  document.getElementById('objectionsGrid').innerHTML = list.map(r => `
+  const msgIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+
+  document.getElementById('objectionsGrid').innerHTML = list.length ? list.map(r => `
     <div class="card-soft stack-sm" style="justify-content:space-between">
       <div class="stack-sm">
         <div class="flex-between"><strong style="font-size:13px; color:var(--cyan)">${escapeHTML(r.title)}</strong></div>
@@ -75,7 +97,14 @@ function renderObjections() {
         <button type="button" class="btn btn-sm btn-danger-soft" data-action="del-reply" data-id="${escapeHTML(r.id)}">حذف</button>
       </div>
     </div>
-  `).join('');
+  `).join('') : `<div class="empty-state">
+    <div class="empty-state-icon">${msgIcon}</div>
+    <p class="empty-state-title">لا توجد ردود محفوظة</p>
+    <p class="empty-state-sub">أضف ردودك الجاهزة على اعتراضات السعر والتوصيل لنسخها بنقرة واحدة.</p>
+    <div class="empty-state-actions">
+      <button type="button" class="btn btn-sm btn-primary" data-action="open-reply-modal">+ إضافة رد جديد</button>
+    </div>
+  </div>`;
 }
 
 function buildProspectPitch(p, type = 'initial') {
@@ -94,6 +123,25 @@ function renderProspects() {
 
   const list = active.filter(p => activeProsFilter === 'الكل' || p.status === activeProsFilter);
   const pillCls = s => s === 'عميل فعلي' ? 'pill-success' : s === 'فترة تجربة' ? 'pill-orange' : s === 'متابعة 48 ساعة' ? 'pill-warning' : s === 'تم الإرسال' ? 'pill-primary' : 'pill-neutral';
+  const targetIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>';
+
+  const emptyProsHtml = activeProsFilter !== 'الكل'
+    ? `<div class="empty-state">
+        <div class="empty-state-icon">${targetIcon}</div>
+        <p class="empty-state-title">لا توجد صفحات في مرحلة «${escapeHTML(activeProsFilter)}»</p>
+        <p class="empty-state-sub">اعرض جميع الصفحات لمتابعة المراحل الأخرى أو تحديث حالة صفحة حالية.</p>
+        <div class="empty-state-actions">
+          <button type="button" class="btn btn-sm btn-primary-soft" data-action="filter-pros" data-status="الكل">عرض كل الصفحات</button>
+        </div>
+      </div>`
+    : `<div class="empty-state">
+        <div class="empty-state-icon">${targetIcon}</div>
+        <p class="empty-state-title">ابدأ ببناء قائمة صفحات B2B المستهدفة</p>
+        <p class="empty-state-sub">أضف أول صفحة من النموذج بالأعلى لتوليد رسائل عرض احترافية ومتابعة الـ 48 ساعة.</p>
+        <div class="empty-state-actions">
+          <button type="button" class="btn btn-sm btn-primary-soft" data-action="open-call-script">📞 سكربت التواصل</button>
+        </div>
+      </div>`;
 
   document.getElementById('prospectsList').innerHTML = list.length ? list.map(p => `
     <div class="card-soft stack-sm">
@@ -108,7 +156,7 @@ function renderProspects() {
         <button type="button" class="btn btn-sm btn-danger-soft" data-action="del-pros" data-id="${escapeHTML(p.id)}">حذف</button>
       </div>
     </div>
-  `).join('') : `<div class="card-soft col-span-full" style="text-align:center;color:var(--text-3)">لا توجد صفحات في هذه المرحلة.</div>`;
+  `).join('') : emptyProsHtml;
 }
 
 function openPitchModal(id) {
@@ -128,4 +176,3 @@ function openPitchModal(id) {
     </div>`;
   openModal('pitchModal');
 }
-
