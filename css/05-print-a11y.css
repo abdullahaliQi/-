@@ -2,6 +2,8 @@
 
 @media print {
   body > *:not(#printInvoiceContainer) { display: none !important; }
+  .chart-tooltip,
+  .achievement-banner { display: none !important; }
   body { background: #ffffff !important; padding: 0 !important; margin: 0 !important; color: #000000 !important; }
   #printInvoiceContainer { display: block !important; width: 100%; padding: 8px; }
   .invoice-sheet {
@@ -19,6 +21,16 @@
   .invoice-sheet.thermal { width: 78mm !important; max-width: 78mm !important; border: 1px dashed #000 !important; }
 }
 
+/* Keyboard Focus Accessibility for Interactive Charts */
+.spark-hit-group:focus-visible .spark-active-ring {
+  opacity: 0.9;
+  r: 10;
+}
+.gov-bar-row:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
 /* =========================================================
    6. REDUCED MOTION ACCESSIBILITY
    ========================================================= */
@@ -29,5 +41,19 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .glow-orb { animation: none !important; }
+  .glow-orb,
+  .progress-fill::after,
+  .goal-mini-fill::after,
+  .ring-wrap.is-complete .ring-prog,
+  .spark-line-anim {
+    animation: none !important;
+  }
+  .progress-fill::after,
+  .goal-mini-fill::after {
+    display: none !important;
+  }
+  .spark-line-anim {
+    stroke-dasharray: none !important;
+    stroke-dashoffset: 0 !important;
+  }
 }
