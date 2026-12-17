@@ -1,5 +1,5 @@
 /* =========================================================
-   12. NAVIGATION, THEME SWITCHER & SWIPE GESTURES
+   12. NAVIGATION, THEME SWITCHER & SWIPE GESTURES (v4.3)
    ========================================================= */
 const TABS = [
   { id: 'roadmap', label: 'خارطة الـ 10 أيام والأدلة', short: 'الخارطة', icon: '📅' },
@@ -8,6 +8,12 @@ const TABS = [
   { id: 'wallet', label: 'المحفظة والتحليلات والمزامنة', short: 'المحفظة', icon: '💎' }
 ];
 
+const NAV_THEME_COLORS = {
+  luxury: '#030712',
+  daylight: '#f1f5f9',
+  lite: '#070d19'
+};
+
 function getDueLeadsCount() {
   const now = Date.now();
   return activeItems(state.followUps).filter(l => (state.activeStoreId === 'all' || l.storeId === state.activeStoreId) && (now - l.createdAt) >= 24 * 3600000).length;
@@ -15,18 +21,31 @@ function getDueLeadsCount() {
 
 function renderNav() {
   const due = getDueLeadsCount();
-  document.getElementById('desktopNav').innerHTML = TABS.map(t => `
-    <button type="button" class="nav-pill ${activeTab === t.id ? 'active' : ''}" data-action="switch-tab" data-tab="${t.id}">
-      <span>${t.icon}</span><span>${t.label}</span>
-      ${t.id === 'leads' && due > 0 ? `<span class="badge-count">${due}</span>` : ''}
+  document.getElementById('desktopNav').innerHTML = TABS.map(t => {
+    const isActive = activeTab === t.id;
+    const badge = t.id === 'leads' && due > 0
+      ? `<span class="badge-count" aria-label="${due} مستحق للمتابعة">${due}</span>`
+      : '';
+    return `
+    <button type="button" class="nav-pill ${isActive ? 'active' : ''}" data-action="switch-tab" data-tab="${t.id}"${isActive ? ' aria-current="page"' : ''}>
+      <span aria-hidden="true">${t.icon}</span><span>${t.label}</span>${badge}
     </button>
-  `).join('');
-  document.getElementById('mobileNav').innerHTML = TABS.map(t => `
-    <button type="button" class="mobile-nav-btn ${activeTab === t.id ? 'active' : ''}" data-action="switch-tab" data-tab="${t.id}">
-      <span class="m-ico">${t.icon}</span><span>${t.short}</span>
-      ${t.id === 'leads' && due > 0 ? `<span class="badge-count">${due}</span>` : ''}
+  `;
+  }).join('');
+  document.getElementById('mobileNav').innerHTML = TABS.map(t => {
+    const isActive = activeTab === t.id;
+    const badge = t.id === 'leads' && due > 0
+      ? `<span class="badge-count" aria-label="${due} مستحق للمتابعة">${due}</span>`
+      : '';
+    return `
+    <button type="button" class="mobile-nav-btn ${isActive ? 'active' : ''}" data-action="switch-tab" data-tab="${t.id}"${isActive ? ' aria-current="page"' : ''}>
+      <span class="m-ico-wrap">
+        <span class="m-ico" aria-hidden="true">${t.icon}</span>${badge}
+      </span>
+      <span>${t.short}</span>
     </button>
-  `).join('');
+  `;
+  }).join('');
 }
 
 function switchTab(id) {
@@ -36,12 +55,15 @@ function switchTab(id) {
   document.getElementById('fabMenu').classList.add('hidden');
   playSound('click');
   renderNav();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  window.scrollTo({ top: 0, behavior: state.theme === 'lite' ? 'auto' : 'smooth' });
 }
 
 function applyThemeAndAudio() {
-  document.documentElement.setAttribute('data-theme', state.theme || 'luxury');
-  const cur = THEMES.find(t => t.id === state.theme) || THEMES[0];
+  const activeTheme = state.theme || 'luxury';
+  document.documentElement.setAttribute('data-theme', activeTheme);
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) metaTheme.setAttribute('content', NAV_THEME_COLORS[activeTheme] || NAV_THEME_COLORS.luxury);
+  const cur = THEMES.find(t => t.id === activeTheme) || THEMES[0];
   document.getElementById('themeCycleBtn').textContent = cur.label;
   document.getElementById('soundToggleBtn').textContent = state.soundEnabled ? '🔊' : '🔇';
   document.getElementById('hapticsCheck').checked = !!state.hapticsEnabled;
@@ -114,4 +136,3 @@ document.addEventListener('touchend', () => {
     convertLeadToOrder(id);
   }
 });
-
