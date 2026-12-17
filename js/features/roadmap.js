@@ -1,6 +1,9 @@
 /* =========================================================
-   13. RENDER FUNCTIONS: ROADMAP, COMPASS & EXPANDED GUIDES
+   13. RENDER FUNCTIONS: ROADMAP, COMPASS & EXPANDED GUIDES (v4.5)
    ========================================================= */
+let prevPlanCompletionPct = null;
+const prevDayCompletionMap = {};
+
 function renderCompass() {
   const w = Number(state.compass.work || 0), t = Number(state.compass.tech || 0);
   const total = w + t;
@@ -8,7 +11,9 @@ function renderCompass() {
   document.getElementById('compassTotalPill').textContent = `${total} / 40 ساعة`;
   document.getElementById('compassRingPct').textContent = pct + '%';
   const circ = 289.03;
-  document.getElementById('compassRingProg').style.strokeDashoffset = circ - (pct / 100) * circ;
+  const ringEl = document.getElementById('compassRingProg');
+  ringEl.style.strokeDashoffset = circ - (pct / 100) * circ;
+  ringEl.closest('.ring-wrap')?.classList.toggle('is-complete', pct >= 100 && w <= 25 && t >= 15);
 
   document.getElementById('workHoursLabel').textContent = `${w} / 25 ساعة`;
   document.getElementById('techHoursLabel').textContent = `${t} / 15 ساعة`;
@@ -31,12 +36,40 @@ function renderCompass() {
 
 function renderRoadmap() {
   let total = 0, done = 0;
-  state.days.forEach(d => { total += d.tasks.length; done += d.tasks.filter(t => t.done).length; });
+  let newlyCompletedDay = null;
+
+  state.days.forEach(d => {
+    const dTotal = d.tasks.length;
+    const dDone = d.tasks.filter(t => t.done).length;
+    const dPct = dTotal ? Math.round((dDone / dTotal) * 100) : 0;
+    total += dTotal;
+    done += dDone;
+
+    if (prevDayCompletionMap[d.id] !== undefined && prevDayCompletionMap[d.id] < 100 && dPct === 100 && dTotal > 0) {
+      newlyCompletedDay = d;
+    }
+    prevDayCompletionMap[d.id] = dPct;
+  });
+
   const pct = total ? Math.round((done / total) * 100) : 0;
   document.getElementById('headerPlanPct').textContent = pct + '%';
   document.getElementById('planPctBig').textContent = pct + '%';
   document.getElementById('planCountSub').textContent = `${done} من ${total} مهمة`;
-  document.getElementById('planProgressBar').style.width = pct + '%';
+
+  const planBar = document.getElementById('planProgressBar');
+  planBar.style.width = pct + '%';
+  planBar.className = 'progress-fill' + (pct === 100 && total > 0 ? ' is-complete' : '');
+
+  if (prevPlanCompletionPct !== null) {
+    if (prevPlanCompletionPct < 100 && pct === 100 && total > 0) {
+      pulseElement(planBar, 'is-pulsing', 1000);
+      celebrateMilestone('أنجزت خارطة الـ 10 أيام! 🎉', 'جميع المهام مكتملة بنجاح', 'mega');
+    } else if (newlyCompletedDay) {
+      pulseElement(planBar, 'is-pulsing', 900);
+      celebrateMilestone(`أنجزت اليوم ${newlyCompletedDay.id}! 🏆`, newlyCompletedDay.title, 'normal');
+    }
+  }
+  prevPlanCompletionPct = pct;
 
   document.getElementById('dayFilterStrip').innerHTML =
     `<button type="button" class="chip ${activeDayFilter === 'all' ? 'active' : ''}" data-action="filter-day" data-day="all">الكل</button>` +
@@ -65,9 +98,9 @@ function renderRoadmap() {
       <div class="day-header-box stack-sm">
         <div class="flex-between">
           <div><strong style="font-size:14.5px; color:var(--cyan)">${escapeHTML(day.title)}</strong><div style="font-size:12px; color:var(--text-3)">${escapeHTML(day.subtitle)}</div></div>
-          <span class="pill ${dPct === 100 ? 'pill-success' : 'pill-primary'}">${dDone} / ${day.tasks.length} (${dPct}%)</span>
+          <span class="pill ${dPct === 100 ? 'pill-success' : 'pill-primary'}">${dPct === 100 ? '<span class="pill-dot"></span>' : ''}${dDone} / ${day.tasks.length} (${dPct}%)</span>
         </div>
-        <div class="progress-track" style="height:6px"><div class="progress-fill ${dPct === 100 ? 'success' : ''}" style="width:${dPct}%"></div></div>
+        <div class="progress-track" style="height:6px"><div class="progress-fill ${dPct === 100 ? 'is-complete' : ''}" style="width:${dPct}%"></div></div>
       </div>
       ${matched.map(t => {
         const tm = timers[t.id] || { remainingMs: t.min * 60000, running: false, endTime: null };
@@ -175,7 +208,6 @@ function jumpToNextUnfinishedTask() {
       return;
     }
   }
-  launchConfetti();
+  celebrateMilestone('أنجزت خارطة الـ 10 أيام! 🎉', 'جميع المهام مكتملة بنجاح', 'mega');
   showToast('🎉 مبروك! أكملت جميع مهام خارطة الـ 10 أيام!');
 }
-
