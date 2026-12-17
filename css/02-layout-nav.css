@@ -505,3 +505,28 @@ html[data-theme="lite"] .btn-primary,
 html[data-theme="lite"] .btn-success,
 html[data-theme="lite"] .btn-orange,
 html[data-theme="lite"] .btn-soft { box-shadow: none; }
+
+/* Unified SVG Icons (v4.4) */
+.nav-ico-svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+  flex-shrink: 0;
+}
+.brand-icon .nav-ico-svg {
+  width: 22px;
+  height: 22px;
+  stroke-width: 2;
+}
+.mobile-nav-btn .nav-ico-svg {
+  width: 20px;
+  height: 20px;
+  transition: transform 0.2s var(--spring);
+}
+.nav-pill.active .nav-ico-svg,
+.mobile-nav-btn.active .nav-ico-svg {
+  stroke-width: 2.25;
+}
+html[data-theme="lite"] .mobile-nav-btn .nav-ico-svg {
+  transition: none;
+}
