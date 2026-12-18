@@ -1,57 +1,348 @@
 /* =========================================================
-   14. RENDER FUNCTIONS: ORDERS, SMART PARSER & FRAUD DETECTOR (v4.5)
+   14. RENDER FUNCTIONS: ORDERS, SMART PARSER & FRAUD DETECTOR (v5.1)
    ========================================================= */
-function getActiveStores() { return activeItems(state.stores); }
-function getStoreById(id) { return getActiveStores().find(s => s.id === id) || null; }
-function getStoreName(id) { return id === 'all' ? 'عام' : (getStoreById(id)?.name || 'متجر'); }
 
-function stripInvisibleMarks(str) {
-  return String(str == null ? '' : str)
-    .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\u061C\uFEFF]/g, '')
-    .replace(/\u00A0/g, ' ');
+/* ---------- أدوات مساعدة داخلية معزولة لتفادي التعارض ---------- */
+function _salesCleanInputText(str) {
+  const base = String(str ?? '')
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '')
+    .replace(/\u00A0/g, ' ')
+    .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x06F0));
+  return typeof toWesternDigits === 'function' ? toWesternDigits(base) : base;
 }
 
-function escapeRegExp(str) {
-  return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-// 1-to-1 character normalization so regex match indices map back to the original string
-function normalizeArabicForMatch(str) {
-  return String(str == null ? '' : str)
-    .replace(/[أإآ]/g, 'ا')
+function _salesNormArabicForMatch(str) {
+  return _salesCleanInputText(str)
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
     .replace(/ة/g, 'ه')
-    .replace(/ى/g, 'ي');
+    .replace(/ى/g, 'ي')
+    .toLowerCase();
 }
 
-function parseOrderNumber(val, fallback = 0) {
-  if (val == null || val === '') return fallback;
-  const cleaned = toWesternDigits(String(val))
-    .replace(/[\u066C,٬\s]/g, '')
-    .replace(/\u066B/g, '.');
+function _salesBuildArabicPattern(alias) {
+  return String(alias || '')
+    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    .replace(/[اأإآٱ]/g, '[اأإآٱ]')
+    .replace(/[ةه]/g, '[ةه]')
+    .replace(/[يى]/g, '[يى]');
+}
+
+function _salesParseNum(val) {
+  const cleaned = _salesCleanInputText(val).replace(/[,\s٬،]/g, '');
   const n = parseFloat(cleaned);
-  return Number.isFinite(n) ? n : fallback;
+  return Number.isFinite(n) ? n : 0;
 }
 
-function normalizeOrderPhone(raw) {
-  if (raw == null) return '';
-  let d = toWesternDigits(stripInvisibleMarks(raw)).replace(/\D/g, '');
-  if (!d) return '';
-  if (d.startsWith('00964')) d = d.slice(5);
-  else if (d.startsWith('964') && d.length >= 12) d = d.slice(3);
-  if (d.length === 10 && d.startsWith('7')) d = '0' + d;
-  else if (d.length === 12 && d.startsWith('007')) d = d.slice(1);
-  return d;
-}
-
-function getOrderTimestampMs(o) {
-  const c = Number(o?.createdAt);
-  if (Number.isFinite(c) && c > 0) return c;
-  if (o?.date && typeof parseLocalDateMs === 'function') {
-    const parsed = Number(parseLocalDateMs(o.date));
+function _salesParseMs(val, fallbackDateStr) {
+  if (typeof val === 'number' && Number.isFinite(val) && val > 0) return val;
+  if (typeof val === 'string' && val.trim()) {
+    const t = _salesCleanInputText(val).trim();
+    if (/^\d+$/.test(t)) {
+      const n = Number(t);
+      if (Number.isFinite(n) && n > 0) return n;
+    }
+    const parsed = Date.parse(t);
     if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  }
+  if (fallbackDateStr) {
+    if (typeof parseLocalDateMs === 'function') {
+      const d = parseLocalDateMs(fallbackDateStr);
+      if (Number.isFinite(d) && d > 0) return d;
+    }
+    const p = Date.parse(String(fallbackDateStr).trim());
+    if (Number.isFinite(p) && p > 0) return p;
   }
   return 0;
 }
+
+function _salesPhoneKey(raw) {
+  const cleaned = _salesCleanInputText(raw);
+  const base = typeof sanitizePhone === 'function' ? sanitizePhone(cleaned) : cleaned;
+  let digits = String(base || '').replace(/\D/g, '');
+  if (!digits) digits = cleaned.replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  if (digits.startsWith('964')) {
+    let rest = digits.slice(3);
+    if (rest.startsWith('0')) rest = rest.slice(1);
+    if (/^7\d{9}$/.test(rest)) return rest;
+  }
+  if (/^07\d{9}$/.test(digits)) return digits.slice(1);
+  if (/^7\d{9}$/.test(digits)) return digits;
+  return digits;
+}
+
+function _salesFormatIraqiPhone(raw) {
+  const key = _salesPhoneKey(raw);
+  if (/^7\d{9}$/.test(key)) return '0' + key;
+  return _salesCleanInputText(raw).replace(/[\s\-()]/g, '').replace(/^\+/, '');
+}
+
+function _salesMetaLookup(rawPhone, key) {
+  if (typeof getCustomerMeta !== 'function') return null;
+  const cleaned = _salesCleanInputText(rawPhone);
+  const candidates = new Set();
+  if (typeof sanitizePhone === 'function') {
+    const sp = sanitizePhone(cleaned);
+    if (sp) candidates.add(sp);
+  }
+  if (/^7\d{9}$/.test(key)) {
+    candidates.add('0' + key);
+    candidates.add(key);
+    candidates.add('964' + key);
+  } else if (key) {
+    candidates.add(key);
+  }
+  const rawDigits = cleaned.replace(/\D/g, '');
+  if (rawDigits) candidates.add(rawDigits);
+
+  for (const c of candidates) {
+    const meta = getCustomerMeta(c);
+    if (meta) return meta;
+  }
+  return null;
+}
+
+function _salesExtractPhones(normalized) {
+  // استخدام (^|[^\d]) بدلاً من lookbehind لضمان التوافق مع جميع المتصفحات
+  const iraqRegex = /(^|[^\d])((?:(?:\+|00)?964[ \t\-]*)?0?7\d(?:[ \t\-]*\d){8})(?!\d)/g;
+  const intlRegex = /(^|[^\d])((?:\+|00)\d(?:[ \t\-]*\d){8,13})(?!\d)/g;
+  const found = [];
+  const overlaps = (s, e) => found.some(f => s < f.end && e > f.start);
+
+  let m;
+  while ((m = iraqRegex.exec(normalized)) !== null) {
+    const raw = m[2];
+    const start = m.index + m[1].length;
+    const end = start + raw.length;
+    const key = _salesPhoneKey(raw);
+    if (key.length === 10 && key.startsWith('7')) {
+      found.push({ raw, start, end, key, formatted: '0' + key });
+    }
+  }
+
+  while ((m = intlRegex.exec(normalized)) !== null) {
+    const raw = m[2];
+    const start = m.index + m[1].length;
+    const end = start + raw.length;
+    if (overlaps(start, end)) continue;
+    const key = _salesPhoneKey(raw);
+    if (key.length >= 9 && key.length <= 15) {
+      found.push({ raw, start, end, key, formatted: raw.replace(/[ \t\-()]/g, '') });
+    }
+  }
+
+  if (!found.length) {
+    const labeledRegex = /(?:الهاتف|هاتف|الرقم|رقم|موبايل|تلفون|تليفون|فون|phone|tel|mobile)[ \t]*[:：\-]?[ \t]*(\d(?:[ \t\-]*\d){9,11})(?!\d)/gi;
+    while ((m = labeledRegex.exec(normalized)) !== null) {
+      const raw = m[1];
+      const start = m.index + m[0].lastIndexOf(raw);
+      const end = start + raw.length;
+      if (overlaps(start, end)) continue;
+      const key = _salesPhoneKey(raw);
+      if (key.length >= 10 && key.length <= 12) {
+        found.push({ raw, start, end, key, formatted: raw.replace(/[ \t\-]/g, '') });
+      }
+    }
+  }
+
+  found.sort((a, b) => a.start - b.start);
+  const uniquePhones = [];
+  const seenKeys = new Set();
+  for (const f of found) {
+    if (!seenKeys.has(f.key)) {
+      seenKeys.add(f.key);
+      uniquePhones.push(f.formatted);
+    }
+  }
+  return { matches: found, uniquePhones };
+}
+
+function _salesMaskRanges(text, ranges, replacement) {
+  let out = String(text || '');
+  const sorted = [...ranges].sort((a, b) => b.start - a.start);
+  for (const r of sorted) {
+    out = out.slice(0, r.start) + replacement + out.slice(r.end);
+  }
+  return out;
+}
+
+function _salesDetectGov(normalized) {
+  const govList = (typeof IRAQ_GOVS !== 'undefined' && Array.isArray(IRAQ_GOVS)) ? IRAQ_GOVS : [];
+  let best = null;
+  let bestScore = -1;
+  const isWordChar = ch => /[\u0621-\u064Aa-zA-Z0-9]/.test(ch || '');
+  const isArPrefix = ch => ch === 'و' || ch === 'ب' || ch === 'ل';
+
+  for (const g of govList) {
+    const aliases = Array.isArray(g.aliases) ? g.aliases : [g.name];
+    for (const rawAlias of aliases) {
+      const alias = String(rawAlias || '').replace(/[\u064B-\u065F\u0670\u0640]/g, '').trim();
+      if (!alias) continue;
+      const re = new RegExp(_salesBuildArabicPattern(alias), 'gi');
+      let m;
+      while ((m = re.exec(normalized)) !== null) {
+        const before = m.index > 0 ? normalized[m.index - 1] : '';
+        const after = normalized[m.index + m[0].length] || '';
+        const hasBoundary = !isWordChar(before) && !isWordChar(after);
+        let hasPrefixBoundary = false;
+        if (!hasBoundary && !isWordChar(after)) {
+          const pre2 = m.index >= 2 ? normalized.slice(m.index - 2, m.index) : '';
+          const pre3 = m.index >= 3 ? normalized[m.index - 3] : '';
+          const pre1Before = m.index >= 2 ? normalized[m.index - 2] : '';
+          if ((isArPrefix(before) && !isWordChar(pre1Before)) ||
+              (pre2 === 'ال' && (!isWordChar(pre3) || isArPrefix(pre3)))) {
+            hasPrefixBoundary = true;
+          }
+        }
+        const score = (hasBoundary ? 1000 : (hasPrefixBoundary ? 800 : 0)) + alias.length;
+        if (score > bestScore) {
+          bestScore = score;
+          best = { name: g.name, alias, matchedText: m[0], index: m.index, len: alias.length };
+        }
+      }
+    }
+  }
+  return best || { name: '', alias: '', matchedText: '', index: -1, len: 0 };
+}
+
+function _salesCleanSegment(s) {
+  return String(s || '')
+    .replace(/^[\s\-–—\/\\|،,:：•.]+/, '')
+    .replace(/[\s\-–—\/\\|،,:：•.]+$/, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+function _salesIsGreeting(seg) {
+  const n = _salesNormArabicForMatch(seg).replace(/[^\u0621-\u064Aa-z0-9\s]/g, '').replace(/\s+/g, ' ').trim();
+  if (!n) return true;
+  return /^(?:السلام عليكم(?: ورحمه الله(?: وبركاته)?)?|سلام عليكم|سلام|هلو+|مرحبا+|اهلا(?: وسهلا)?|يا هلا|صباح الخير|مساء الخير|يعطيك العافيه|يعطيكم العافيه|الله يعطيك العافيه|ممكن طلب|اريد اطلب|اريد طلب|اريد احجز|ثبتلي|ثبت لي|ثبت الطلب|لو سمحت|بلا زحمه|عفوا|شكرا(?: جزيلا)?|مشكور|رحم الله والديك|حجز|hi|hello)$/.test(n);
+}
+
+function _salesIsBarePhoneLabel(seg) {
+  const n = _salesNormArabicForMatch(seg).replace(/[:：\-–—|،,.\s]+/g, ' ').trim();
+  return /^(?:رقم (?:الهاتف|الموبايل|التلفون|التليفون|الجوال|البديل|بديل|ثاني|التواصل)|الرقم (?:البديل|الثاني|الاساسي)|هاتف بديل|الهاتف|هاتف|الموبايل|موبايل|التلفون|تلفون|التليفون|تليفون|الجوال|فون|الرقم|رقم|بديل|للتواصل|phone|tel|mobile|alt phone)$/.test(n);
+}
+
+function _salesIsPriceOrQtyOnly(seg) {
+  const n = _salesNormArabicForMatch(seg).trim();
+  return /^(?:\d[\d,.\s]*(?:د\.?ع|دينار|الف|الاف|توصيل|قطعه|قطع|عدد|حبه|iqd|\$)?|السعر\s+\d[\d,.\s]*|الكميه\s+\d+|العدد\s+\d+)$/.test(n);
+}
+
+function _salesHasAddressHint(seg) {
+  const n = _salesNormArabicForMatch(seg);
+  return /(?:^|[^\u0621-\u064A])(?:قرب|مجاور|مقابل|شارع|محله|زقاق|تقاطع|ساحه|قضاء|ناحيه|فلكه|دوار|بنايه|مجمع|مول|جامع|مدرسه|مستشفي|جسر|نقطه داله|داله|حي)(?:$|[^\u0621-\u064A])/.test(n);
+}
+
+function _salesHasProductHint(seg) {
+  const n = _salesNormArabicForMatch(seg);
+  return /(?:^|[^\u0621-\u064A])(?:قطعه|قطع|عدد|لون|قياس|مقاس|حجم|عبوه|علبه|كيس|سيت|طقم|درزن|كرتون|حبه|موديل|زوج)(?:$|[^\u0621-\u064A])/.test(n);
+}
+
+function _salesClassifyLabel(seg) {
+  const rules = [
+    { type: 'phone',    re: /^(?:رقم[ \t]+(?:الهاتف|الموبايل|التلفون|التليفون|الجوال|التواصل|البديل|بديل|ثاني)|الرقم[ \t]+(?:البديل|الثاني|[أا]لاساسي)|هاتف[ \t]+بديل|الهاتف|هاتف|الموبايل|موبايل|التلفون|تلفون|التليفون|تليفون|الجوال|فون|الرقم|رقم|بديل|للتواصل|phone|tel|mobile|alt[ \t]*phone)[ \t]*[:：\-–—][ \t]*(.*)$/i },
+    { type: 'customer', re: /^(?:الاسم[ \t]+الكامل|اسم[ \t]+الزبون|اسم[ \t]+المستلم|الاسم|[أا]لاسم|الزبون|المستلم|اسم|name|customer)[ \t]*[:：\-–—][ \t]*(.*)$/i },
+    { type: 'gov',      re: /^(?:المحافظ[ةه]|محافظ[ةه]|المدين[ةه]|مدين[ةه]|gov|city)[ \t]*[:：\-–—][ \t]*(.*)$/i },
+    { type: 'address',  re: /^(?:عنوان[ \t]+التوصيل|التوصيل[ \t]+[إا]ل[ىي]|[أا]قرب[ \t]+نقط[ةه][ \t]+دال[ةه]|نقط[ةه][ \t]+دال[ةه]|الدال[ةه]|العنوان|عنوان|المنطق[ةه]|منطق[ةه]|الحي|الناحي[ةه]|القضاء|الموقع|موقع|المكان|address|area|location)[ \t]*[:：\-–—][ \t]*(.*)$/i },
+    { type: 'address',  re: /^([أا]?قرب[ \t]+نقط[ةه][ \t]+دال[ةه]|نقط[ةه][ \t]+دال[ةه])[ \t]+(.+)$/i, valGroup: 2 },
+    { type: 'product',  re: /^(?:المنتجات|المنتج|منتج|ال[أا]صناف|الصنف|صنف|الطلبي[ةه]|الطلب|ال[أا]وردر|الموديل|موديل|البضاع[ةه]|الغرض|product|item|order)[ \t]*[:：\-–—][ \t]*(.*)$/i },
+    { type: 'notes',    re: /^(?:وقت[ \t]+التوصيل|ملاحظات|ملاحظ[ةه]|notes?)[ \t]*[:：\-–—][ \t]*(.*)$/i },
+    { type: 'meta',     re: /^(?:السعر|سعر|التوصيل|ال[إا]جمالي|المجموع|الكمي[ةه]|العدد|عدد|الخصم|price|total|qty|quantity|discount|delivery)[ \t]*[:：\-–—][ \t]*(.*)$/i }
+  ];
+  for (const r of rules) {
+    const m = seg.match(r.re);
+    if (m) return { type: r.type, value: _salesCleanSegment(m[r.valGroup || 1] || '') };
+  }
+  return null;
+}
+
+function _salesSplitInlineLabels(text) {
+  const inlineRe = /[ \t]+(?=(?:رقم[ \t]+(?:الهاتف|الموبايل|التلفون|البديل|بديل|التواصل)|الرقم[ \t]+البديل|اسم[ \t]+الزبون|اسم[ \t]+المستلم|الاسم[ \t]+الكامل|[أا]قرب[ \t]+نقط[ةه][ \t]+دال[ةه]|نقط[ةه][ \t]+دال[ةه]|عنوان[ \t]+التوصيل|وقت[ \t]+التوصيل|الاسم|[أا]لاسم|الزبون|الهاتف|الموبايل|التلفون|الرقم|العنوان|المحافظ[ةه]|المنطق[ةه]|المنتج|المنتجات|الصنف|الطلبي[ةه]|الطلب|ملاحظات|ملاحظ[ةه]|السعر|الكمي[ةه]|العدد|الخصم|name|phone|address|product|notes?)[ \t]*[:：])/gi;
+  return String(text || '').replace(inlineRe, '\n');
+}
+
+/* ---------- تنبيه/إتمام تحويل المتردد إلى طلب بعد الحفظ الفعلي ---------- */
+function _salesClearPendingLead() {
+  if (typeof _salesPendingLeadConv !== 'undefined') _salesPendingLeadConv = null;
+  const old = document.getElementById('pendingLeadConvBanner');
+  if (old && old.parentNode) old.parentNode.removeChild(old);
+}
+
+function _salesRenderPendingLeadBanner() {
+  if (typeof _salesPendingLeadConv === 'undefined' || !_salesPendingLeadConv) {
+    const old = document.getElementById('pendingLeadConvBanner');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    return;
+  }
+  const wrap = document.getElementById('fraudAlertsWrap');
+  const form = document.getElementById('ordForm');
+  const anchorParent = (wrap && wrap.parentNode) ? wrap.parentNode : form;
+  if (!anchorParent) return;
+
+  let banner = document.getElementById('pendingLeadConvBanner');
+  if (!banner) {
+    banner = document.createElement('div');
+    banner.id = 'pendingLeadConvBanner';
+    banner.className = 'alert-box alert-warning';
+    banner.style.cssText = 'justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;';
+    if (wrap && wrap.parentNode === anchorParent) anchorParent.insertBefore(banner, wrap);
+    else anchorParent.insertBefore(banner, anchorParent.firstChild);
+  }
+  banner.innerHTML = `<span>⏳ قيد تحويل المتردد <strong>${escapeHTML(_salesPendingLeadConv.name || 'متردد')}</strong> — سيبقى في الطابور حتى حفظ الطلب.</span>` +
+    `<button type="button" class="btn btn-sm btn-soft" id="cancelPendingLeadConvBtn">إلغاء الربط</button>`;
+  const cancelBtn = document.getElementById('cancelPendingLeadConvBtn');
+  if (cancelBtn) {
+    cancelBtn.onclick = () => {
+      _salesClearPendingLead();
+      showToast('تم إلغاء ربط المتردد (لا يزال محفوظاً في الطابور)');
+    };
+  }
+}
+
+function _salesTryFinalizePendingLead() {
+  if (typeof _salesPendingLeadConv === 'undefined' || !_salesPendingLeadConv) return;
+  const pending = _salesPendingLeadConv;
+  const stillExists = activeItems(state.followUps).some(x => String(x.id) === pending.leadId);
+  if (!stillExists) {
+    _salesClearPendingLead();
+    return;
+  }
+  const newOrders = activeItems(state.orders).filter(o => !pending.snapshotIds.has(String(o.id)));
+  if (!newOrders.length) {
+    _salesRenderPendingLeadBanner();
+    return;
+  }
+  const pendingNameNorm = _salesNormArabicForMatch(pending.name);
+  const matched = newOrders.find(o => {
+    if (pending.phoneKey && pending.phoneKey.length >= 7) {
+      const ok1 = _salesPhoneKey(o.phone);
+      const ok2 = _salesPhoneKey(o.altPhone);
+      if (ok1 === pending.phoneKey || ok2 === pending.phoneKey) return true;
+    }
+    if (pendingNameNorm && _salesNormArabicForMatch(o.customer) === pendingNameNorm) return true;
+    return false;
+  });
+  if (!matched) {
+    _salesRenderPendingLeadBanner();
+    return;
+  }
+  const leadId = pending.leadId;
+  const leadName = pending.name || 'المتردد';
+  _salesClearPendingLead();
+  if (typeof softDeleteRecord === 'function') {
+    softDeleteRecord('followUps', leadId, `✅ تم حفظ الطلب ونقل المتردد «${leadName}» من الطابور!`, renderFollowupQueue);
+  }
+  if (typeof launchConfetti === 'function') launchConfetti();
+}
+
+/* ---------- الدوال الأساسية للطلبات ---------- */
+function getActiveStores() { return activeItems(state.stores); }
+function getStoreById(id) { return getActiveStores().find(s => s.id === id) || null; }
+function getStoreName(id) { return id === 'all' ? 'عام' : (getStoreById(id)?.name || 'متجر'); }
 
 function renderStoreSelects() {
   const stores = getActiveStores();
@@ -64,141 +355,120 @@ function renderStoreSelects() {
   }
 
   const opts = stores.map(s => `<option value="${escapeHTML(s.id)}">${escapeHTML(s.name)}</option>`).join('');
-  [
-    { id: 'leadStore', editId: 'editLeadId' },
-    { id: 'ordStore', editId: 'editOrdId' }
-  ].forEach(({ id, editId }) => {
+  ['leadStore', 'ordStore'].forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
     const prevVal = el.value;
-    const isEditing = Boolean((document.getElementById(editId)?.value || '').trim());
     el.innerHTML = opts;
-    if (isEditing && prevVal && stores.some(s => String(s.id) === String(prevVal))) {
-      el.value = prevVal;
-    } else if (state.activeStoreId !== 'all' && getStoreById(state.activeStoreId)) {
-      el.value = state.activeStoreId;
-    } else if (prevVal && stores.some(s => String(s.id) === String(prevVal))) {
-      el.value = prevVal;
-    }
+    if (state.activeStoreId !== 'all' && getStoreById(state.activeStoreId)) el.value = state.activeStoreId;
+    else if (prevVal && getStoreById(prevVal)) el.value = prevVal;
   });
-
   const expSt = document.getElementById('expStore');
   if (expSt) {
-    const prevVal = expSt.value;
+    const prevExp = expSt.value;
     expSt.innerHTML = `<option value="all">🌐 عام / كل المتاجر</option>` + opts;
-    if (state.activeStoreId !== 'all' && getStoreById(state.activeStoreId)) {
-      expSt.value = state.activeStoreId;
-    } else if (prevVal && (prevVal === 'all' || stores.some(s => String(s.id) === String(prevVal)))) {
-      expSt.value = prevVal;
-    }
+    if (state.activeStoreId !== 'all' && getStoreById(state.activeStoreId)) expSt.value = state.activeStoreId;
+    else if (prevExp && (prevExp === 'all' || getStoreById(prevExp))) expSt.value = prevExp;
   }
 }
 
 function applyAutoDeliveryFee() {
   const storeEl = document.getElementById('ordStore');
   const govEl = document.getElementById('ordGov');
-  const deliveryEl = document.getElementById('ordDelivery');
-  if (!storeEl || !govEl || !deliveryEl) { calcOrderTotal(); return; }
+  const delEl = document.getElementById('ordDelivery');
+  if (!storeEl || !govEl || !delEl) { calcOrderTotal(); return; }
 
   const st = getStoreById(storeEl.value);
   const gov = (govEl.value || '').trim();
-  const localGov = (st?.localGov || '').trim();
-  if (st) {
-    const isLocal = Boolean(gov && localGov && gov === localGov);
-    deliveryEl.value = Math.max(0, parseOrderNumber(isLocal ? st.localFee : st.outsideFee, 0));
+  if (st && gov) {
+    const localFee = Math.max(0, _salesParseNum(st.localFee));
+    const outsideFee = Math.max(0, _salesParseNum(st.outsideFee));
+    const isLocal = Boolean(st.localGov) && _salesNormArabicForMatch(gov) === _salesNormArabicForMatch(st.localGov);
+    delEl.value = isLocal ? localFee : outsideFee;
   }
   calcOrderTotal();
 }
 
 function calcOrderTotal() {
-  const priceEl = document.getElementById('ordPrice');
-  const qtyEl = document.getElementById('ordQty');
-  const discountEl = document.getElementById('ordDiscount');
-  const deliveryEl = document.getElementById('ordDelivery');
   const totalEl = document.getElementById('ordTotal');
   if (!totalEl) return;
-
-  const price = Math.max(0, parseOrderNumber(priceEl?.value, 0));
-  const qty = Math.max(1, Math.trunc(parseOrderNumber(qtyEl?.value, 1)) || 1);
-  const discount = Math.max(0, parseOrderNumber(discountEl?.value, 0));
-  const delivery = Math.max(0, parseOrderNumber(deliveryEl?.value, 0));
-  const rawTotal = Math.max(0, (price * qty) - discount) + delivery;
-  totalEl.value = Math.round(rawTotal * 100) / 100;
+  const price = Math.max(0, _salesParseNum(document.getElementById('ordPrice')?.value));
+  const rawQty = Math.floor(_salesParseNum(document.getElementById('ordQty')?.value));
+  const qty = rawQty >= 1 ? rawQty : 1;
+  const discount = Math.max(0, _salesParseNum(document.getElementById('ordDiscount')?.value));
+  const delivery = Math.max(0, _salesParseNum(document.getElementById('ordDelivery')?.value));
+  const total = Math.max(0, (price * qty) - discount) + delivery;
+  totalEl.value = Math.round(total * 100) / 100;
 }
 
 function checkFraudAndDuplicate() {
   const wrap = document.getElementById('fraudAlertsWrap');
   if (!wrap) return;
 
-  const rawP1 = document.getElementById('ordPhone')?.value || '';
-  const rawP2 = document.getElementById('ordAltPhone')?.value || '';
-  const editId = (document.getElementById('editOrdId')?.value || '').trim();
+  const rawP1 = (document.getElementById('ordPhone')?.value || '').trim();
+  const rawP2 = (document.getElementById('ordAltPhone')?.value || '').trim();
+  const k1 = _salesPhoneKey(rawP1);
+  const k2 = _salesPhoneKey(rawP2);
+  const editId = String(document.getElementById('editOrdId')?.value || '').trim();
 
-  const p1Key = normalizeOrderPhone(rawP1);
-  const p2Key = normalizeOrderPhone(rawP2);
-  const phoneKeys = Array.from(new Set([p1Key, p2Key].filter(k => k.length >= 7)));
+  const validPairs = [];
+  const seenKeys = new Set();
+  [[rawP1, k1], [rawP2, k2]].forEach(([raw, key]) => {
+    if (key && key.length >= 7 && !seenKeys.has(key)) {
+      seenKeys.add(key);
+      validPairs.push({ raw, key });
+    }
+  });
 
-  const alerts = [];
-  const pendingLead = (!editId && typeof getPendingConvertedLead === 'function') ? getPendingConvertedLead() : null;
-  if (pendingLead) {
-    alerts.push(`<div class="alert-box alert-warning"><span>🔁</span><span>قيد التحويل من طابور المترددين: <strong>${escapeHTML(pendingLead.name || 'متردد')}</strong> — لن يُزال المتردد من الطابور إلا بعد حفظ الطلب بنجاح.</span></div>`);
-  }
-
-  if (p1Key.length >= 7 && p2Key.length >= 7 && p1Key === p2Key) {
-    alerts.push(`<div class="alert-box alert-warning"><span>⚠️</span><span>الرقم الأساسي والرقم البديل متطابقان — تأكد من إدخال رقم بديل مختلف أو ترك الحقل فارغاً.</span></div>`);
-  }
-
-  if (!phoneKeys.length) {
-    if (alerts.length) { wrap.innerHTML = alerts.join(''); wrap.classList.remove('hidden'); }
-    else { wrap.innerHTML = ''; wrap.classList.add('hidden'); }
+  if (!validPairs.length) {
+    wrap.innerHTML = '';
+    wrap.classList.add('hidden');
     return;
   }
 
   const now = Date.now();
-  let dupCount = 0, openOldCount = 0, retCount = 0, delivCount = 0, delivSpent = 0;
-  let latestDupOrder = null, latestDupTime = 0;
+  const activeStatuses = new Set(['قيد الانتظار', 'تم التثبيت', 'قيد التوصيل']);
+  let retCount = 0, delivCount = 0, delivSpent = 0;
+  const dupRecent = [];
+  const openOld = [];
 
   activeItems(state.orders).forEach(o => {
+    if (!o) return;
     if (editId && String(o.id) === editId) return;
-    const op1 = normalizeOrderPhone(o.phone);
-    const op2 = normalizeOrderPhone(o.altPhone);
-    const matched = phoneKeys.some(pk => pk === op1 || pk === op2);
-    if (!matched) return;
+    const ok1 = _salesPhoneKey(o.phone);
+    const ok2 = _salesPhoneKey(o.altPhone);
+    if (!seenKeys.has(ok1) && !seenKeys.has(ok2)) return;
 
     if (o.status === 'راجع') retCount++;
     else if (o.status === 'تم التوصيل') {
       delivCount++;
-      delivSpent += Math.max(0, Number(o.total) || 0);
+      const amt = Number(o.total);
+      if (Number.isFinite(amt)) delivSpent += amt;
     }
 
-    const ordTime = getOrderTimestampMs(o);
-    const within48h = ordTime > 0 && (now - ordTime) <= 48 * 3600000 && (ordTime - now) <= 24 * 3600000;
-    if (within48h) {
-      dupCount++;
-      if (ordTime >= latestDupTime) { latestDupTime = ordTime; latestDupOrder = o; }
-    } else if (o.status === 'تم التثبيت' || o.status === 'قيد التوصيل') {
-      openOldCount++;
-    }
-  });
-
-  const metaLookupKeys = Array.from(new Set([
-    sanitizePhone(rawP1),
-    sanitizePhone(rawP2),
-    ...phoneKeys
-  ].filter(Boolean)));
-
-  const seenMetas = new Set();
-  const metas = [];
-  metaLookupKeys.forEach(ph => {
-    const meta = typeof getCustomerMeta === 'function' ? getCustomerMeta(ph) : null;
-    if (meta && !seenMetas.has(meta)) {
-      seenMetas.add(meta);
-      metas.push({ ph, meta });
+    const ordTime = _salesParseMs(o.createdAt, o.date);
+    if (ordTime > 0) {
+      const diff = now - ordTime;
+      if (diff >= -3600000 && diff <= 48 * 3600000) {
+        dupRecent.push({ ord: o, time: ordTime });
+      } else if (diff > 48 * 3600000 && activeStatuses.has(o.status)) {
+        openOld.push({ ord: o, time: ordTime });
+      }
     }
   });
 
+  dupRecent.sort((a, b) => b.time - a.time);
+  openOld.sort((a, b) => b.time - a.time);
+
+  const alerts = [];
+  if (k1 && k2 && k1.length >= 7 && k1 === k2) {
+    alerts.push(`<div class="alert-box alert-warning"><span>ℹ️</span><span>الرقم البديل مطابق للرقم الأساسي — يُفضّل إدخال رقم آخر أو تركه فارغاً.</span></div>`);
+  }
+
+  const metas = validPairs.map(p => ({ ph: p.raw, meta: _salesMetaLookup(p.raw, p.key) })).filter(x => x.meta);
   const blacklisted = metas.find(x => x.meta.blacklisted);
   const manualVip = metas.find(x => x.meta.vip);
+
   if (blacklisted) {
     const rsn = blacklisted.meta.reason ? ` — السبب: <strong>${escapeHTML(blacklisted.meta.reason)}</strong>` : '';
     alerts.push(`<div class="alert-box alert-danger"><span>🚫</span><span><strong>زبون في القائمة السوداء!</strong> هذا الرقم محظور في دليل الزبائن${rsn}.</span></div>`);
@@ -206,300 +476,190 @@ function checkFraudAndDuplicate() {
   if (retCount > 0) {
     alerts.push(`<div class="alert-box alert-danger"><span>🚨</span><span>تحذير راجع سابق: هذا الرقم لديه <strong>${retCount}</strong> طلب بحالة "راجع" سابقاً! اطلب تأكيداً إضافياً.</span></div>`);
   }
-  if (dupCount > 0) {
-    const detail = latestDupOrder
-      ? ` (آخرها${latestDupOrder.date ? ' بتاريخ ' + escapeHTML(latestDupOrder.date) : ''} — ${escapeHTML(latestDupOrder.status || '')})`
-      : '';
-    alerts.push(`<div class="alert-box alert-warning"><span>⚠️</span><span>تنبيه طلب مكرر: يوجد <strong>${dupCount}</strong> طلب مسجل لنفس الرقم خلال آخر 48 ساعة${detail}.</span></div>`);
+  if (dupRecent.length > 0) {
+    const latest = dupRecent[0].ord;
+    const latestDetails = [
+      latest.trackingNo ? `#${escapeHTML(latest.trackingNo)}` : '',
+      escapeHTML(getStoreName(latest.storeId)),
+      escapeHTML(latest.status || ''),
+      latest.item ? escapeHTML(latest.item) : ''
+    ].filter(Boolean).join(' • ');
+    alerts.push(`<div class="alert-box alert-warning"><span>⚠️</span><span>تنبيه طلب مكرر: يوجد <strong>${dupRecent.length}</strong> طلب مسجل لنفس الرقم خلال آخر 48 ساعة${latestDetails ? ` (الأحدث: ${latestDetails})` : ''}.</span></div>`);
   }
-  if (openOldCount > 0) {
-    alerts.push(`<div class="alert-box alert-warning"><span>📦</span><span>يوجد <strong>${openOldCount}</strong> طلب سابق لنفس الرقم ما زال قيد التثبيت أو التوصيل.</span></div>`);
+  if (openOld.length > 0) {
+    const latestOpen = openOld[0].ord;
+    alerts.push(`<div class="alert-box alert-warning"><span>🕒</span><span>تنبيه طلب سابق مفتوح: يوجد <strong>${openOld.length}</strong> طلب غير مكتمل أقدم من 48 ساعة (${escapeHTML(latestOpen.status || '')} — ${escapeHTML(latestOpen.date || '')}).</span></div>`);
   }
   if (!blacklisted && (manualVip || (delivCount >= 2 && retCount === 0))) {
     const extra = manualVip?.meta?.note ? ` (${escapeHTML(manualVip.meta.note)})` : '';
-    const statsText = delivCount > 0
-      ? `لديه <strong>${delivCount}</strong> طلبات واصلة بقيمة ${delivSpent.toLocaleString()} د.ع`
-      : 'مُصنّف يدوياً كزبون مميز';
-    alerts.push(`<div class="alert-box alert-success"><span>🌟</span><span><strong>زبون VIP مميز!</strong> ${statsText}${extra}.</span></div>`);
+    let delivPhrase = '';
+    if (delivCount === 1) delivPhrase = `لديه <strong>طلب واحد واصل</strong> بقيمة ${delivSpent.toLocaleString()} د.ع`;
+    else if (delivCount === 2) delivPhrase = `لديه <strong>طلبان واصلان</strong> بقيمة ${delivSpent.toLocaleString()} د.ع`;
+    else if (delivCount >= 3 && delivCount <= 10) delivPhrase = `لديه <strong>${delivCount}</strong> طلبات واصلة بقيمة ${delivSpent.toLocaleString()} د.ع`;
+    else if (delivCount > 10) delivPhrase = `لديه <strong>${delivCount}</strong> طلباً واصلاً بقيمة ${delivSpent.toLocaleString()} د.ع`;
+    else delivPhrase = 'مصنّف يدوياً كزبون مميز';
+    alerts.push(`<div class="alert-box alert-success"><span>🌟</span><span><strong>زبون VIP مميز!</strong> ${delivPhrase}${extra}.</span></div>`);
   }
 
-  if (alerts.length) { wrap.innerHTML = alerts.join(''); wrap.classList.remove('hidden'); }
-  else { wrap.innerHTML = ''; wrap.classList.add('hidden'); }
-}
-
-function extractIraqPhones(text) {
-  const mobileRe = /(?:^|[^\d])((?:(?:\+|00)?\s*964[\s\-\u2010-\u2015\u2212\.\(\)]*)?(?:\(?0\)?[\s\-\u2010-\u2015\u2212\.\(\)]*)?7\d(?:[\s\-\u2010-\u2015\u2212\.]*\d){8})(?=[^\d]|$)/g;
-  const rawMatches = [];
-  const uniquePhones = [];
-  const seenKeys = new Set();
-
-  let m;
-  while ((m = mobileRe.exec(text)) !== null) {
-    const rawMatch = m[1];
-    rawMatches.push(rawMatch);
-    const norm = normalizeOrderPhone(rawMatch);
-    if (norm && !seenKeys.has(norm)) {
-      seenKeys.add(norm);
-      uniquePhones.push(norm);
-    }
+  if (alerts.length) {
+    wrap.innerHTML = alerts.join('');
+    wrap.classList.remove('hidden');
+  } else {
+    wrap.innerHTML = '';
+    wrap.classList.add('hidden');
   }
-
-  if (!uniquePhones.length) {
-    const fallbackRe = /(?:^|[^\d])(\d{10,11})(?=[^\d]|$)/g;
-    while ((m = fallbackRe.exec(text)) !== null) {
-      const before = normalizeArabicForMatch(text.slice(Math.max(0, m.index - 20), m.index + 1));
-      if (/(طلب|وصل|تتبع|بطاقه|حساب|كود|سعر|مبلغ|فاتوره|اجمالي)/.test(before)) continue;
-      const rawMatch = m[1];
-      rawMatches.push(rawMatch);
-      const norm = normalizeOrderPhone(rawMatch);
-      if (norm && !seenKeys.has(norm)) {
-        seenKeys.add(norm);
-        uniquePhones.push(norm);
-      }
-    }
-  }
-
-  return { rawMatches, uniquePhones };
-}
-
-function getSortedGovAliases() {
-  if (typeof IRAQ_GOVS === 'undefined' || !Array.isArray(IRAQ_GOVS)) return [];
-  const pairs = [];
-  IRAQ_GOVS.forEach(g => {
-    (g.aliases || []).forEach(alias => {
-      const cleanAlias = String(alias || '').trim();
-      const aliasNorm = normalizeArabicForMatch(cleanAlias);
-      if (aliasNorm.length >= 3) {
-        pairs.push({ name: g.name, alias: cleanAlias, aliasNorm });
-      }
-    });
-  });
-  pairs.sort((a, b) => b.aliasNorm.length - a.aliasNorm.length);
-  return pairs;
-}
-
-function findGovInText(text, aliasPairs) {
-  if (!text || !aliasPairs.length) return null;
-  const norm = normalizeArabicForMatch(text);
-  for (const p of aliasPairs) {
-    const re = new RegExp(`(?:^|[^\\u0621-\\u064AA-Za-z0-9])(?:بال|لل|[وبل])?(${escapeRegExp(p.aliasNorm)})(?=$|[^\\u0621-\\u064AA-Za-z0-9])`);
-    const m = re.exec(norm);
-    if (m) {
-      return {
-        name: p.name,
-        alias: p.alias,
-        aliasNorm: p.aliasNorm,
-        index: m.index + m[0].length - m[1].length,
-        matchLen: m[1].length
-      };
-    }
-  }
-  return null;
-}
-
-function splitInlineLabeledSegment(seg) {
-  const norm = normalizeArabicForMatch(seg);
-  const re = /\s+(?=(?:اقرب نقطه داله|نقطه داله|معلم قريب|العنوان الكامل|الاسم الثلاثي|الاسم الكامل|اسم الزبون|اسم العميل|الرقم البديل|رقم بديل|رقم ثاني|الهاتف البديل|الرقم الاساسي|رقم الهاتف|رقم التواصل|رقم الموبايل|وقت التوصيل|ملاحظه التوصيل|الاسم|الزبون|العميل|المستلم|الهاتف|الرقم|موبايل|تلفون|تليفون|واتساب|واتس|جوال|المحافظه|المدينه|الولايه|العنوان|المنطقه|القضاء|الناحيه|الحي|الشارع|المحله|الزقاق|الدار|الفرع|السكن|المنتجات|المنتج|الاصناف|الصنف|الطلب|المطلوب|البضاعه|الغرض|الماده|ملاحظات|ملاحظه|السعر|المبلغ|الاجمالي|الكميه|العدد|التوصيل|الخصم|اسم|عنوان|رقم|هاتف|محافظه|منتج)\s*[:：])/g;
-  const parts = [];
-  let lastIdx = 0;
-  let m;
-  while ((m = re.exec(norm)) !== null) {
-    if (m.index > lastIdx) parts.push(seg.slice(lastIdx, m.index).trim());
-    lastIdx = m.index + m[0].length;
-  }
-  if (lastIdx < seg.length) parts.push(seg.slice(lastIdx).trim());
-  return parts.filter(Boolean);
-}
-
-function cleanParserPiece(str) {
-  return String(str || '')
-    .replace(/^[\s\-–—:：•▪🔹🔸✅📍☎️📞\|\/،,]+/, '')
-    .replace(/[\s\-–—:：•▪🔹🔸\|\/،,]+$/, '')
-    .replace(/\s{2,}/g, ' ')
-    .trim();
-}
-
-function classifyParserSegment(rawSeg) {
-  const seg = cleanParserPiece(rawSeg);
-  if (!seg) return { kind: 'empty', value: '' };
-
-  const norm = normalizeArabicForMatch(seg);
-
-  const greetingRe = /^(?:السلام عليكم(?:\s+ورحمه\s+الله(?:\s+وبركاته)?)?|مرحبا|اهلا(?:\s+وسهلا)?|هلو|مساء الخير|صباح الخير|تحياتي|يعطيك\s*العافيه|اخي|اختي|حبيبي|استاذ|بيانات الزبون|معلومات الطلب|تفاصيل الطلب|طلب جديد|ثبتلي طلب|احجزلي(?:\s+طلب)?|اريد(?:\s+طلب)?|ممكن(?:\s+طلب)?)$/;
-  if (greetingRe.test(norm)) return { kind: 'skip', value: '' };
-
-  // Strip explicit label when present; ambiguous address nouns (e.g. "الدار البيضاء") only strip with colon/equals
-  const explicitRules = [
-    { kind: 'address', re: /^(?:اقرب نقطه داله|نقطه داله|معلم قريب|العنوان الكامل|العنوان)(?:\s*[:：=]\s*|\s*[\-–—]+\s*|\s+)/ },
-    { kind: 'address', re: /^(?:الداله|المنطقه|القضاء|الناحيه|الحي|الشارع|المحله|الزقاق|الدار|الفرع|السكن|عنوان)\s*[:：=]\s*/ },
-    { kind: 'customer', re: /^(?:الاسم الثلاثي|الاسم الكامل|اسم الزبون|اسم العميل|الاسم|الزبون|العميل|المستلم)(?:\s*[:：=]\s*|\s*[\-–—]+\s*|\s+)/ },
-    { kind: 'customer', re: /^(?:اسم)\s*[:：=]\s*/ },
-    { kind: 'phone', re: /^(?:الرقم البديل|رقم بديل|رقم ثاني|الهاتف البديل|الرقم الاساسي|رقم الهاتف|رقم التواصل|رقم الموبايل|الهاتف|الرقم|موبايل|تلفون|تليفون|واتساب|واتس|جوال)(?:\s*[:：=]\s*|\s*[\-–—]+\s*|\s*$|[\s]+(?=(?:البديل|الاساسي|ثاني|الثاني|1|2)$))/ },
-    { kind: 'phone', re: /^(?:رقم|هاتف|البديل|بديل|ثاني|الثاني|الاساسي|اساسي)(?:\s*[:：=]\s*|\s*$)/ },
-    { kind: 'gov', re: /^(?:المحافظه|المدينه|الولايه)(?:\s*[:：=]\s*|\s*[\-–—]+\s*|\s+)/ },
-    { kind: 'gov', re: /^(?:محافظه|مدينه)\s*[:：=]\s*/ },
-    { kind: 'product', re: /^(?:المنتجات|المنتج|الاصناف|الصنف|الطلب|المطلوب|البضاعه|الغرض|الماده)(?:\s*[:：=]\s*|\s*[\-–—]+\s*|\s+)/ },
-    { kind: 'product', re: /^(?:منتج|صنف|طلب)\s*[:：=]\s*/ },
-    { kind: 'notes', re: /^(?:ملاحظه التوصيل|وقت التوصيل|ملاحظات|ملاحظه)(?:\s*[:：=]\s*|\s*[\-–—]+\s*|\s+)/ },
-    { kind: 'meta', re: /^(?:كلفه التوصيل|سعر التوصيل|اجره التوصيل|السعر|المبلغ|الاجمالي|الكلي|الكميه|العدد|التوصيل|الخصم)(?:\s*[:：=]\s*|\s*[\-–—]+\s*|\s+)/ },
-    { kind: 'meta', re: /^(?:سعر|كميه|عدد|مبلغ|توصيل|خصم)\s*[:：=]\s*/ }
-  ];
-
-  for (const rule of explicitRules) {
-    const m = rule.re.exec(norm);
-    if (m) {
-      const value = cleanParserPiece(seg.slice(m[0].length));
-      if (rule.kind === 'phone' || rule.kind === 'meta') return { kind: 'skip', value: '' };
-      if (!value) return { kind: 'skip', value: '' };
-      return { kind: rule.kind, value };
-    }
-  }
-
-  return { kind: 'unlabeled', value: seg };
-}
-
-function isLandmarkText(str) {
-  const norm = normalizeArabicForMatch(str);
-  return /(?:^|\s)(?:قرب|مقابل|بصف|بجانب|يم|شارع|تقاطع|فلكه|سوق|جامع|مسجد|مستشفي|مدرسه|جامعه|عماره|مول|دائره|مجمع|حي|محله|زقاق|دار)(?:\s|$)/.test(norm);
-}
-
-function isUnlabeledQtyOrPrice(str) {
-  const norm = normalizeArabicForMatch(str);
-  return /^(?:عدد|العدد|كميه|الكميه|السعر|سعر)?\s*\d+(?:\.\d+)?\s*(?:قطعه|قطع|حبه|حبات|كيلو|الف|الاف|دينار|د\.?\s*ع)?$/.test(norm) ||
-    /^(?:قطعتين|حبتين|زوج|واحد|اثنين)$/.test(norm);
 }
 
 function parseSmartOrder() {
   const inputEl = document.getElementById('parserInput');
-  const raw = stripInvisibleMarks(inputEl?.value || '').trim();
+  const feedbackEl = document.getElementById('parserFeedback');
+  const raw = (inputEl?.value || '').trim();
   if (!raw) { showToast('ألصق رسالة الزبون أولاً'); return; }
 
-  const normalized = toWesternDigits(raw);
-  const { rawMatches, uniquePhones } = extractIraqPhones(normalized);
+  const normalized = _salesCleanInputText(raw);
+  const { matches: phoneMatches, uniquePhones } = _salesExtractPhones(normalized);
+  const govMatch = _salesDetectGov(normalized);
+  const detectedGov = govMatch.name;
 
-  // Replace longest phone matches first and replace ALL occurrences (not just the first)
-  let textNoPhones = normalized;
-  const sortedRawMatches = Array.from(new Set(rawMatches)).sort((a, b) => b.length - a.length);
-  sortedRawMatches.forEach(m => {
-    textNoPhones = textNoPhones.split(m).join(' | ');
-  });
+  // إزالة الهواتف بحسب مواضعها الدقيقة لتجنب تلف الأجزاء المجاورة
+  const textWithSplitLabels = _salesSplitInlineLabels(normalized);
+  const splitLines = textWithSplitLabels.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
 
-  const govAliases = getSortedGovAliases();
-  const rawLines = textNoPhones.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-
-  const segments = [];
-  rawLines.forEach(line => {
-    line.split(/\s*[\|،,]+\s*|\s+[\-–—]+\s+/).forEach(part => {
-      splitInlineLabeledSegment(part).forEach(sub => {
-        const cleaned = cleanParserPiece(sub);
-        if (cleaned) segments.push(classifyParserSegment(cleaned));
-      });
-    });
-  });
-
-  const govTexts = [];
+  let customer = '';
   const addressParts = [];
   const productParts = [];
   const notesParts = [];
+  let govLabelText = '';
   const unlabeled = [];
-  let customer = '';
+  let pendingLabel = null;
 
-  segments.forEach(item => {
-    if (item.kind === 'customer' && !customer) customer = item.value;
-    else if (item.kind === 'gov') govTexts.push(item.value);
-    else if (item.kind === 'address') addressParts.push(item.value);
-    else if (item.kind === 'product') productParts.push(item.value);
-    else if (item.kind === 'notes') notesParts.push(item.value);
-    else if (item.kind === 'unlabeled') unlabeled.push(item.value);
-  });
+  const consumeSegment = (rawSeg, allowInlineSplit) => {
+    const { matches: segPhones } = _salesExtractPhones(rawSeg);
+    let seg = segPhones.length ? _salesMaskRanges(rawSeg, segPhones, ' | ') : rawSeg;
 
-  // Detect governorate with priority: gov-labeled -> address-labeled -> unlabeled -> full text (excluding product/customer lines)
-  let detectedGov = '';
-  let govMatch = null;
-  for (const t of [...govTexts, ...addressParts, ...unlabeled]) {
-    const found = findGovInText(t, govAliases);
-    if (found) { detectedGov = found.name; govMatch = found; break; }
-  }
-  if (!govMatch) {
-    const fallbackText = segments.filter(s => s.kind !== 'product' && s.kind !== 'customer').map(s => s.value).join(' ');
-    const found = findGovInText(fallbackText, govAliases);
-    if (found) { detectedGov = found.name; govMatch = found; }
-  }
-
-  // Extract extra area info if a "المحافظة:" line included more than the governorate name
-  govTexts.forEach(gt => {
-    const found = findGovInText(gt, govAliases);
-    if (found && !addressParts.length) {
-      const rest = cleanParserPiece(gt.slice(0, found.index) + ' ' + gt.slice(found.index + found.matchLen));
-      if (rest) addressParts.push(rest);
+    // إذا كان السطر الواحد يحتوي فواصل واضحة، قسّمه أولاً قبل قراءة التسميات
+    if (allowInlineSplit && /[|،,\/]|[ \t]+[\-–—][ \t]+/.test(seg)) {
+      const subParts = seg.split(/\s*[|،,\/]+\s*|[ \t]+[\-–—][ \t]+/).map(_salesCleanSegment).filter(Boolean);
+      if (subParts.length > 1) {
+        subParts.forEach(p => consumeSegment(p, false));
+        return;
+      }
     }
-  });
 
-  // Assign unlabeled segments cleanly
-  const remainingUnlabeled = [];
-  if (unlabeled.length === 1 && !customer && !addressParts.length) {
-    const single = unlabeled[0];
-    const found = findGovInText(single, govAliases);
-    if (found) {
-      const before = cleanParserPiece(single.slice(0, found.index));
-      const fromGov = cleanParserPiece(single.slice(found.index));
-      if (before && !isUnlabeledQtyOrPrice(before)) customer = before;
-      if (fromGov) addressParts.push(fromGov);
-    } else if (!isUnlabeledQtyOrPrice(single)) {
-      customer = single;
+    seg = _salesCleanSegment(seg);
+    if (!seg || _salesIsBarePhoneLabel(seg) || _salesIsGreeting(seg) || _salesIsPriceOrQtyOnly(seg)) return;
+
+    const labeled = _salesClassifyLabel(seg);
+    if (labeled) {
+      if (!labeled.value) {
+        pendingLabel = labeled.type !== 'phone' && labeled.type !== 'meta' ? labeled.type : null;
+        return;
+      }
+      pendingLabel = null;
+      if (labeled.type === 'customer' && !customer) customer = labeled.value;
+      else if (labeled.type === 'gov') govLabelText = govLabelText || labeled.value;
+      else if (labeled.type === 'address') addressParts.push(labeled.value);
+      else if (labeled.type === 'product') productParts.push(labeled.value);
+      else if (labeled.type === 'notes') notesParts.push(labeled.value);
+      return;
+    }
+
+    if (pendingLabel) {
+      const t = pendingLabel;
+      pendingLabel = null;
+      if (t === 'customer' && !customer) { customer = seg; return; }
+      if (t === 'gov') { govLabelText = govLabelText || seg; return; }
+      if (t === 'address') { addressParts.push(seg); return; }
+      if (t === 'product') { productParts.push(seg); return; }
+      if (t === 'notes') { notesParts.push(seg); return; }
+    }
+
+    unlabeled.push(seg);
+  };
+
+  if (splitLines.length === 1) {
+    const onlyLine = splitLines[0];
+    const hasExplicitSep = phoneMatches.length > 0 || /[|،,\/]|[ \t]+[\-–—][ \t]+/.test(onlyLine);
+    if (hasExplicitSep) {
+      consumeSegment(onlyLine, true);
+    } else {
+      const gSingle = _salesDetectGov(onlyLine);
+      if (gSingle.index !== -1) {
+        const before = _salesCleanSegment(onlyLine.slice(0, gSingle.index));
+        const after = _salesCleanSegment(onlyLine.slice(gSingle.index));
+        if (before && !_salesIsGreeting(before) && !_salesIsPriceOrQtyOnly(before)) customer = before;
+        if (after) addressParts.push(after);
+      } else {
+        consumeSegment(onlyLine, false);
+      }
     }
   } else {
-    unlabeled.forEach(seg => {
-      if (isUnlabeledQtyOrPrice(seg)) return;
-      if (!addressParts.length && findGovInText(seg, govAliases)) {
-        addressParts.push(seg);
-      } else if (addressParts.length && isLandmarkText(seg)) {
-        addressParts.push(seg);
-      } else {
-        remainingUnlabeled.push(seg);
-      }
-    });
+    splitLines.forEach(line => consumeSegment(line, false));
+  }
 
-    const leftAfterCustomer = [];
-    remainingUnlabeled.forEach(seg => {
-      const normSeg = normalizeArabicForMatch(seg);
-      const looksLikeCustomer = !customer &&
-        !/\d{3,}|(?:^|\s)(?:عدد|العدد|كميه|الكميه|سعر|دينار|د\.?\s*ع|الف|الاف|توصيل|خصم)(?:\s|$)/.test(normSeg) &&
-        !isLandmarkText(seg) &&
-        seg.split(/\s+/).length <= 5;
-      if (looksLikeCustomer) customer = seg;
-      else leftAfterCustomer.push(seg);
-    });
-
-    if (!addressParts.length && leftAfterCustomer.length) {
-      addressParts.push(leftAfterCustomer.shift());
+  // تصنيف الأجزاء غير المُعنونة بذكاء (المحافظة/العنوان أولاً ثم المنتج ثم الاسم)
+  const remaining = [];
+  unlabeled.forEach((seg, idx) => {
+    const gSeg = _salesDetectGov(seg);
+    if (gSeg.name || _salesHasAddressHint(seg)) {
+      addressParts.push(seg);
+      // إذا كان الجزء يحتوي اسم المحافظة فقط وهناك جزء مباشر بعده ليس اسماً وحيداً، نتحقق لاحقاً
+      remaining.push({ seg, consumed: true, idx, isGovOnly: Boolean(gSeg.name && _salesNormArabicForMatch(seg) === _salesNormArabicForMatch(gSeg.matchedText)) });
+    } else if (_salesHasProductHint(seg)) {
+      productParts.push(seg);
+      remaining.push({ seg, consumed: true, idx, isGovOnly: false });
+    } else {
+      remaining.push({ seg, consumed: false, idx, isGovOnly: false });
     }
-    if (leftAfterCustomer.length) {
-      productParts.push(...leftAfterCustomer);
+  });
+
+  const left = remaining.filter(r => !r.consumed);
+  if (!customer && left.length) {
+    const first = left.shift();
+    customer = first.seg;
+  }
+  if (!addressParts.length && left.length) {
+    addressParts.push(left.shift().seg);
+  } else if (addressParts.length === 1 && remaining.some(r => r.isGovOnly) && left.length >= 2) {
+    // نمط: الاسم، الهاتف، المحافظة، المنطقة، المنتج
+    const govItem = remaining.find(r => r.isGovOnly);
+    const nextArea = left.find(r => r.idx === govItem.idx + 1);
+    if (nextArea) {
+      addressParts.push(nextArea.seg);
+      const pos = left.indexOf(nextArea);
+      if (pos !== -1) left.splice(pos, 1);
+    }
+  }
+  left.forEach(r => productParts.push(r.seg));
+
+  if (!addressParts.length && govLabelText) {
+    const gLbl = _salesDetectGov(govLabelText);
+    if (!gLbl.name || _salesNormArabicForMatch(govLabelText) !== _salesNormArabicForMatch(gLbl.matchedText)) {
+      addressParts.push(govLabelText);
     }
   }
 
-  const address = Array.from(new Set(addressParts.filter(Boolean))).join(' - ');
+  const address = addressParts.filter(Boolean).join(' - ');
   const product = productParts.filter(Boolean).join(' - ');
-  const notes = notesParts.filter(Boolean).join(' - ');
+  const notes = notesParts.filter(Boolean).join(' | ');
 
+  // تطبيق القيم بأمان دون مسح قيم صحيحة عند التعديل
+  const isEditing = Boolean((document.getElementById('editOrdId')?.value || '').trim());
   const custEl = document.getElementById('ordCustomer');
   const phoneEl = document.getElementById('ordPhone');
-  const altPhoneEl = document.getElementById('ordAltPhone');
+  const altEl = document.getElementById('ordAltPhone');
   const govEl = document.getElementById('ordGov');
   const areaEl = document.getElementById('ordArea');
   const itemEl = document.getElementById('ordItem');
   const notesEl = document.getElementById('ordNotes');
   const prodIdEl = document.getElementById('ordProductId');
   const prodSelEl = document.getElementById('ordProductSelect');
-  const feedbackEl = document.getElementById('parserFeedback');
 
-  const prevPhoneKey = phoneEl ? normalizeOrderPhone(phoneEl.value) : '';
   if (customer && custEl) custEl.value = customer;
   if (uniquePhones[0] && phoneEl) phoneEl.value = uniquePhones[0];
-  if (altPhoneEl) {
-    if (uniquePhones[1]) altPhoneEl.value = uniquePhones[1];
-    else if (uniquePhones[0] && prevPhoneKey && uniquePhones[0] !== prevPhoneKey) altPhoneEl.value = '';
+  if (altEl) {
+    if (uniquePhones[1]) altEl.value = uniquePhones[1];
+    else if (!isEditing && uniquePhones[0]) altEl.value = '';
   }
   if (detectedGov && govEl && Array.from(govEl.options).some(opt => opt.value === detectedGov)) {
     govEl.value = detectedGov;
@@ -510,33 +670,33 @@ function parseSmartOrder() {
 
   if (prodIdEl) prodIdEl.value = '';
   if (prodSelEl) prodSelEl.value = '';
-  const catRes = typeof detectCatalogAndNumbersFromText === 'function'
-    ? (detectCatalogAndNumbersFromText(normalized) || {})
-    : {};
+  const catRes = (typeof detectCatalogAndNumbersFromText === 'function'
+    ? detectCatalogAndNumbersFromText(normalized)
+    : null) || {};
 
   applyAutoDeliveryFee();
   checkFraudAndDuplicate();
 
-  const feedbackParts = [
+  const summary = [
     customer ? 'الاسم ✓' : '',
     uniquePhones[0] ? 'الأساسي ✓' : '',
     uniquePhones[1] ? 'البديل ✓' : '',
     detectedGov ? `المحافظة (${detectedGov}) ✓` : '',
     address ? 'العنوان ✓' : '',
-    notes ? 'ملاحظات ✓' : '',
+    notes ? 'ملاحظة ✓' : '',
     catRes.matchedProd ? `المنتج (${catRes.matchedProd.name}) ✓` : (product ? 'المنتج ✓' : ''),
-    catRes.detectedQty > 1 ? `الكمية (${catRes.detectedQty}) ✓` : '',
-    catRes.detectedPrice && !catRes.matchedProd ? `السعر (${Number(catRes.detectedPrice).toLocaleString()}) ✓` : ''
+    Number(catRes.detectedQty) > 1 ? `الكمية (${catRes.detectedQty}) ✓` : '',
+    Number(catRes.detectedPrice) > 0 && !catRes.matchedProd ? `السعر (${Number(catRes.detectedPrice).toLocaleString()}) ✓` : ''
   ].filter(Boolean);
 
-  if (feedbackParts.length) {
-    playSound('chime');
-    triggerHaptic(18);
-    if (feedbackEl) feedbackEl.textContent = feedbackParts.join(' • ');
+  if (summary.length) {
+    if (typeof playSound === 'function') playSound('chime');
+    if (typeof triggerHaptic === 'function') triggerHaptic(18);
+    if (feedbackEl) feedbackEl.textContent = summary.join(' • ');
     showToast('⚡ تم الاستخراج الذكي وتحديد التوصيل!');
   } else {
-    if (feedbackEl) feedbackEl.textContent = 'لم يتم العثور على بيانات واضحة في النص.';
-    showToast('⚠️ لم يتم العثور على بيانات واضحة للاستخراج');
+    if (feedbackEl) feedbackEl.textContent = 'لم يتم العثور على حقول واضحة — تأكد من احتواء الرسالة على الاسم أو الرقم أو المحافظة.';
+    showToast('لم يُعثر على بيانات طلب واضحة في النص');
   }
 }
 
@@ -591,10 +751,10 @@ function buildOrdersEmptyState(total, q) {
 }
 
 function renderOrders() {
-  const allActive = activeItems(state.orders);
-  const activeOrderIdSet = new Set(allActive.map(o => o.id));
-  selectedOrderIds.forEach(sid => { if (!activeOrderIdSet.has(sid)) selectedOrderIds.delete(sid); });
+  // إتمام نقل المتردد المعلّق فور حفظ طلب جديد مطابق له داخل state.orders
+  _salesTryFinalizePendingLead();
 
+  const allActive = activeItems(state.orders);
   const months = Array.from(new Set(allActive.map(o => (o.date || '').slice(0, 7)).filter(Boolean))).sort().reverse();
   const mSel = document.getElementById('ordMonthFilter');
   if (mSel) {
@@ -611,67 +771,71 @@ function renderOrders() {
   const returned = scoped.filter(o => o.status === 'راجع');
   const retPct = total ? Math.round((returned.length / total) * 100) : 0;
 
-  animateOdometer('kpiOrdTotal', total, v => Math.round(v).toLocaleString());
-  animateOdometer('kpiOrdSales', totalSales, v => Math.round(v).toLocaleString());
-  animateOdometer('kpiOrdDelivered', deliveredRev, v => Math.round(v).toLocaleString());
-  animateOdometer('kpiOrdReturn', retPct, v => Math.round(v) + '%');
+  if (document.getElementById('kpiOrdTotal')) animateOdometer('kpiOrdTotal', total, v => Math.round(v).toLocaleString());
+  if (document.getElementById('kpiOrdSales')) animateOdometer('kpiOrdSales', totalSales, v => Math.round(v).toLocaleString());
+  if (document.getElementById('kpiOrdDelivered')) animateOdometer('kpiOrdDelivered', deliveredRev, v => Math.round(v).toLocaleString());
   const retEl = document.getElementById('kpiOrdReturn');
-  if (retEl) retEl.style.color = retPct >= 20 ? 'var(--danger)' : 'var(--text)';
+  if (retEl) {
+    animateOdometer('kpiOrdReturn', retPct, v => Math.round(v) + '%');
+    retEl.style.color = retPct >= 20 ? 'var(--danger)' : 'var(--text)';
+  }
 
-  const filterStrip = document.getElementById('ordFilterStrip');
-  if (filterStrip) {
-    filterStrip.innerHTML = ['الكل', ...ORDER_STATUSES].map(st =>
+  const stripEl = document.getElementById('ordFilterStrip');
+  if (stripEl) {
+    stripEl.innerHTML = ['الكل', ...ORDER_STATUSES].map(st =>
       `<button type="button" class="chip ${activeOrdFilter === st ? 'active' : ''}" data-action="filter-ord" data-status="${escapeHTML(st)}">${escapeHTML(st)}</button>`
     ).join('');
   }
 
   const qRaw = (document.getElementById('ordSearch')?.value || '').trim();
-  const q = toWesternDigits(qRaw).toLowerCase();
-  const qDigits = q.replace(/\D/g, '');
-  const isPhoneQuery = qDigits.length >= 3 && /^[\d\s+\-().]+$/.test(q);
-  const qPhoneNorm = qDigits.length >= 10 ? normalizeOrderPhone(qDigits) : qDigits;
+  const qNorm = _salesNormArabicForMatch(qRaw);
+  const qDigits = _salesCleanInputText(qRaw).replace(/\D/g, '');
+  const qPhoneCore = qDigits.length >= 3 ? qDigits.replace(/^(?:00)?964/, '').replace(/^0(?=7)/, '') : '';
 
   const filtered = scoped.filter(o => {
     if (activeOrdFilter !== 'الكل' && o.status !== activeOrdFilter) return false;
-    if (!q) return true;
-    const matchText =
-      (o.customer || '').toLowerCase().includes(q) ||
-      (o.phone || '').includes(qRaw) ||
-      (o.altPhone || '').includes(qRaw) ||
-      (o.item || '').toLowerCase().includes(q) ||
-      (o.gov || '').toLowerCase().includes(q) ||
-      (o.area || '').toLowerCase().includes(q) ||
-      (o.notes || '').toLowerCase().includes(q) ||
-      (o.trackingNo || '').toLowerCase().includes(q);
-    if (matchText) return true;
-    if (isPhoneQuery) {
-      const p1 = normalizeOrderPhone(o.phone);
-      const p2 = normalizeOrderPhone(o.altPhone);
-      return (p1 && p1.includes(qPhoneNorm)) || (p2 && p2.includes(qPhoneNorm));
+    if (!qRaw) return true;
+    const textHit =
+      _salesNormArabicForMatch(o.customer).includes(qNorm) ||
+      _salesNormArabicForMatch(o.item).includes(qNorm) ||
+      _salesNormArabicForMatch(o.gov).includes(qNorm) ||
+      _salesNormArabicForMatch(o.area).includes(qNorm) ||
+      _salesNormArabicForMatch(o.notes).includes(qNorm) ||
+      _salesNormArabicForMatch(o.trackingNo).includes(qNorm);
+    if (textHit) return true;
+    if (qDigits.length >= 3) {
+      const k1 = _salesPhoneKey(o.phone);
+      const k2 = _salesPhoneKey(o.altPhone);
+      const r1 = _salesCleanInputText(o.phone).replace(/\D/g, '');
+      const r2 = _salesCleanInputText(o.altPhone).replace(/\D/g, '');
+      return r1.includes(qDigits) || r2.includes(qDigits) ||
+        (qPhoneCore.length >= 3 && (k1.includes(qPhoneCore) || k2.includes(qPhoneCore)));
     }
     return false;
   });
 
-  const countEl = document.getElementById('ordFilteredCount');
-  if (countEl) countEl.textContent = filtered.length;
+  const cntEl = document.getElementById('ordFilteredCount');
+  if (cntEl) cntEl.textContent = filtered.length;
+
   const visible = filtered.slice(0, ordersPageLimit);
   const remaining = filtered.length - visible.length;
   const lmWrap = document.getElementById('loadMoreWrap');
   const lmBtn = document.getElementById('loadMoreBtn');
-  if (lmWrap && lmBtn) {
-    if (remaining > 0) { lmWrap.classList.remove('hidden'); lmBtn.textContent = `عرض المزيد (${remaining} متبقي)`; }
-    else lmWrap.classList.add('hidden');
+  if (lmWrap) {
+    if (remaining > 0) {
+      lmWrap.classList.remove('hidden');
+      if (lmBtn) lmBtn.textContent = `عرض المزيد (${remaining} متبقي)`;
+    } else {
+      lmWrap.classList.add('hidden');
+    }
   }
 
   const listEl = document.getElementById('ordersList');
   if (listEl) {
     listEl.innerHTML = visible.length ? visible.map(o => {
       const vis = getStatusVisuals(o.status);
-      const totalVal = Number(o.total) || 0;
-      const qtyVal = Math.max(1, Number(o.qty) || 1);
-      const discVal = Math.max(0, Number(o.discount) || 0);
-      const locText = [o.gov, o.area].filter(Boolean).join(' - ');
-      const wa = buildWhatsAppUrl(o.phone, `مرحباً أستاذ ${o.customer || ''}، تم تثبيت طلبك (${o.item || ''}) بإجمالي ${totalVal.toLocaleString()}${locText ? ` مع التوصيل إلى ${locText}` : ''}. شكراً لتعاملك معنا!`);
+      const totVal = Number(o.total) || 0;
+      const wa = buildWhatsAppUrl(o.phone, `مرحباً أستاذ ${o.customer || ''}، تم تثبيت طلبك (${o.item || ''}) بإجمالي ${totVal.toLocaleString()} مع التوصيل إلى ${o.gov || ''} - ${o.area || ''}. شكراً لتعاملك معنا!`);
       return `<div class="swipe-outer">
         <div class="swipe-bg"><span class="swipe-bg-right">✅ تثبيت / توصيل</span><span class="swipe-bg-left">⏳ متابعة</span></div>
         <div class="swipe-inner ${vis.border} stack-sm" data-swipe-kind="order" data-id="${escapeHTML(o.id)}">
@@ -679,21 +843,21 @@ function renderOrders() {
             <div class="flex-row" style="gap:8px">
               <input type="checkbox" class="ord-select-cb" data-action="toggle-ord-select" data-id="${escapeHTML(o.id)}" ${selectedOrderIds.has(o.id) ? 'checked' : ''} aria-label="تحديد الطلب" />
               <div>
-                <strong style="font-size:13.5px">${escapeHTML(o.customer || '')}</strong>
+                <strong style="font-size:13.5px">${escapeHTML(o.customer)}</strong>
                 ${o.trackingNo ? `<span class="pill pill-neutral" style="margin-right:4px">#${escapeHTML(o.trackingNo)}</span>` : ''}
-                <span style="font-size:11.5px; color:var(--text-3)"> • ${escapeHTML(o.phone || '')}${o.altPhone ? ' / ' + escapeHTML(o.altPhone) : ''} • ${escapeHTML(o.date || '')}</span>
+                <span style="font-size:11.5px; color:var(--text-3)"> • ${escapeHTML(o.phone)}${o.altPhone ? ' / ' + escapeHTML(o.altPhone) : ''} • ${escapeHTML(o.date)}</span>
               </div>
             </div>
             <div class="flex-row">
-              <span class="pill ${vis.pill}">${escapeHTML(o.status || '')}</span>
-              <strong style="color:var(--cyan); font-size:14.5px">${totalVal.toLocaleString()}</strong>
+              <span class="pill ${vis.pill}">${escapeHTML(o.status)}</span>
+              <strong style="color:var(--cyan); font-size:14.5px">${totVal.toLocaleString()}</strong>
             </div>
           </div>
           <div style="font-size:12px; color:var(--text-2)">
-            <strong>${escapeHTML(o.item || '')}</strong>
-            ${qtyVal > 1 ? `<span class="pill pill-primary">×${qtyVal}</span>` : ''}
-            ${discVal > 0 ? `<span class="pill pill-orange">خصم ${discVal.toLocaleString()}</span>` : ''}
-            | ${escapeHTML(getStoreName(o.storeId))}${locText ? ` | ${escapeHTML(locText)}` : ''} ${o.notes ? '• ' + escapeHTML(o.notes) : ''}
+            <strong>${escapeHTML(o.item)}</strong>
+            ${Number(o.qty || 1) > 1 ? `<span class="pill pill-primary">×${Number(o.qty)}</span>` : ''}
+            ${Number(o.discount || 0) > 0 ? `<span class="pill pill-orange">خصم ${Number(o.discount).toLocaleString()}</span>` : ''}
+            | ${escapeHTML(getStoreName(o.storeId))} | ${escapeHTML(o.gov)} - ${escapeHTML(o.area)} ${o.notes ? '• ' + escapeHTML(o.notes) : ''}
           </div>
           <div class="flex-between">
             <select data-action="change-ord-status" data-id="${escapeHTML(o.id)}" style="width:auto; padding:5px 10px; font-size:12px; font-weight:700">
@@ -708,35 +872,30 @@ function renderOrders() {
           </div>
         </div>
       </div>`;
-    }).join('') : buildOrdersEmptyState(total, q);
+    }).join('') : buildOrdersEmptyState(total, qRaw);
   }
 
   const sa = document.getElementById('selectAllOrdersCb');
   if (sa) sa.checked = visible.length > 0 && visible.every(o => selectedOrderIds.has(o.id));
-  updateBulkOrdersBar();
-  renderLowStockAlert();
-  renderOrderProductSelect();
-  renderTodayCommandBar();
-  renderBlacklistBadge();
+  selectedOrderIds.forEach(sid => { if (!activeItems(state.orders).some(o => o.id === sid)) selectedOrderIds.delete(sid); });
+  if (typeof updateBulkOrdersBar === 'function') updateBulkOrdersBar();
+  if (typeof renderLowStockAlert === 'function') renderLowStockAlert();
+  if (typeof renderOrderProductSelect === 'function') renderOrderProductSelect();
+  if (typeof renderTodayCommandBar === 'function') renderTodayCommandBar();
+  if (typeof renderBlacklistBadge === 'function') renderBlacklistBadge();
 }
 
 function exportOrdersCSV() {
   const list = getScopedOrders();
   if (!list.length) { showToast('لا توجد طلبات لتصديرها'); return; }
   const headers = ['التاريخ','رقم الوصل','المتجر','الزبون','الهاتف الأساسي','الرقم البديل','المحافظة','العنوان','المنتج','سعر القطعة','الكمية','الخصم','التوصيل','الإجمالي','الحالة','ملاحظات'];
-  const safeCell = v => `"${sanitizeFormulaValue(v).replace(/\r?\n/g, ' ').replace(/"/g, '""')}"`;
-  const rows = [
-    headers.map(safeCell).join(','),
-    ...list.map(o => [
-      o.date || '', o.trackingNo || '', getStoreName(o.storeId), o.customer || '',
-      o.phone || '', o.altPhone || '', o.gov || '', o.area || '', o.item || '',
-      Number(o.price) || 0, Math.max(1, Number(o.qty) || 1), Math.max(0, Number(o.discount) || 0),
-      Math.max(0, Number(o.delivery) || 0), Number(o.total) || 0, o.status || '', o.notes || ''
-    ].map(safeCell).join(','))
-  ];
+  const safeCell = v => `"${sanitizeFormulaValue(v ?? '').replace(/\r?\n/g, ' ').replace(/"/g, '""')}"`;
+  const rows = [headers.map(safeCell).join(','), ...list.map(o => [o.date, o.trackingNo || '', getStoreName(o.storeId), o.customer, o.phone, o.altPhone || '', o.gov, o.area, o.item, o.price, o.qty || 1, o.discount || 0, o.delivery, o.total, o.status, o.notes || ''].map(safeCell).join(','))];
   const blob = new Blob(['\uFEFF' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href = url; a.download = `orders_v4_4_${getLocalDateStr()}.csv`;
-  document.body.appendChild(a); a.click(); document.body.removeChild(a); safeRevokeObjectUrl(url);
+  const a = document.createElement('a'); a.href = url; a.download = `orders_v5_1_${getLocalDateStr()}.csv`;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  if (typeof safeRevokeObjectUrl === 'function') safeRevokeObjectUrl(url);
+  else setTimeout(() => URL.revokeObjectURL(url), 1000);
   showToast('تم تصدير ملف CSV الآمن!');
 }
