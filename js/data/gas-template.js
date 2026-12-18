@@ -1,8 +1,8 @@
 /* =========================================================
-   2. HARDENED GOOGLE APPS SCRIPT v4.2 (EXECUTIVE SUMMARY + COLORS)
+   2. HARDENED GOOGLE APPS SCRIPT v5.0 (EXECUTIVE SUMMARY + COLORS)
    ========================================================= */
 const GAS_CODE_SCRIPT = `/**
- * Google Apps Script v4.2 — Executive Dashboard + Products + Expenses + Conditional Formatting
+ * Google Apps Script v5.0 — Executive Dashboard + Products + Expenses + Conditional Formatting
  * 1. ضع المفتاح السري المطابق للوحة التحكم في SECRET_KEY
  * 2. Deploy -> New deployment -> Web app (Execute as: Me, Who has access: Anyone)
  */
@@ -228,7 +228,7 @@ function buildExecutiveDashboard(ss, state) {
   try { ss.setActiveSheet(sh); ss.moveActiveSheet(1); } catch (ignore) {}
 
   sh.getRange("A1:F1").merge()
-    .setValue("💎 الملخص التنفيذي للعمليات والمبيعات والمصروفات — تحديث تلقائي v4.2")
+    .setValue("💎 الملخص التنفيذي للعمليات والمبيعات والمصروفات — تحديث تلقائي v5.0")
     .setBackground("#1e3a8a").setFontColor("#ffffff").setFontWeight("bold").setFontSize(13)
     .setHorizontalAlignment("center").setVerticalAlignment("middle");
   sh.setRowHeight(1, 38);
@@ -237,13 +237,13 @@ function buildExecutiveDashboard(ss, state) {
     .setBackground("#0f172a").setFontColor("#38bdf8").setFontWeight("bold");
   const orderKpis = [
     ["إجمالي الطلبات المسجلة", "=COUNTA('الطلبات'!D2:D2000)"],
-    ["بانتظار التأكيد", "=COUNTIF('الطلبات'!O2:O2000,\"بانتظار التأكيد\")"],
-    ["تم التثبيت + قيد التوصيل", "=COUNTIF('الطلبات'!O2:O2000,\"تم التثبيت\")+COUNTIF('الطلبات'!O2:O2000,\"قيد التوصيل\")"],
-    ["الطلبات الواصلة (تم التوصيل)", "=COUNTIF('الطلبات'!O2:O2000,\"تم التوصيل\")"],
-    ["الطلبات الراجعة", "=COUNTIF('الطلبات'!O2:O2000,\"راجع\")"],
+    ["بانتظار التأكيد", "=COUNTIF('الطلبات'!O2:O2000,\\"بانتظار التأكيد\\")"],
+    ["تم التثبيت + قيد التوصيل", "=COUNTIF('الطلبات'!O2:O2000,\\"تم التثبيت\\")+COUNTIF('الطلبات'!O2:O2000,\\"قيد التوصيل\\")"],
+    ["الطلبات الواصلة (تم التوصيل)", "=COUNTIF('الطلبات'!O2:O2000,\\"تم التوصيل\\")"],
+    ["الطلبات الراجعة", "=COUNTIF('الطلبات'!O2:O2000,\\"راجع\\")"],
     ["نسبة الراجع %", "=IFERROR(B8/B4,0)"],
     ["إجمالي قيمة المبيعات (د.ع)", "=SUM('الطلبات'!N2:N2000)"],
-    ["صافي المبيعات الواصلة (د.ع)", "=SUMIF('الطلبات'!O2:O2000,\"تم التوصيل\",'الطلبات'!N2:N2000)"],
+    ["صافي المبيعات الواصلة (د.ع)", "=SUMIF('الطلبات'!O2:O2000,\\"تم التوصيل\\",'الطلبات'!N2:N2000)"],
     ["إجمالي المصروفات والإعلانات (د.ع)", "=SUM('المصروفات_والإعلانات'!F2:F2000)"]
   ];
   sh.getRange(4, 1, orderKpis.length, 2).setValues(orderKpis)
@@ -266,8 +266,8 @@ function buildExecutiveDashboard(ss, state) {
     ["هدف اللابتوب المستهدف ($)", goalUsd],
     ["نسبة إنجاز اللابتوب %", "=IFERROR(E5/E8,0)"],
     ["المتبقي للوصول للهدف ($)", "=MAX(0,E8-E5)"],
-    ["مترددون بانتظار المتابعة (24س)", "=COUNTIF('المترددين_24س'!F2:F2000,\"مستحق المتابعة الآن\")"],
-    ["منتجات منخفضة/نافذة المخزون", "=COUNTIF('المنتجات_والمخزون'!H2:H2000,\"منخفض\")+COUNTIF('المنتجات_والمخزون'!H2:H2000,\"نفذ المخزون\")"]
+    ["مترددون بانتظار المتابعة (24س)", "=COUNTIF('المترددين_24س'!F2:F2000,\\"مستحق المتابعة الآن\\")"],
+    ["منتجات منخفضة/نافذة المخزون", "=COUNTIF('المنتجات_والمخزون'!H2:H2000,\\"منخفض\\")+COUNTIF('المنتجات_والمخزون'!H2:H2000,\\"نفذ المخزون\\")"]
   ];
   sh.getRange(4, 4, finKpis.length, 2).setValues(finKpis)
     .setBorder(true, true, true, true, true, true, "#cbd5e1", SpreadsheetApp.BorderStyle.SOLID);
@@ -310,4 +310,3 @@ function jsonOut(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 `;
-
