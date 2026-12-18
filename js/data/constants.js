@@ -1,13 +1,14 @@
 /* =========================================================
-   لوحة تحكم إدارة الصفحات والمبيعات — الإصدار v4.6 (app.js)
+   لوحة تحكم إدارة الصفحات والمبيعات — الإصدار v5.0
    1. CONSTANTS & 18 IRAQI GOVERNORATES + 60+ CITIES MAP
    ========================================================= */
-const STORAGE_KEY = 'sales_dashboard_v4_6';
+const STORAGE_KEY = 'sales_dashboard_v5_0';
 
 function getLocalDateStr(d = new Date()) {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
+  const dt = (d instanceof Date && !Number.isNaN(d.getTime())) ? d : new Date();
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth() + 1).padStart(2, '0');
+  const day = String(dt.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
 }
 
@@ -17,17 +18,24 @@ function getLocalMonthStr(d = new Date()) {
 
 function parseLocalDateMs(dateStr) {
   if (!dateStr || typeof dateStr !== 'string') return 0;
-  const normalized = /^\d{4}-\d{2}-\d{2}$/.test(dateStr.trim())
-    ? `${dateStr.trim()}T00:00:00`
-    : dateStr.trim();
+  const trimmed = dateStr.trim();
+  if (!trimmed) return 0;
+  const normalized = /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
+    ? `${trimmed}T00:00:00`
+    : trimmed;
   const ms = new Date(normalized).getTime();
-  return Number.isNaN(ms) ? 0 : ms;
+  return Number.isFinite(ms) ? ms : 0;
 }
 
 function safeRevokeObjectUrl(url) {
-  setTimeout(() => { try { URL.revokeObjectURL(url); } catch {} }, 1000);
+  if (!url) return;
+  setTimeout(() => { try { URL.revokeObjectURL(url); } catch {} }, 1500);
 }
+
 const LEGACY_KEYS = [
+  'sales_dashboard_v4_6', 'sales_dashboard_v4_5', 'sales_dashboard_v4_4',
+  'sales_dashboard_v4_3', 'sales_dashboard_v4_2', 'sales_dashboard_v4_1',
+  'sales_dashboard_v4', 'sales_dashboard_v3',
   'sales_dashboard_v2_5_1', 'sales_dashboard_v2_5', 'sales_dashboard_v2_4',
   'sales_dashboard_v2_3', 'sales_dashboard_v2_2', 'sales_dashboard_v2_1_data',
   'sales_dashboard_v2_1', 'sales_dashboard_v2_data', 'sales_dashboard_v2', 'salesDashboardState'
@@ -61,4 +69,3 @@ const THEMES = [
   { id: 'daylight', label: '☀️ نهاري' },
   { id: 'lite', label: '⚡ خفيف' }
 ];
-
