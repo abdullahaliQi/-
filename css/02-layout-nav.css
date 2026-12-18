@@ -622,3 +622,35 @@ html[data-theme="lite"] .btn-soft { box-shadow: none; }
   stroke-width: 2.25;
 }
 html[data-theme="lite"] .mobile-nav-btn .nav-ico-svg { transition: none; }
+
+/* =========================================================
+   إصلاح: طبقات الخلفية والكونفيتي (كانت بلا تنسيق فتسبب توسّع الصفحة)
+   ========================================================= */
+#confettiCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  pointer-events: none;
+  z-index: var(--z-confetti, 95);
+}
+.ambient-bg {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.glow-orb {
+  position: absolute;
+  width: 42vmax;
+  height: 42vmax;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.16;
+  background: var(--cyan);
+}
+.glow-orb.orb-1 { top: -12vmax; inset-inline-start: -10vmax; }
+.glow-orb.orb-2 { bottom: -14vmax; inset-inline-end: -10vmax; background: var(--primary); }
+.glow-orb.orb-3 { top: 40%; left: 40%; width: 28vmax; height: 28vmax; opacity: 0.1; }
