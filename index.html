@@ -6,15 +6,15 @@
   <meta name="theme-color" content="#030712" />
   <meta name="description" content="لوحة تحكم إدارة الصفحات والمبيعات — كتالوج ومخزون، عمولات تلقائية، دليل الزبائن، ومزامنة Google Sheets" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='50' font-size='52'%3E%F0%9F%92%8E%3C/text%3E%3C/svg%3E" />
-  <title>لوحة تحكم إدارة الصفحات والمبيعات — الإصدار v4.5</title>
+  <title>لوحة تحكم إدارة الصفحات والمبيعات — الإصدار v5.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/01-themes-base.css?v=4.3" />
-  <link rel="stylesheet" href="css/02-layout-nav.css?v=4.4" />
-  <link rel="stylesheet" href="css/03-components.css?v=4.5" />
-  <link rel="stylesheet" href="css/04-modals-features.css?v=4.4" />
-  <link rel="stylesheet" href="css/05-print-a11y.css?v=4.5" />
+  <link rel="stylesheet" href="css/01-themes-base.css?v=5.0" />
+  <link rel="stylesheet" href="css/02-layout-nav.css?v=5.0" />
+  <link rel="stylesheet" href="css/03-components.css?v=5.0" />
+  <link rel="stylesheet" href="css/04-modals-features.css?v=5.0" />
+  <link rel="stylesheet" href="css/05-print-a11y.css?v=5.0" />
 </head>
 <body>
 
@@ -36,7 +36,7 @@
         <div>
           <div class="flex-row" style="gap:6px">
             <h1>لوحة تحكم إدارة الصفحات والمبيعات</h1>
-            <span class="badge-v">v4.5</span>
+            <span class="badge-v">v5.0</span>
           </div>
           <div class="brand-sub">إنجاز الخطة: <strong id="headerPlanPct" style="color:var(--cyan)">0%</strong> • كتالوج ومخزون + عمولات تلقائية + دفعات وفواتير</div>
         </div>
@@ -622,14 +622,14 @@
         <textarea id="weeklyReportBox" rows="5" aria-label="التقرير الأسبوعي الجاهز للنسخ" readonly></textarea>
       </div>
 
-      <!-- Hardened Google Sheets Sync v4.2 & Backup -->
+      <!-- Hardened Google Sheets Sync v5.0 & Backup -->
       <div class="card stack-md" style="border:1.5px solid var(--border-strong)">
         <div class="flex-between">
           <div>
-            <h2 class="section-title">☁️ المزامنة السحابية التنفيذية مع Google Sheets (v4.2)</h2>
+            <h2 class="section-title">☁️ المزامنة السحابية التنفيذية مع Google Sheets (v5.0)</h2>
             <p class="section-sub" id="cloudSyncStatusText">الحالة: غير مرتبط بعد — ينشئ ورقة «الملخص_التنفيذي» بالمعادلات الحية وتلوين الحالات تلقائياً</p>
           </div>
-          <button type="button" class="btn btn-sm btn-primary" data-action="open-gas-modal">📜 كود Google Apps Script v4.2</button>
+          <button type="button" class="btn btn-sm btn-primary" data-action="open-gas-modal">📜 كود Google Apps Script v5.0</button>
         </div>
 
         <div class="alert-box alert-info">
@@ -727,11 +727,11 @@
     </div>
   </div>
 
-  <!-- 2. Google Apps Script v4.2 Modal -->
+  <!-- 2. Google Apps Script v5.0 Modal -->
   <div id="gasModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gasModalTitle">
     <div class="modal-dialog">
       <div class="modal-header">
-        <h3 id="gasModalTitle">📜 كود Google Apps Script v4.2 (الملخص التنفيذي + المنتجات + المصروفات)</h3>
+        <h3 id="gasModalTitle">📜 كود Google Apps Script v5.0 (الملخص التنفيذي + المنتجات + المصروفات)</h3>
         <button type="button" class="btn btn-sm btn-soft" data-action="close-modal" data-modal="gasModal" aria-label="إغلاق">✕</button>
       </div>
       <div class="modal-body stack-md">
@@ -743,7 +743,7 @@
         </div>
         <div class="template-block">
           <div class="template-head">
-            <span>Code.gs v4.2 (Executive Summary + Conditional Formatting + LockService)</span>
+            <span>Code.gs v5.0 (Executive Summary + Conditional Formatting + LockService)</span>
             <button type="button" class="btn btn-sm btn-primary" data-action="copy-gas-code">نسخ الكود 📋</button>
           </div>
           <pre id="gasCodePre" class="code-pre"></pre>
@@ -1027,27 +1027,27 @@
   </div>
 
   <!-- 1. البيانات الثابتة -->
-  <script defer src="js/data/constants.js?v=4.2"></script>
-  <script defer src="js/data/gas-template.js?v=4.2"></script>
-  <script defer src="js/data/roadmap-data.js?v=4.2"></script>
+  <script defer src="js/data/constants.js?v=5.0"></script>
+  <script defer src="js/data/gas-template.js?v=5.0"></script>
+  <script defer src="js/data/roadmap-data.js?v=5.0"></script>
 
   <!-- 2. البنية الأساسية -->
-  <script defer src="js/core/effects.js?v=4.5"></script>
-  <script defer src="js/core/utils.js?v=4.2"></script>
-  <script defer src="js/core/state.js?v=4.2"></script>
-  <script defer src="js/core/sync-timers.js?v=4.2"></script>
+  <script defer src="js/core/effects.js?v=5.0"></script>
+  <script defer src="js/core/utils.js?v=5.0"></script>
+  <script defer src="js/core/state.js?v=5.0"></script>
+  <script defer src="js/core/sync-timers.js?v=5.0"></script>
 
   <!-- 3. الميزات -->
-  <script defer src="js/features/navigation.js?v=4.4"></script>
-  <script defer src="js/features/roadmap.js?v=4.5"></script>
-  <script defer src="js/features/orders.js?v=4.4"></script>
-  <script defer src="js/features/leads.js?v=4.4"></script>
-  <script defer src="js/features/wallet.js?v=4.5"></script>
-  <script defer src="js/features/catalog-invoices.js?v=4.2"></script>
-  <script defer src="js/features/crm-profit.js?v=4.2"></script>
+  <script defer src="js/features/navigation.js?v=5.0"></script>
+  <script defer src="js/features/roadmap.js?v=5.0"></script>
+  <script defer src="js/features/orders.js?v=5.0"></script>
+  <script defer src="js/features/leads.js?v=5.0"></script>
+  <script defer src="js/features/wallet.js?v=5.0"></script>
+  <script defer src="js/features/catalog-invoices.js?v=5.0"></script>
+  <script defer src="js/features/crm-profit.js?v=5.0"></script>
 
   <!-- 4. الربط والتشغيل -->
-  <script defer src="js/events.js?v=4.2"></script>
-  <script defer src="js/main.js?v=4.2"></script>
+  <script defer src="js/events.js?v=5.0"></script>
+  <script defer src="js/main.js?v=5.0"></script>
 </body>
 </html>
