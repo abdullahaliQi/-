@@ -1,5 +1,5 @@
 /**
- * Google Apps Script v4.2 — Executive Dashboard + Products + Expenses + Conditional Formatting
+ * Google Apps Script v5.0 — Executive Dashboard + Products + Expenses + Conditional Formatting
  * 1. ضع المفتاح السري المطابق للوحة التحكم في SECRET_KEY
  * 2. Deploy -> New deployment -> Web app (Execute as: Me, Who has access: Anyone)
  */
@@ -225,7 +225,7 @@ function buildExecutiveDashboard(ss, state) {
   try { ss.setActiveSheet(sh); ss.moveActiveSheet(1); } catch (ignore) {}
 
   sh.getRange("A1:F1").merge()
-    .setValue("💎 الملخص التنفيذي للعمليات والمبيعات والمصروفات — تحديث تلقائي v4.2")
+    .setValue("💎 الملخص التنفيذي للعمليات والمبيعات والمصروفات — تحديث تلقائي v5.0")
     .setBackground("#1e3a8a").setFontColor("#ffffff").setFontWeight("bold").setFontSize(13)
     .setHorizontalAlignment("center").setVerticalAlignment("middle");
   sh.setRowHeight(1, 38);
