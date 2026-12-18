@@ -1,8 +1,8 @@
 /* =========================================================
-   لوحة تحكم إدارة الصفحات والمبيعات — الإصدار v4.2 (app.js)
+   لوحة تحكم إدارة الصفحات والمبيعات — الإصدار v4.6 (app.js)
    1. CONSTANTS & 18 IRAQI GOVERNORATES + 60+ CITIES MAP
    ========================================================= */
-const STORAGE_KEY = 'sales_dashboard_v3_0';
+const STORAGE_KEY = 'sales_dashboard_v4_6';
 
 function getLocalDateStr(d = new Date()) {
   const y = d.getFullYear();
