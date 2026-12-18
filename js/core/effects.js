@@ -174,6 +174,8 @@ function syncConfettiCanvasSize(canvas) {
     confettiDpr = dpr;
     canvas.width = Math.round(vw * dpr);
     canvas.height = Math.round(vh * dpr);
+    canvas.style.width = vw + 'px';
+    canvas.style.height = vh + 'px';
     confettiResizeDirty = false;
   }
 }
