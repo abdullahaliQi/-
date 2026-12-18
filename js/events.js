@@ -1,16 +1,238 @@
 /* =========================================================
-   17. EVENT DELEGATION & FORM HANDLERS
+   17. EVENT DELEGATION & FORM HANDLERS (v4.5-perf)
    ========================================================= */
-function openModal(id) { document.getElementById(id).classList.remove('hidden'); playSound('click'); }
-function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+const modalAnims = new WeakMap();
+const fabAnimRef = { anim: null };
+const searchDebounceTimers = { plan: null, ord: null, phone: null };
+let pendingSaveTimer = null;
+let pendingSaveSync = false;
+let pendingStockSideTimer = null;
+let pendingThemeRaf1 = null;
+let pendingThemeRaf2 = null;
+let pendingStoreRaf = null;
+
+function evtNoMotion() {
+  if (!state || state.theme === 'lite') return true;
+  if (typeof prefersReducedMotion === 'function') return prefersReducedMotion();
+  return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+
+function smoothScrollEl(el, block = 'start') {
+  if (!el) return;
+  el.scrollIntoView({ behavior: evtNoMotion() ? 'auto' : 'smooth', block });
+}
+
+function cancelPendingSearchDebounce(key) {
+  if (searchDebounceTimers[key]) {
+    clearTimeout(searchDebounceTimers[key]);
+    searchDebounceTimers[key] = null;
+  }
+}
+
+function scheduleSave(triggerSync = true, delay = 180) {
+  pendingSaveSync = pendingSaveSync || !!triggerSync;
+  if (pendingSaveTimer) clearTimeout(pendingSaveTimer);
+  pendingSaveTimer = setTimeout(flushPendingSave, delay);
+}
+
+function flushPendingSave() {
+  if (!pendingSaveTimer) return;
+  clearTimeout(pendingSaveTimer);
+  pendingSaveTimer = null;
+  const syncFlag = pendingSaveSync;
+  pendingSaveSync = false;
+  if (typeof saveState === 'function') saveState(syncFlag);
+}
+
+function scheduleStockSideEffects(delay = 220) {
+  if (pendingStockSideTimer) clearTimeout(pendingStockSideTimer);
+  pendingStockSideTimer = setTimeout(flushStockSideEffects, delay);
+}
+
+function flushStockSideEffects() {
+  if (!pendingStockSideTimer) return;
+  clearTimeout(pendingStockSideTimer);
+  pendingStockSideTimer = null;
+  if (typeof renderLowStockAlert === 'function') renderLowStockAlert();
+  if (typeof renderOrderProductSelect === 'function') renderOrderProductSelect();
+}
+
+window.addEventListener('pagehide', () => { flushStockSideEffects(); flushPendingSave(); }, { passive: true });
+window.addEventListener('beforeunload', () => { flushStockSideEffects(); flushPendingSave(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    flushStockSideEffects();
+    flushPendingSave();
+  }
+});
+
+function cancelModalAnim(modal) {
+  const prev = modalAnims.get(modal);
+  if (prev) {
+    prev.forEach(a => { try { a.cancel(); } catch {} });
+    modalAnims.delete(modal);
+  }
+}
+
+function getModalDialogEl(modal) {
+  return modal.querySelector('.modal, .modal-card, .modal-box, .modal-content, .modal-dialog') || modal.firstElementChild;
+}
+
+function resolveModalEl(idOrEl) {
+  return typeof idOrEl === 'string' ? document.getElementById(idOrEl) : idOrEl;
+}
+
+function openModal(idOrEl) {
+  const modal = resolveModalEl(idOrEl);
+  if (!modal) return;
+  cancelModalAnim(modal);
+  delete modal.dataset.closing;
+  modal.classList.remove('hidden');
+
+  if (!evtNoMotion() && typeof modal.animate === 'function') {
+    const anims = [];
+    const bgAnim = modal.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 170, easing: 'ease-out', fill: 'none' });
+    anims.push(bgAnim);
+    const dlg = getModalDialogEl(modal);
+    if (dlg && typeof dlg.animate === 'function') {
+      anims.push(dlg.animate(
+        [
+          { opacity: 0, transform: 'translate3d(0, 14px, 0) scale(0.975)' },
+          { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' }
+        ],
+        { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'none' }
+      ));
+    }
+    modalAnims.set(modal, anims);
+    anims[anims.length - 1].onfinish = () => {
+      if (modalAnims.get(modal) === anims) modalAnims.delete(modal);
+    };
+  }
+  playSound('click');
+}
+
+function closeModal(idOrEl) {
+  const modal = resolveModalEl(idOrEl);
+  if (!modal || modal.classList.contains('hidden') || modal.dataset.closing === '1') return;
+
+  if (modal.id === 'productsModal') {
+    flushStockSideEffects();
+    flushPendingSave();
+  }
+
+  cancelModalAnim(modal);
+  if (evtNoMotion() || typeof modal.animate !== 'function') {
+    modal.classList.add('hidden');
+    return;
+  }
+
+  modal.dataset.closing = '1';
+  const anims = [];
+  const bgAnim = modal.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: 'ease-in', fill: 'none' });
+  anims.push(bgAnim);
+  const dlg = getModalDialogEl(modal);
+  if (dlg && typeof dlg.animate === 'function') {
+    anims.push(dlg.animate(
+      [
+        { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
+        { opacity: 0, transform: 'translate3d(0, 8px, 0) scale(0.98)' }
+      ],
+      { duration: 140, easing: 'ease-in', fill: 'none' }
+    ));
+  }
+  modalAnims.set(modal, anims);
+  bgAnim.onfinish = () => {
+    if (modal.dataset.closing !== '1') return;
+    delete modal.dataset.closing;
+    modal.classList.add('hidden');
+    if (modalAnims.get(modal) === anims) modalAnims.delete(modal);
+  };
+}
+
+function openFabMenuAnimated() {
+  const fab = document.getElementById('fabMenu');
+  if (!fab) return;
+  if (fabAnimRef.anim) { try { fabAnimRef.anim.cancel(); } catch {} fabAnimRef.anim = null; }
+  delete fab.dataset.closing;
+  fab.classList.remove('hidden');
+  if (!evtNoMotion() && typeof fab.animate === 'function') {
+    fabAnimRef.anim = fab.animate(
+      [
+        { opacity: 0, transform: 'translate3d(0, 10px, 0) scale(0.94)' },
+        { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' }
+      ],
+      { duration: 170, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'none' }
+    );
+    fabAnimRef.anim.onfinish = () => { fabAnimRef.anim = null; };
+  }
+}
+
+function closeFabMenuAnimated() {
+  const fab = document.getElementById('fabMenu');
+  if (!fab || fab.classList.contains('hidden') || fab.dataset.closing === '1') return;
+  if (fabAnimRef.anim) { try { fabAnimRef.anim.cancel(); } catch {} fabAnimRef.anim = null; }
+  if (evtNoMotion() || typeof fab.animate !== 'function') {
+    fab.classList.add('hidden');
+    return;
+  }
+  fab.dataset.closing = '1';
+  const anim = fab.animate(
+    [
+      { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
+      { opacity: 0, transform: 'translate3d(0, 8px, 0) scale(0.95)' }
+    ],
+    { duration: 120, easing: 'ease-in', fill: 'none' }
+  );
+  fabAnimRef.anim = anim;
+  anim.onfinish = () => {
+    fabAnimRef.anim = null;
+    if (fab.dataset.closing !== '1') return;
+    delete fab.dataset.closing;
+    fab.classList.add('hidden');
+  };
+}
+
 function openConfirm(title, msg, onOk) {
   document.getElementById('confirmTitle').textContent = title;
   document.getElementById('confirmMsg').textContent = msg;
   confirmCallback = onOk; openModal('confirmModal');
 }
 
+function runDeferredRenderAll() {
+  if (typeof renderAll === 'function') renderAll();
+  if (typeof clearDirtyTabRenderers === 'function') clearDirtyTabRenderers();
+}
+
+function scheduleThemeRenderAll() {
+  if (pendingThemeRaf1 !== null) cancelAnimationFrame(pendingThemeRaf1);
+  if (pendingThemeRaf2 !== null) cancelAnimationFrame(pendingThemeRaf2);
+  pendingThemeRaf1 = requestAnimationFrame(() => {
+    pendingThemeRaf1 = null;
+    pendingThemeRaf2 = requestAnimationFrame(() => {
+      pendingThemeRaf2 = null;
+      saveState(false);
+      runDeferredRenderAll();
+    });
+  });
+}
+
+function handleTaskToggle(dayId, taskId, isDone) {
+  const res = typeof syncTaskCompletionUI === 'function'
+    ? syncTaskCompletionUI(dayId, taskId)
+    : null;
+  if (!res) renderRoadmap();
+  if (isDone) {
+    if (!res || (!res.completedDay && !res.completedPlan)) {
+      playSound('chime'); triggerHaptic(22); launchConfetti('subtle');
+    }
+  } else {
+    playSound('click');
+  }
+  scheduleSave(true, 120);
+}
+
 document.addEventListener('click', e => {
-  if (e.target.classList.contains('modal-backdrop')) { e.target.classList.add('hidden'); return; }
+  if (e.target.classList?.contains('modal-backdrop')) { closeModal(e.target); return; }
   const btn = e.target.closest('[data-action]');
   if (!btn) return;
   const action = btn.dataset.action, id = btn.dataset.id;
@@ -20,20 +242,26 @@ document.addEventListener('click', e => {
     case 'cycle-theme': {
       const idx = (THEMES.findIndex(t => t.id === state.theme) + 1) % THEMES.length;
       state.theme = THEMES[idx].id;
-      applyThemeAndAudio(); saveState(false); renderAll();
+      applyThemeAndAudio();
       playSound('click'); triggerHaptic(12);
       showToast(`السمة: ${THEMES[idx].label}`);
+      scheduleThemeRenderAll();
       break;
     }
-    case 'toggle-sound': state.soundEnabled = !state.soundEnabled; applyThemeAndAudio(); saveState(false); if (state.soundEnabled) playSound('chime'); break;
+    case 'toggle-sound': state.soundEnabled = !state.soundEnabled; applyThemeAndAudio(); scheduleSave(false, 120); if (state.soundEnabled) playSound('chime'); break;
     case 'close-modal': closeModal(btn.dataset.modal); break;
-    case 'perform-undo': performUndo(); break;
-    case 'export-json': exportBackupJSON(); break;
+    case 'perform-undo': flushStockSideEffects(); flushPendingSave(); performUndo(); break;
+    case 'export-json': flushStockSideEffects(); flushPendingSave(); exportBackupJSON(); break;
     case 'snooze-backup': state.backupSnoozeUntil = Date.now() + 24 * 3600000; saveState(false); renderBackupBanner(); showToast('تم تأجيل التذكير 24 ساعة'); break;
-    case 'quick-cloud-sync': case 'cloud-sync-two-way': cloudTwoWaySync(); break;
-    case 'cloud-push': cloudPush(false); break;
-    case 'cloud-pull': cloudPull(false); break;
-    case 'open-gas-modal': document.getElementById('gasCodePre').textContent = GAS_CODE_SCRIPT; openModal('gasModal'); break;
+    case 'quick-cloud-sync': case 'cloud-sync-two-way': flushStockSideEffects(); flushPendingSave(); cloudTwoWaySync(); break;
+    case 'cloud-push': flushStockSideEffects(); flushPendingSave(); cloudPush(false); break;
+    case 'cloud-pull': flushStockSideEffects(); flushPendingSave(); cloudPull(false); break;
+    case 'open-gas-modal': {
+      const pre = document.getElementById('gasCodePre');
+      if (pre && pre.textContent !== GAS_CODE_SCRIPT) pre.textContent = GAS_CODE_SCRIPT;
+      openModal('gasModal');
+      break;
+    }
     case 'copy-gas-code': copyText(GAS_CODE_SCRIPT, 'تم نسخ كود Google Apps Script v4.2!'); break;
 
     case 'toggle-pwd': {
@@ -41,21 +269,49 @@ document.addEventListener('click', e => {
       if (inp) { inp.type = inp.type === 'password' ? 'text' : 'password'; btn.textContent = inp.type === 'password' ? '👁️' : '🙈'; }
       break;
     }
-    case 'toggle-fab': document.getElementById('fabMenu').classList.toggle('hidden'); playSound('click'); break;
-    case 'fab-quick-order': switchTab('orders'); document.getElementById('parserInput').focus(); break;
-    case 'fab-quick-lead': switchTab('leads'); document.getElementById('leadName').focus(); break;
+    case 'toggle-fab': {
+      const fab = document.getElementById('fabMenu');
+      if (fab && (fab.classList.contains('hidden') || fab.dataset.closing === '1')) openFabMenuAnimated();
+      else closeFabMenuAnimated();
+      playSound('click');
+      break;
+    }
+    case 'fab-quick-order':
+      switchTab('orders', { skipScroll: true });
+      requestAnimationFrame(() => document.getElementById('parserInput')?.focus({ preventScroll: false }));
+      break;
+    case 'fab-quick-lead':
+      switchTab('leads', { skipScroll: true });
+      requestAnimationFrame(() => document.getElementById('leadName')?.focus({ preventScroll: false }));
+      break;
 
     // Roadmap & Compass
-    case 'adj-hours': state.compass[btn.dataset.type] = Math.max(0, Number((state.compass[btn.dataset.type] + parseFloat(btn.dataset.delta)).toFixed(1))); state.settingsUpdatedAt = Date.now(); playSound('click'); triggerHaptic(10); saveState(); renderCompass(); break;
+    case 'adj-hours':
+      state.compass[btn.dataset.type] = Math.max(0, Number((state.compass[btn.dataset.type] + parseFloat(btn.dataset.delta)).toFixed(1)));
+      state.settingsUpdatedAt = Date.now();
+      playSound('click'); triggerHaptic(10);
+      renderCompass();
+      scheduleSave(true, 220);
+      break;
     case 'reset-compass': state.compass = { work: 0, tech: 0 }; state.settingsUpdatedAt = Date.now(); saveState(); renderCompass(); showToast('تم تصفير الأسبوع'); break;
-    case 'filter-day': activeDayFilter = btn.dataset.day === 'all' ? 'all' : Number(btn.dataset.day); renderRoadmap(); break;
+    case 'filter-day': {
+      const nextFilter = btn.dataset.day === 'all' ? 'all' : Number(btn.dataset.day);
+      if (activeDayFilter === nextFilter) break;
+      activeDayFilter = nextFilter;
+      renderRoadmap();
+      break;
+    }
     case 'jump-next-task': jumpToNextUnfinishedTask(); break;
     case 'open-guide': openGuideModal(btn.dataset.day, id); break;
     case 'copy-guide-tpl': { const tpl = currentGuideTemplates[Number(btn.dataset.idx)]; if (tpl) copyText(tpl.content, 'تم نسخ القالب!'); break; }
     case 'copy-guide-diag': { const dg = currentGuideDialogues[Number(btn.dataset.idx)]; if (dg) copyText(dg.you, 'تم نسخ الرد المقترح!'); break; }
     case 'toggle-task-modal': {
       const d = state.days.find(x => x.id === Number(btn.dataset.day)), t = d?.tasks.find(x => x.id === id);
-      if (t) { t.done = !t.done; if (t.done) { playSound('chime'); triggerHaptic(22); launchConfetti(); } saveState(); renderRoadmap(); closeModal('guideModal'); }
+      if (t) {
+        t.done = !t.done;
+        closeModal('guideModal');
+        handleTaskToggle(btn.dataset.day, id, t.done);
+      }
       break;
     }
     case 'toggle-timer': {
@@ -64,9 +320,16 @@ document.addEventListener('click', e => {
       const tm = timers[id];
       if (tm.running) { tm.remainingMs = Math.max(0, tm.endTime - Date.now()); tm.running = false; tm.endTime = null; }
       else { if (tm.remainingMs <= 0) tm.remainingMs = mins * 60000; tm.endTime = Date.now() + tm.remainingMs; tm.running = true; }
-      playSound('click'); renderRoadmap(); break;
+      playSound('click');
+      if (typeof updateTaskTimerUI !== 'function' || !updateTaskTimerUI(id, mins)) renderRoadmap();
+      break;
     }
-    case 'reset-timer': timers[id] = { remainingMs: Number(btn.dataset.min) * 60000, endTime: null, running: false }; renderRoadmap(); break;
+    case 'reset-timer': {
+      const mins = Number(btn.dataset.min);
+      timers[id] = { remainingMs: mins * 60000, endTime: null, running: false };
+      if (typeof updateTaskTimerUI !== 'function' || !updateTaskTimerUI(id, mins)) renderRoadmap();
+      break;
+    }
     case 'open-custom-task':
       document.getElementById('ctDay').innerHTML = state.days.map(d => `<option value="${d.id}" ${d.id === activeDayFilter ? 'selected' : ''}>اليوم ${d.id}</option>`).join('');
       document.getElementById('customTaskForm').reset(); openModal('customTaskModal'); break;
@@ -83,10 +346,24 @@ document.addEventListener('click', e => {
     case 'adj-prod-stock': {
       const p = getProductById(id);
       if (p) {
-        p.stock = Math.max(0, Number(p.stock || 0) + Number(btn.dataset.delta || 0));
+        const newStock = Math.max(0, Number(p.stock || 0) + Number(btn.dataset.delta || 0));
+        p.stock = newStock;
         p.updatedAt = Date.now();
-        saveState(); renderProductsModalList(); renderLowStockAlert(); renderOrderProductSelect();
+        const card = btn.closest('.card-soft');
+        const pill = card?.querySelector('.pill-danger, .pill-success');
+        if (pill) {
+          const minRaw = p.minStock;
+          const minStock = (minRaw === '' || minRaw === null || minRaw === undefined || !Number.isFinite(Number(minRaw))) ? 3 : Math.max(0, Number(minRaw));
+          const isLow = newStock <= minStock;
+          pill.textContent = `المخزون: ${newStock}`;
+          pill.classList.toggle('pill-danger', isLow);
+          pill.classList.toggle('pill-success', !isLow);
+        } else {
+          renderProductsModalList();
+        }
         playSound('click');
+        scheduleStockSideEffects(220);
+        scheduleSave(true, 220);
       }
       break;
     }
@@ -107,18 +384,34 @@ document.addEventListener('click', e => {
       break;
     }
     case 'cancel-prod-edit': resetProductForm(); break;
-    case 'del-prod': softDeleteRecord('products', id, 'تم حذف المنتج من الكتالوج', () => { renderProductsModalList(); renderLowStockAlert(); renderOrderProductSelect(); }); break;
+    case 'del-prod':
+      flushStockSideEffects(); flushPendingSave();
+      softDeleteRecord('products', id, 'تم حذف المنتج من الكتالوج', () => { renderProductsModalList(); renderLowStockAlert(); renderOrderProductSelect(); });
+      break;
     case 'transfer-commission': transferCommissionToWallet(id); break;
     case 'bulk-apply-status': applyBulkOrderStatus(); break;
     case 'bulk-copy-manifest': copyBulkDeliveryManifest(); break;
     case 'bulk-print-invoices': openInvoiceModal(Array.from(selectedOrderIds)); break;
-    case 'bulk-clear-selection': selectedOrderIds.clear(); renderOrders(); break;
+    case 'bulk-clear-selection': {
+      selectedOrderIds.clear();
+      const sa = document.getElementById('selectAllOrdersCb');
+      if (sa) sa.checked = false;
+      document.querySelectorAll('#ordersList input[data-action="toggle-ord-select"]:checked').forEach(cb => { cb.checked = false; });
+      updateBulkOrdersBar();
+      break;
+    }
     case 'print-single-ord': openInvoiceModal([id]); break;
     case 'set-invoice-mode': currentInvoiceMode = btn.dataset.mode || 'a4'; renderInvoiceModalBody(); break;
     case 'trigger-print-invoices': window.print(); break;
     case 'export-products-csv': exportProductsCSV(); break;
     case 'open-customers-manager': closeCrmMetaEditor(); renderCustomersModal(); openModal('customersModal'); break;
-    case 'filter-crm': activeCrmFilter = btn.dataset.filter || 'all'; renderCustomersModal(); break;
+    case 'filter-crm': {
+      const nextF = btn.dataset.filter || 'all';
+      if (activeCrmFilter === nextF) break;
+      activeCrmFilter = nextF;
+      renderCustomersModal();
+      break;
+    }
     case 'export-customers-csv': exportCustomersCSV(); break;
     case 'quick-toggle-vip': {
       const ph = btn.dataset.phone;
@@ -150,23 +443,24 @@ document.addEventListener('click', e => {
     case 'crm-view-orders': {
       const ph = btn.dataset.phone || '';
       closeModal('customersModal');
-      switchTab('orders');
+      switchTab('orders', { skipScroll: true, skipFlush: true });
       activeOrdFilter = 'الكل'; activeOrdMonth = 'all';
+      cancelPendingSearchDebounce('ord');
       document.getElementById('ordSearch').value = ph;
       ordersPageLimit = 30; renderOrders();
-      document.getElementById('ordersList')?.scrollIntoView({ behavior: 'smooth' });
+      smoothScrollEl(document.getElementById('ordersList'));
       break;
     }
     case 'quick-filter-pending': {
       activeOrdFilter = 'بانتظار التأكيد';
       ordersPageLimit = 30;
       renderOrders();
-      document.getElementById('ordersList')?.scrollIntoView({ behavior: 'smooth' });
+      smoothScrollEl(document.getElementById('ordersList'));
       break;
     }
     case 'quick-jump-due-leads': {
       showDueOnly = true;
-      switchTab('leads');
+      switchTab('leads', { skipScroll: true, skipFlush: true });
       renderFollowupQueue();
       break;
     }
@@ -182,14 +476,17 @@ document.addEventListener('click', e => {
         document.getElementById('expNote').value = ex.note || '';
         document.getElementById('saveExpBtn').textContent = 'تحديث المصروف';
         document.getElementById('cancelExpEditBtn').classList.remove('hidden');
-        document.getElementById('expenseForm')?.scrollIntoView({ behavior: 'smooth' });
+        smoothScrollEl(document.getElementById('expenseForm'));
       }
       break;
     }
     case 'cancel-exp-edit': resetExpenseForm(); break;
     case 'del-expense': softDeleteRecord('expenses', id, 'تم حذف المصروف', () => { renderProfitabilityAndExpenses(); }); break;
     case 'parse-order': parseSmartOrder(); break;
-    case 'filter-ord': activeOrdFilter = btn.dataset.status; ordersPageLimit = 30; renderOrders(); break;
+    case 'filter-ord':
+      if (activeOrdFilter === btn.dataset.status) break;
+      activeOrdFilter = btn.dataset.status; ordersPageLimit = 30; renderOrders();
+      break;
     case 'load-more-orders': ordersPageLimit += 30; renderOrders(); break;
     case 'edit-ord': {
       const o = activeItems(state.orders).find(x => x.id === id);
@@ -209,12 +506,17 @@ document.addEventListener('click', e => {
         document.getElementById('ordStatus').value = o.status; document.getElementById('ordNotes').value = o.notes || '';
         calcOrderTotal(); checkFraudAndDuplicate();
         document.getElementById('saveOrdBtn').textContent = 'حفظ التعديلات'; document.getElementById('cancelOrdEditBtn').classList.remove('hidden');
-        document.getElementById('orderForm').scrollIntoView({ behavior: 'smooth' });
+        smoothScrollEl(document.getElementById('orderForm'));
       }
       break;
     }
     case 'cancel-ord-edit': resetOrderForm(); break;
-    case 'del-ord': softDeleteRecord('orders', id, 'تم حذف الطلب', () => { renderOrders(); renderWallet(); }); break;
+    case 'del-ord':
+      softDeleteRecord('orders', id, 'تم حذف الطلب', () => {
+        renderOrders();
+        scheduleTabRender('wallet', 'wallet');
+      });
+      break;
     case 'export-csv': exportOrdersCSV(); break;
     case 'copy-weekly-report': copyText(document.getElementById('weeklyReportBox').value, 'تم نسخ التقرير الأسبوعي!'); break;
 
@@ -232,7 +534,7 @@ document.addEventListener('click', e => {
         if (getStoreById(l.storeId)) document.getElementById('leadStore').value = l.storeId;
         document.getElementById('saveLeadBtn').textContent = 'حفظ التعديل';
         document.getElementById('cancelLeadBtn').classList.remove('hidden');
-        document.getElementById('leadForm').scrollIntoView({ behavior: 'smooth' });
+        smoothScrollEl(document.getElementById('leadForm'));
       }
       break;
     }
@@ -249,7 +551,10 @@ document.addEventListener('click', e => {
       openModal('callScriptModal'); break;
     }
     case 'copy-call-script': copyText(document.getElementById('callScriptPre').textContent, 'تم نسخ نص مكالمة الـ 60 ثانية!'); break;
-    case 'filter-pros': activeProsFilter = btn.dataset.status; renderProspects(); break;
+    case 'filter-pros':
+      if (activeProsFilter === btn.dataset.status) break;
+      activeProsFilter = btn.dataset.status; renderProspects();
+      break;
     case 'cycle-pros-status': {
       const p = activeItems(state.prospects).find(x => x.id === id);
       if (p) { p.status = PROSPECT_STAGES[(PROSPECT_STAGES.indexOf(p.status) + 1) % PROSPECT_STAGES.length]; p.updatedAt = Date.now(); playSound('click'); saveState(); renderProspects(); }
@@ -307,10 +612,14 @@ document.addEventListener('click', e => {
     case 'del-store': {
       if (getActiveStores().length <= 1) { showToast('⚠️ لا يمكن حذف آخر متجر متبقٍ.'); break; }
       const s = getStoreById(id);
-      if (s) { s.deleted = true; s.updatedAt = Date.now(); if (state.activeStoreId === id) state.activeStoreId = 'all'; saveState(); renderAll(); renderStoresModalList(); showToast('تم حذف المتجر'); }
+      if (s) { s.deleted = true; s.updatedAt = Date.now(); if (state.activeStoreId === id) state.activeStoreId = 'all'; saveState(); runDeferredRenderAll(); renderStoresModalList(); showToast('تم حذف المتجر'); }
       break;
     }
-    case 'confirm-reset': openConfirm('إعادة ضبط المصنع', 'هل أنت متأكد من مسح جميع بياناتك المحلية واستعادة الإعدادات الافتراضية؟', () => { state = getDefaultState(); saveState(false); renderAll(); showToast('تمت إعادة الضبط'); }); break;
+    case 'confirm-reset': openConfirm('إعادة ضبط المصنع', 'هل أنت متأكد من مسح جميع بياناتك المحلية واستعادة الإعدادات الافتراضية؟', () => {
+      if (pendingStockSideTimer) { clearTimeout(pendingStockSideTimer); pendingStockSideTimer = null; }
+      if (pendingSaveTimer) { clearTimeout(pendingSaveTimer); pendingSaveTimer = null; pendingSaveSync = false; }
+      state = getDefaultState(); saveState(false); runDeferredRenderAll(); showToast('تمت إعادة الضبط');
+    }); break;
   }
 });
 
@@ -334,8 +643,7 @@ document.addEventListener('change', e => {
     const d = state.days.find(x => x.id === Number(el.dataset.day)), t = d?.tasks.find(x => x.id === el.dataset.id);
     if (t) {
       t.done = el.checked;
-      if (t.done) { playSound('chime'); triggerHaptic(22); launchConfetti(); }
-      saveState(); renderRoadmap();
+      handleTaskToggle(el.dataset.day, el.dataset.id, t.done);
     }
   } else if (el.dataset.action === 'change-ord-status') {
     const o = activeItems(state.orders).find(x => x.id === el.dataset.id);
@@ -343,7 +651,9 @@ document.addEventListener('change', e => {
       o.status = el.value; o.updatedAt = Date.now();
       syncOrderStockState(o, o.status !== 'راجع');
       if (o.status === 'تم التوصيل') { playSound('chime'); launchConfetti(); }
-      saveState(); renderOrders(); renderWallet();
+      saveState();
+      renderOrders();
+      scheduleTabRender('wallet', 'wallet');
     }
   } else if (el.dataset.action === 'toggle-ord-select') {
     if (el.checked) selectedOrderIds.add(el.dataset.id);
@@ -352,18 +662,45 @@ document.addEventListener('change', e => {
   }
 });
 
-document.getElementById('globalStoreSelect').addEventListener('change', e => { state.activeStoreId = e.target.value; saveState(false); renderAll(); });
-document.getElementById('planSearch').addEventListener('input', renderRoadmap);
-document.getElementById('ordSearch').addEventListener('input', () => { ordersPageLimit = 30; renderOrders(); });
-document.getElementById('ordMonthFilter').addEventListener('change', e => { activeOrdMonth = e.target.value; ordersPageLimit = 30; renderOrders(); });
-document.getElementById('profileNameInput').addEventListener('input', e => { state.userName = e.target.value.trim() || 'أحمد'; saveState(false); });
-document.getElementById('ordStore').addEventListener('change', () => { renderOrderProductSelect(); applyAutoDeliveryFee(); });
-document.getElementById('ordGov').addEventListener('change', applyAutoDeliveryFee);
-document.getElementById('ordPrice').addEventListener('input', calcOrderTotal);
-document.getElementById('ordQty').addEventListener('input', calcOrderTotal);
-document.getElementById('ordDiscount').addEventListener('input', calcOrderTotal);
-document.getElementById('ordDelivery').addEventListener('input', calcOrderTotal);
-document.getElementById('ordProductSelect').addEventListener('change', e => {
+document.getElementById('globalStoreSelect')?.addEventListener('change', e => {
+  state.activeStoreId = e.target.value;
+  if (pendingStoreRaf !== null) cancelAnimationFrame(pendingStoreRaf);
+  pendingStoreRaf = requestAnimationFrame(() => {
+    pendingStoreRaf = null;
+    saveState(false);
+    runDeferredRenderAll();
+  });
+});
+
+document.getElementById('planSearch')?.addEventListener('input', e => {
+  cancelPendingSearchDebounce('plan');
+  if (!e.target.value) { renderRoadmap(); return; }
+  searchDebounceTimers.plan = setTimeout(() => {
+    searchDebounceTimers.plan = null;
+    renderRoadmap();
+  }, 110);
+});
+
+document.getElementById('ordSearch')?.addEventListener('input', e => {
+  cancelPendingSearchDebounce('ord');
+  ordersPageLimit = 30;
+  if (!e.target.value) { renderOrders(); return; }
+  searchDebounceTimers.ord = setTimeout(() => {
+    searchDebounceTimers.ord = null;
+    renderOrders();
+  }, 120);
+});
+
+document.getElementById('ordMonthFilter')?.addEventListener('change', e => { activeOrdMonth = e.target.value; ordersPageLimit = 30; renderOrders(); });
+document.getElementById('profileNameInput')?.addEventListener('input', e => { state.userName = e.target.value.trim() || 'أحمد'; scheduleSave(false, 300); });
+document.getElementById('profileNameInput')?.addEventListener('change', flushPendingSave);
+document.getElementById('ordStore')?.addEventListener('change', () => { renderOrderProductSelect(); applyAutoDeliveryFee(); });
+document.getElementById('ordGov')?.addEventListener('change', applyAutoDeliveryFee);
+document.getElementById('ordPrice')?.addEventListener('input', calcOrderTotal);
+document.getElementById('ordQty')?.addEventListener('input', calcOrderTotal);
+document.getElementById('ordDiscount')?.addEventListener('input', calcOrderTotal);
+document.getElementById('ordDelivery')?.addEventListener('input', calcOrderTotal);
+document.getElementById('ordProductSelect')?.addEventListener('change', e => {
   const pid = e.target.value;
   document.getElementById('ordProductId').value = pid;
   const prod = getProductById(pid);
@@ -373,9 +710,9 @@ document.getElementById('ordProductSelect').addEventListener('change', e => {
     calcOrderTotal();
   }
 });
-document.getElementById('prodFilterStore').addEventListener('change', renderProductsModalList);
-document.getElementById('commMonthFilter').addEventListener('change', e => { activeCommMonth = e.target.value; renderCommissions(); });
-document.getElementById('selectAllOrdersCb').addEventListener('change', e => {
+document.getElementById('prodFilterStore')?.addEventListener('change', renderProductsModalList);
+document.getElementById('commMonthFilter')?.addEventListener('change', e => { activeCommMonth = e.target.value; renderCommissions(); });
+document.getElementById('selectAllOrdersCb')?.addEventListener('change', e => {
   const cbs = document.querySelectorAll('#ordersList input[data-action="toggle-ord-select"]');
   cbs.forEach(cb => {
     cb.checked = e.target.checked;
@@ -384,23 +721,33 @@ document.getElementById('selectAllOrdersCb').addEventListener('change', e => {
   });
   updateBulkOrdersBar();
 });
-document.getElementById('ordPhone').addEventListener('input', checkFraudAndDuplicate);
-document.getElementById('ordAltPhone').addEventListener('input', checkFraudAndDuplicate);
-document.getElementById('exchangeRateInput').addEventListener('change', e => { state.exchangeRate = Math.max(1, parseInt(e.target.value, 10) || 1500); state.settingsUpdatedAt = Date.now(); saveState(); renderWallet(); });
-document.getElementById('hapticsCheck').addEventListener('change', e => { state.hapticsEnabled = e.target.checked; saveState(false); if (state.hapticsEnabled) triggerHaptic(20); });
+
+const scheduleFraudCheck = () => {
+  cancelPendingSearchDebounce('phone');
+  searchDebounceTimers.phone = setTimeout(() => {
+    searchDebounceTimers.phone = null;
+    checkFraudAndDuplicate();
+  }, 100);
+};
+document.getElementById('ordPhone')?.addEventListener('input', scheduleFraudCheck);
+document.getElementById('ordAltPhone')?.addEventListener('input', scheduleFraudCheck);
+
+document.getElementById('exchangeRateInput')?.addEventListener('change', e => { state.exchangeRate = Math.max(1, parseInt(e.target.value, 10) || 1500); state.settingsUpdatedAt = Date.now(); saveState(); renderWallet(); });
+document.getElementById('hapticsCheck')?.addEventListener('change', e => { state.hapticsEnabled = e.target.checked; scheduleSave(false, 120); if (state.hapticsEnabled) triggerHaptic(20); });
 
 ['gasUrlInput', 'gasSecretInput', 'gasSheetLinkInput', 'gasAutoSyncCheck'].forEach(id => {
-  document.getElementById(id).addEventListener('change', () => {
+  document.getElementById(id)?.addEventListener('change', () => {
     state.sheetConfig.url = document.getElementById('gasUrlInput').value.trim();
     state.sheetConfig.secret = document.getElementById('gasSecretInput').value.trim();
     state.sheetConfig.sheetLink = document.getElementById('gasSheetLinkInput').value.trim();
     state.sheetConfig.autoSync = document.getElementById('gasAutoSyncCheck').checked;
-    saveState(false); renderWallet();
+    saveState(false);
+    scheduleTabRender('wallet', 'wallet');
   });
 });
 
-document.getElementById('confirmOkBtn').addEventListener('click', () => { const cb = confirmCallback; confirmCallback = null; closeModal('confirmModal'); if (cb) cb(); });
-document.getElementById('importJsonFile').addEventListener('change', e => {
+document.getElementById('confirmOkBtn')?.addEventListener('click', () => { const cb = confirmCallback; confirmCallback = null; closeModal('confirmModal'); if (cb) cb(); });
+document.getElementById('importJsonFile')?.addEventListener('change', e => {
   const f = e.target.files[0]; if (!f) return;
   const r = new FileReader();
   r.onload = ev => {
@@ -408,7 +755,7 @@ document.getElementById('importJsonFile').addEventListener('change', e => {
       const parsed = JSON.parse(ev.target.result);
       if (!parsed || !parsed.days || !parsed.stores) throw new Error();
       const stats = smartMergeState(parsed);
-      saveState(false); renderAll();
+      saveState(false); runDeferredRenderAll();
       playSound('chime'); showToast(`✅ تم الدمج الذكي: +${stats.added} جديد، ${stats.updated} محدث`);
     } catch { showToast('ملف JSON غير صالح'); }
   };
@@ -416,13 +763,13 @@ document.getElementById('importJsonFile').addEventListener('change', e => {
 });
 
 // Forms
-document.getElementById('customTaskForm').addEventListener('submit', e => {
+document.getElementById('customTaskForm')?.addEventListener('submit', e => {
   e.preventDefault();
   const d = state.days.find(x => x.id === Number(document.getElementById('ctDay').value));
   if (d) { d.tasks.push({ id: 'ct_' + Date.now(), type: document.getElementById('ctType').value, title: document.getElementById('ctTitle').value.trim(), min: parseInt(document.getElementById('ctMin').value, 10) || 30, note: document.getElementById('ctNote').value.trim(), done: false, custom: true }); saveState(); closeModal('customTaskModal'); renderRoadmap(); showToast('تمت إضافة المهمة'); }
 });
 
-document.getElementById('orderForm').addEventListener('submit', e => {
+document.getElementById('orderForm')?.addEventListener('submit', e => {
   e.preventDefault();
   const editId = document.getElementById('editOrdId').value;
   const price = Math.max(0, parseFloat(document.getElementById('ordPrice').value) || 0);
@@ -461,13 +808,16 @@ document.getElementById('orderForm').addEventListener('submit', e => {
   else state.orders.unshift(obj);
 
   document.getElementById('parserInput').value = ''; document.getElementById('parserFeedback').textContent = '';
-  resetOrderForm(); saveState(); renderOrders(); renderWallet(); renderBackupBanner();
+  resetOrderForm(); saveState();
+  renderOrders();
+  scheduleTabRender('wallet', 'wallet');
+  renderBackupBanner();
   playSound('chime'); triggerHaptic(22);
   if (!editId || status === 'تم التثبيت' || status === 'تم التوصيل') launchConfetti();
   showToast(editId ? 'تم تحديث الطلب بنجاح!' : '🎉 تم تسجيل الطلب وتحديث المخزون!');
 });
 
-document.getElementById('leadForm').addEventListener('submit', e => {
+document.getElementById('leadForm')?.addEventListener('submit', e => {
   e.preventDefault();
   const editId = document.getElementById('editLeadId').value;
   const offsetHrs = Number(document.getElementById('leadTiming').value || 0);
@@ -499,7 +849,7 @@ document.getElementById('leadForm').addEventListener('submit', e => {
   playSound('click'); showToast(editId ? 'تم تحديث بيانات المتردد' : 'تمت الإضافة لطابور المترددين');
 });
 
-document.getElementById('replyForm').addEventListener('submit', e => {
+document.getElementById('replyForm')?.addEventListener('submit', e => {
   e.preventDefault();
   const editId = document.getElementById('editReplyId').value;
   const obj = { id: editId || 'obj_' + Date.now(), title: document.getElementById('repTitle').value.trim(), text: document.getElementById('repText').value.trim(), updatedAt: Date.now(), deleted: false };
@@ -508,7 +858,7 @@ document.getElementById('replyForm').addEventListener('submit', e => {
   saveState(); closeModal('replyModal'); renderObjections(); showToast('تم حفظ الرد');
 });
 
-document.getElementById('prospectForm').addEventListener('submit', e => {
+document.getElementById('prospectForm')?.addEventListener('submit', e => {
   e.preventDefault();
   const editId = document.getElementById('editProsId').value;
   const obj = { id: editId || 'p_' + Date.now(), name: document.getElementById('prosName').value.trim(), platform: document.getElementById('prosPlatform').value, phone: document.getElementById('prosPhone').value.trim(), status: document.getElementById('prosStatus').value, notes: document.getElementById('prosNotes').value.trim(), issue: document.getElementById('prosIssue').value.trim(), updatedAt: Date.now(), deleted: false };
@@ -518,7 +868,7 @@ document.getElementById('prospectForm').addEventListener('submit', e => {
   saveState(); renderProspects(); playSound('click'); showToast(editId ? 'تم التحديث' : 'تمت الإضافة للرادار');
 });
 
-document.getElementById('incomeForm').addEventListener('submit', e => {
+document.getElementById('incomeForm')?.addEventListener('submit', e => {
   e.preventDefault();
   const editId = document.getElementById('editIncId').value;
   const obj = { id: editId || 'inc_' + Date.now(), amount: Math.max(0, parseFloat(document.getElementById('incAmount').value) || 0), currency: document.getElementById('incCurrency').value, category: document.getElementById('incCategory').value, source: document.getElementById('incSource').value.trim(), date: document.getElementById('incDate').value, note: document.getElementById('incNote').value.trim(), updatedAt: Date.now(), deleted: false };
@@ -530,7 +880,7 @@ document.getElementById('incomeForm').addEventListener('submit', e => {
   showToast('💰 تم تسجيل الدخل وتحديث هدف اللابتوب!');
 });
 
-document.getElementById('storeForm').addEventListener('submit', e => {
+document.getElementById('storeForm')?.addEventListener('submit', e => {
   e.preventDefault();
   const editId = document.getElementById('editStoreId').value;
   const obj = {
@@ -548,11 +898,12 @@ document.getElementById('storeForm').addEventListener('submit', e => {
   if (editId) { const idx = state.stores.findIndex(x => x.id === editId); if (idx !== -1) state.stores[idx] = obj; }
   else state.stores.push(obj);
   e.target.reset(); document.getElementById('editStoreId').value = ''; document.getElementById('saveStoreBtn').textContent = '+ حفظ المتجر'; document.getElementById('cancelStoreEditBtn').classList.add('hidden');
-  saveState(); renderAll(); renderStoresModalList(); showToast('تم حفظ المتجر وقواعد العمولة');
+  saveState(); runDeferredRenderAll(); renderStoresModalList(); showToast('تم حفظ المتجر وقواعد العمولة');
 });
 
-document.getElementById('productForm').addEventListener('submit', e => {
+document.getElementById('productForm')?.addEventListener('submit', e => {
   e.preventDefault();
+  flushStockSideEffects(); flushPendingSave();
   if (!Array.isArray(state.products)) state.products = [];
   const editId = document.getElementById('editProdId').value;
   const obj = {
@@ -572,6 +923,4 @@ document.getElementById('productForm').addEventListener('submit', e => {
   playSound('click'); showToast(editId ? 'تم تحديث المنتج' : '🏷️ تمت إضافة المنتج للكتالوج!');
 });
 
-document.getElementById('goalForm').addEventListener('submit', e => { e.preventDefault(); state.laptopGoalUsd = Math.max(1, parseFloat(document.getElementById('goalInput').value) || 400); state.settingsUpdatedAt = Date.now(); saveState(); closeModal('goalModal'); renderWallet(); showToast('تم تحديث هدف اللابتوب'); });
-
-
+document.getElementById('goalForm')?.addEventListener('submit', e => { e.preventDefault(); state.laptopGoalUsd = Math.max(1, parseFloat(document.getElementById('goalInput').value) || 400); state.settingsUpdatedAt = Date.now(); saveState(); closeModal('goalModal'); renderWallet(); showToast('تم تحديث هدف اللابتوب'); });
