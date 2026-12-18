@@ -1,7 +1,37 @@
 /* =========================================================
-   3. PROCEDURAL WEB AUDIO API SOUND ENGINE & HAPTICS (v4.5)
+   3. PROCEDURAL WEB AUDIO API SOUND ENGINE & HAPTICS (v4.5-perf)
    ========================================================= */
 let audioCtx = null;
+let audioUnlockBound = false;
+const lastSoundAt = {};
+const SOUND_COOLDOWN_MS = {
+  click: 45,
+  tick: 35,
+  chime: 60,
+  coin: 60,
+  alarm: 150,
+  fanfare: 150
+};
+
+let reducedMotionMql = null;
+let reducedMotionValue = false;
+function initReducedMotionObserver() {
+  if (reducedMotionMql || !window.matchMedia) return;
+  reducedMotionMql = window.matchMedia('(prefers-reduced-motion: reduce)');
+  reducedMotionValue = !!reducedMotionMql.matches;
+  const onChange = e => { reducedMotionValue = !!e.matches; };
+  if (typeof reducedMotionMql.addEventListener === 'function') {
+    reducedMotionMql.addEventListener('change', onChange);
+  } else if (typeof reducedMotionMql.addListener === 'function') {
+    reducedMotionMql.addListener(onChange);
+  }
+}
+initReducedMotionObserver();
+
+function prefersReducedMotion() {
+  return reducedMotionValue;
+}
+
 function getAudioCtx() {
   if (!audioCtx) {
     const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -11,12 +41,35 @@ function getAudioCtx() {
   return audioCtx;
 }
 
-function prefersReducedMotion() {
-  return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function bindAudioUnlockOnce() {
+  if (audioUnlockBound) return;
+  audioUnlockBound = true;
+  const unlock = () => {
+    if (!state || !state.soundEnabled || state.theme === 'lite') return;
+    try {
+      const ctx = getAudioCtx();
+      if (ctx && ctx.state === 'running') {
+        document.removeEventListener('pointerdown', unlock, true);
+      }
+    } catch {}
+  };
+  document.addEventListener('pointerdown', unlock, { passive: true, capture: true });
+}
+bindAudioUnlockOnce();
+
+function disconnectOnEnded(osc, gain) {
+  osc.onended = () => {
+    try { osc.disconnect(); gain.disconnect(); } catch {}
+  };
 }
 
 function playSound(type) {
   if (!state || !state.soundEnabled || state.theme === 'lite') return;
+  const nowMs = performance.now();
+  const minGap = SOUND_COOLDOWN_MS[type] || 40;
+  if (lastSoundAt[type] && (nowMs - lastSoundAt[type]) < minGap) return;
+  lastSoundAt[type] = nowMs;
+
   try {
     const ctx = getAudioCtx();
     if (!ctx) return;
@@ -35,6 +88,7 @@ function playSound(type) {
         gain.gain.exponentialRampToValueAtTime(0.001, t + 0.48);
         osc.connect(gain);
         gain.connect(ctx.destination);
+        disconnectOnEnded(osc, gain);
         osc.start(t);
         osc.stop(t + 0.5);
       });
@@ -45,6 +99,7 @@ function playSound(type) {
     const gain = ctx.createGain();
     osc.connect(gain);
     gain.connect(ctx.destination);
+    disconnectOnEnded(osc, gain);
 
     if (type === 'click') {
       osc.type = 'sine';
@@ -86,7 +141,11 @@ function playSound(type) {
 
 function triggerHaptic(pattern = 15) {
   if (!state || !state.hapticsEnabled || state.theme === 'lite') return;
-  try { if (navigator.vibrate) navigator.vibrate(pattern); } catch {}
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(pattern);
+    }
+  } catch {}
 }
 
 /* =========================================================
@@ -94,28 +153,57 @@ function triggerHaptic(pattern = 15) {
    ========================================================= */
 let confettiParticles = [];
 let confettiRunning = false;
-const MAX_CONFETTI_PARTICLES = 200;
+let confettiResizeDirty = true;
+let confettiVw = 0;
+let confettiVh = 0;
+let confettiDpr = 1;
+let confettiLastTs = 0;
+const DEG_TO_RAD = Math.PI / 180;
+const CONFETTI_COLORS = ['#38bdf8', '#3b82f6', '#10b981', '#34d399', '#f59e0b', '#e0f2fe', '#a78bfa'];
+const CONFETTI_SHAPES = ['rect', 'circle', 'ribbon'];
+
+window.addEventListener('resize', () => { confettiResizeDirty = true; }, { passive: true });
+
+function syncConfettiCanvasSize(canvas) {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if (confettiResizeDirty || vw !== confettiVw || vh !== confettiVh || dpr !== confettiDpr || canvas.width !== Math.round(vw * dpr) || canvas.height !== Math.round(vh * dpr)) {
+    confettiVw = vw;
+    confettiVh = vh;
+    confettiDpr = dpr;
+    canvas.width = Math.round(vw * dpr);
+    canvas.height = Math.round(vh * dpr);
+    confettiResizeDirty = false;
+  }
+}
 
 function spawnConfettiBurst(vw, vh, originX, originY, count, speedScale) {
-  const colors = ['#38bdf8', '#3b82f6', '#10b981', '#34d399', '#f59e0b', '#e0f2fe', '#a78bfa'];
-  const shapes = ['rect', 'circle', 'ribbon'];
+  const maxParticles = vw < 640 ? 120 : 180;
   for (let i = 0; i < count; i++) {
+    const size = 4.5 + Math.random() * 5.2;
+    const shape = CONFETTI_SHAPES[i % 3];
+    const w = shape === 'ribbon' ? size * 1.3 : size;
+    const h = shape === 'ribbon' ? size * 0.4 : size * 0.65;
     confettiParticles.push({
       x: originX + (Math.random() - 0.5) * (vw * 0.12),
       y: originY,
       vx: (Math.random() - 0.5) * 12 * speedScale,
       vy: -(5 + Math.random() * 9.5) * speedScale,
-      size: 4.5 + Math.random() * 5.2,
-      color: colors[(i + Math.floor(Math.random() * colors.length)) % colors.length],
-      shape: shapes[i % shapes.length],
+      radius: size * 0.42,
+      w, h,
+      hw: w * 0.5,
+      hh: h * 0.5,
+      color: CONFETTI_COLORS[(i + Math.floor(Math.random() * CONFETTI_COLORS.length)) % CONFETTI_COLORS.length],
+      shape,
       rot: Math.random() * 360,
       vRot: (Math.random() - 0.5) * 14,
       wobble: Math.random() * Math.PI * 2,
       life: 88 + Math.random() * 38
     });
   }
-  if (confettiParticles.length > MAX_CONFETTI_PARTICLES) {
-    confettiParticles = confettiParticles.slice(-MAX_CONFETTI_PARTICLES);
+  if (confettiParticles.length > maxParticles) {
+    confettiParticles.splice(0, confettiParticles.length - maxParticles);
   }
 }
 
@@ -124,72 +212,126 @@ function launchConfetti(intensity = 'normal') {
   const canvas = document.getElementById('confettiCanvas');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  canvas.width = Math.round(vw * dpr);
-  canvas.height = Math.round(vh * dpr);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (!ctx) return;
+
+  syncConfettiCanvasSize(canvas);
+  const vw = confettiVw;
+  const vh = confettiVh;
 
   if (intensity === 'mega') {
-    spawnConfettiBurst(vw, vh, vw * 0.22, vh * 0.58, 42, 1.15);
-    spawnConfettiBurst(vw, vh, vw * 0.78, vh * 0.58, 42, 1.15);
-    spawnConfettiBurst(vw, vh, vw * 0.50, vh * 0.42, 46, 1.08);
+    spawnConfettiBurst(vw, vh, vw * 0.22, vh * 0.58, 38, 1.15);
+    spawnConfettiBurst(vw, vh, vw * 0.78, vh * 0.58, 38, 1.15);
+    spawnConfettiBurst(vw, vh, vw * 0.50, vh * 0.42, 42, 1.08);
   } else if (intensity === 'subtle') {
-    spawnConfettiBurst(vw, vh, vw * 0.50, vh * 0.45, 32, 0.85);
+    spawnConfettiBurst(vw, vh, vw * 0.50, vh * 0.45, 28, 0.85);
   } else {
-    spawnConfettiBurst(vw, vh, vw * 0.50, vh * 0.45, 68, 1.0);
+    spawnConfettiBurst(vw, vh, vw * 0.50, vh * 0.45, 60, 1.0);
   }
 
-  if (!confettiRunning) {
-    confettiRunning = true;
-    requestAnimationFrame(function step() {
-      ctx.clearRect(0, 0, vw, vh);
-      for (let i = 0; i < confettiParticles.length; i++) {
-        const p = confettiParticles[i];
-        p.vx *= 0.99;
-        p.vy += 0.29;
-        p.wobble += 0.14;
-        p.x += p.vx + Math.sin(p.wobble) * 0.6;
-        p.y += p.vy;
-        p.rot += p.vRot;
-        p.life--;
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.rotate((p.rot * Math.PI) / 180);
-        ctx.globalAlpha = Math.max(0, Math.min(1, p.life / 38));
-        ctx.fillStyle = p.color;
-        if (p.shape === 'circle') {
-          ctx.beginPath();
-          ctx.arc(0, 0, p.size * 0.42, 0, Math.PI * 2);
-          ctx.fill();
-        } else if (p.shape === 'ribbon') {
-          ctx.fillRect(-p.size * 0.65, -p.size * 0.2, p.size * 1.3, p.size * 0.4);
-        } else {
-          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
-        }
-        ctx.restore();
+  if (confettiRunning) return;
+  confettiRunning = true;
+  confettiLastTs = performance.now();
+
+  requestAnimationFrame(function step(now) {
+    if (confettiResizeDirty) syncConfettiCanvasSize(canvas);
+    const dt = Math.min(2.2, Math.max(0.5, (now - confettiLastTs) / 16.6667));
+    confettiLastTs = now;
+    const dpr = confettiDpr;
+    const vhBound = confettiVh + 24;
+    const drag = Math.pow(0.99, dt);
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    let write = 0;
+    for (let i = 0; i < confettiParticles.length; i++) {
+      const p = confettiParticles[i];
+      p.vx *= drag;
+      p.vy += 0.29 * dt;
+      p.wobble += 0.14 * dt;
+      p.x += (p.vx + Math.sin(p.wobble) * 0.6) * dt;
+      p.y += p.vy * dt;
+      p.rot += p.vRot * dt;
+      p.life -= dt;
+
+      if (p.life <= 0 || p.y >= vhBound) continue;
+      confettiParticles[write++] = p;
+
+      const rad = p.rot * DEG_TO_RAD;
+      const c = Math.cos(rad) * dpr;
+      const s = Math.sin(rad) * dpr;
+      ctx.setTransform(c, s, -s, c, p.x * dpr, p.y * dpr);
+      ctx.globalAlpha = p.life >= 38 ? 1 : Math.max(0, p.life / 38);
+      ctx.fillStyle = p.color;
+
+      if (p.shape === 'circle') {
+        ctx.beginPath();
+        ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillRect(-p.hw, -p.hh, p.w, p.h);
       }
-      confettiParticles = confettiParticles.filter(p => p.life > 0 && p.y < vh + 24);
-      if (confettiParticles.length > 0) requestAnimationFrame(step);
-      else {
-        confettiRunning = false;
-        ctx.clearRect(0, 0, vw, vh);
-      }
-    });
-  }
+    }
+    confettiParticles.length = write;
+
+    if (write > 0) {
+      requestAnimationFrame(step);
+    } else {
+      confettiRunning = false;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = 1;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+  });
+}
+
+const pulseTimers = new WeakMap();
+const pulseRafs = new WeakMap();
+
+function getPulseMap(wm, el) {
+  let m = wm.get(el);
+  if (!m) { m = new Map(); wm.set(el, m); }
+  return m;
 }
 
 function pulseElement(elOrId, cls = 'is-pulsing', ms = 900) {
   const el = typeof elOrId === 'string' ? document.getElementById(elOrId) : elOrId;
-  if (!el || state.theme === 'lite' || prefersReducedMotion()) return;
-  el.classList.remove(cls);
-  void el.offsetWidth;
-  el.classList.add(cls);
-  setTimeout(() => el.classList.remove(cls), ms);
+  if (!el || !state || state.theme === 'lite' || prefersReducedMotion()) return;
+
+  const tMap = getPulseMap(pulseTimers, el);
+  const rMap = getPulseMap(pulseRafs, el);
+  const prevTimer = tMap.get(cls);
+  if (prevTimer) { clearTimeout(prevTimer); tMap.delete(cls); }
+  const prevRaf = rMap.get(cls);
+  if (prevRaf) { cancelAnimationFrame(prevRaf); rMap.delete(cls); }
+
+  const scheduleRemove = () => {
+    const tid = setTimeout(() => {
+      el.classList.remove(cls);
+      tMap.delete(cls);
+    }, ms);
+    tMap.set(cls, tid);
+  };
+
+  if (!el.classList.contains(cls)) {
+    el.classList.add(cls);
+    scheduleRemove();
+  } else {
+    el.classList.remove(cls);
+    const r1 = requestAnimationFrame(() => {
+      const r2 = requestAnimationFrame(() => {
+        rMap.delete(cls);
+        el.classList.add(cls);
+        scheduleRemove();
+      });
+      rMap.set(cls, r2);
+    });
+    rMap.set(cls, r1);
+  }
 }
 
 let achievementTimer = null;
+let achievementRefs = null;
 function celebrateMilestone(title, subtitle = '', intensity = 'mega') {
   playSound(intensity === 'mega' ? 'fanfare' : 'chime');
   triggerHaptic(intensity === 'mega' ? [25, 45, 40] : [20, 30, 20]);
@@ -220,14 +362,24 @@ function celebrateMilestone(title, subtitle = '', intensity = 'mega') {
     banner.appendChild(ico);
     banner.appendChild(copy);
     document.body.appendChild(banner);
+    achievementRefs = { banner, titleEl, subEl };
+  } else if (!achievementRefs || achievementRefs.banner !== banner) {
+    achievementRefs = {
+      banner,
+      titleEl: banner.querySelector('#achievementTitle'),
+      subEl: banner.querySelector('#achievementSub')
+    };
   }
 
-  const titleEl = banner.querySelector('#achievementTitle');
-  const subEl = banner.querySelector('#achievementSub');
-  if (titleEl) titleEl.textContent = title || 'إنجاز جديد!';
-  if (subEl) {
-    subEl.textContent = subtitle || '';
-    subEl.style.display = subtitle ? 'block' : 'none';
+  const nextTitle = title || 'إنجاز جديد!';
+  const nextSub = subtitle || '';
+  if (achievementRefs.titleEl && achievementRefs.titleEl.textContent !== nextTitle) {
+    achievementRefs.titleEl.textContent = nextTitle;
+  }
+  if (achievementRefs.subEl) {
+    if (achievementRefs.subEl.textContent !== nextSub) achievementRefs.subEl.textContent = nextSub;
+    const nextDisp = nextSub ? 'block' : 'none';
+    if (achievementRefs.subEl.style.display !== nextDisp) achievementRefs.subEl.style.display = nextDisp;
   }
 
   requestAnimationFrame(() => banner.classList.add('is-visible'));
@@ -238,43 +390,67 @@ function celebrateMilestone(title, subtitle = '', intensity = 'mega') {
 }
 
 /* =========================================================
-   5. ANIMATED ODOMETERS (Cancellation-Safe requestAnimationFrame)
+   5. ANIMATED ODOMETERS (Single Shared rAF Loop)
    ========================================================= */
 const odometerCache = {};
-const odometerRafs = {};
+const odometerJobs = new Map();
+let odometerLoopId = null;
+
+function runOdometerTick(now) {
+  odometerLoopId = null;
+  for (const [elId, job] of Array.from(odometerJobs.entries())) {
+    const el = job.el.isConnected ? job.el : document.getElementById(elId);
+    if (!el) {
+      odometerJobs.delete(elId);
+      continue;
+    }
+    job.el = el;
+    const t = Math.min(1, (now - job.startTime) / job.duration);
+    const eased = 1 - Math.pow(1 - t, 4);
+    const val = t < 1 ? (job.startVal + (job.targetVal - job.startVal) * eased) : job.targetVal;
+    const nextText = job.formatter(val);
+    if (nextText !== job.lastText) {
+      el.textContent = nextText;
+      job.lastText = nextText;
+    }
+    if (t >= 1) odometerJobs.delete(elId);
+  }
+  if (odometerJobs.size > 0) {
+    odometerLoopId = requestAnimationFrame(runOdometerTick);
+  }
+}
 
 function animateOdometer(elId, targetVal, formatter) {
   const el = document.getElementById(elId);
   if (!el) return;
-  if (odometerRafs[elId]) {
-    cancelAnimationFrame(odometerRafs[elId]);
-    delete odometerRafs[elId];
-  }
+  const safeTarget = Number.isFinite(Number(targetVal)) ? Number(targetVal) : 0;
   const hasPrev = Object.prototype.hasOwnProperty.call(odometerCache, elId);
   const startVal = hasPrev ? odometerCache[elId] : 0;
-  odometerCache[elId] = targetVal;
+  odometerCache[elId] = safeTarget;
 
-  if (state.theme === 'lite' || prefersReducedMotion() || startVal === targetVal) {
-    el.textContent = formatter(targetVal);
+  const isHiddenTab = !!(el.closest && el.closest('.tab-panel.hidden'));
+  if (!state || state.theme === 'lite' || prefersReducedMotion() || isHiddenTab || startVal === safeTarget) {
+    odometerJobs.delete(elId);
+    const finalText = formatter(safeTarget);
+    if (el.textContent !== finalText) el.textContent = finalText;
     return;
   }
 
-  if (hasPrev && Math.abs(targetVal - startVal) > 0.01) {
+  if (hasPrev && Math.abs(safeTarget - startVal) > 0.01) {
     pulseElement(el.closest('.kpi-card') || el, 'is-bumped', 460);
   }
 
-  const duration = 520;
-  const startTime = performance.now();
-  function frame(now) {
-    const t = Math.min(1, (now - startTime) / duration);
-    const eased = 1 - Math.pow(1 - t, 3);
-    const current = startVal + (targetVal - startVal) * eased;
-    el.textContent = formatter(current);
-    if (t < 1) odometerRafs[elId] = requestAnimationFrame(frame);
-    else {
-      el.textContent = formatter(targetVal);
-      delete odometerRafs[elId];
-    }
+  odometerJobs.set(elId, {
+    el,
+    startVal,
+    targetVal: safeTarget,
+    formatter,
+    lastText: el.textContent,
+    duration: 420,
+    startTime: performance.now()
+  });
+
+  if (odometerLoopId === null) {
+    odometerLoopId = requestAnimationFrame(runOdometerTick);
   }
-  odometerRafs[elId] = requestAnimationFrame(frame);
 }
