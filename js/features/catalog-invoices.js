@@ -6,6 +6,44 @@ let activeCommMonth = getLocalMonthStr();
 let currentInvoiceOrderIds = [];
 let currentInvoiceMode = 'a4';
 
+function getSafeMinStock(p) {
+  const raw = p?.minStock;
+  if (raw === '' || raw === null || raw === undefined) return 3;
+  const n = Number(raw);
+  return Number.isFinite(n) ? Math.max(0, n) : 3;
+}
+
+function getSafeStockQty(p) {
+  const n = Number(p?.stock);
+  return Number.isFinite(n) ? Math.max(0, n) : 0;
+}
+
+function getSafeOrderQty(o) {
+  const n = Number(o?.qty);
+  return (Number.isFinite(n) && n >= 1) ? Math.floor(n) : 1;
+}
+
+function getSafeCommExchangeRate() {
+  const r = Number(state.exchangeRate);
+  return (Number.isFinite(r) && r > 0) ? r : 1500;
+}
+
+function extractValidMonth(dateStr) {
+  const s = String(dateStr || '').trim().replace(/\//g, '-');
+  const m = s.match(/^(\d{4})-(\d{1,2})/);
+  if (!m) return '';
+  const mo = Number(m[2]);
+  if (mo < 1 || mo > 12) return '';
+  return `${m[1]}-${String(mo).padStart(2, '0')}`;
+}
+
+function normalizeDigitsForMatch(str) {
+  return String(str || '')
+    .replace(/[٠-٩]/g, d => '0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)])
+    .replace(/[۰-۹]/g, d => '0123456789'['۰۱۲۳۴۵۶۷۸۹'.indexOf(d)])
+    .replace(/٫/g, '.');
+}
+
 function getActiveProducts(storeId = 'all') {
   return activeItems(state.products || []).filter(p => storeId === 'all' || p.storeId === storeId);
 }
@@ -13,25 +51,53 @@ function getProductById(id) {
   return (state.products || []).find(p => p.id === id && !p.deleted) || null;
 }
 
+function restoreDeductedStock(order) {
+  if (!order || !order.stockDeducted) return;
+  const targetProdId = order.stockDeductedProductId || order.productId;
+  const prod = targetProdId ? getProductById(targetProdId) : null;
+  if (prod) {
+    const hasTracked = order.stockDeductedQty !== undefined && Number.isFinite(Number(order.stockDeductedQty));
+    const restoreQty = hasTracked ? Math.max(0, Number(order.stockDeductedQty)) : getSafeOrderQty(order);
+    prod.stock = getSafeStockQty(prod) + restoreQty;
+    prod.updatedAt = Date.now();
+  }
+  order.stockDeducted = false;
+  delete order.stockDeductedQty;
+  delete order.stockDeductedProductId;
+  delete order.stockDeductedForQty;
+}
+
 function syncOrderStockState(order, shouldBeDeducted) {
-  if (!order.productId) return;
+  if (!order) return;
+
+  if (!shouldBeDeducted || !order.productId) {
+    restoreDeductedStock(order);
+    return;
+  }
+
+  const qty = getSafeOrderQty(order);
+  if (order.stockDeducted) {
+    const prodChanged = !!(order.stockDeductedProductId && order.stockDeductedProductId !== order.productId);
+    const qtyChanged = (order.stockDeductedForQty !== undefined && Number(order.stockDeductedForQty) !== qty);
+    if (!prodChanged && !qtyChanged) return;
+    restoreDeductedStock(order);
+  }
+
   const prod = getProductById(order.productId);
   if (!prod) return;
-  const qty = Math.max(1, Number(order.qty || 1));
-  if (shouldBeDeducted && !order.stockDeducted) {
-    prod.stock = Math.max(0, Number(prod.stock || 0) - qty);
-    prod.updatedAt = Date.now();
-    order.stockDeducted = true;
-  } else if (!shouldBeDeducted && order.stockDeducted) {
-    prod.stock = Number(prod.stock || 0) + qty;
-    prod.updatedAt = Date.now();
-    order.stockDeducted = false;
-  }
+  const currentStock = getSafeStockQty(prod);
+  const actualDeducted = Math.min(currentStock, qty);
+  prod.stock = currentStock - actualDeducted;
+  prod.updatedAt = Date.now();
+  order.stockDeducted = true;
+  order.stockDeductedQty = actualDeducted;
+  order.stockDeductedProductId = prod.id;
+  order.stockDeductedForQty = qty;
 }
 
 function renderLowStockAlert() {
   const prods = getActiveProducts(state.activeStoreId);
-  const low = prods.filter(p => Number(p.stock) <= Number(p.minStock ?? 3));
+  const low = prods.filter(p => getSafeStockQty(p) <= getSafeMinStock(p));
   const badge = document.getElementById('lowStockTopBadge');
   const box = document.getElementById('lowStockAlert');
   if (badge) {
@@ -40,9 +106,12 @@ function renderLowStockAlert() {
   }
   if (box) {
     if (low.length) {
-      document.getElementById('lowStockAlertMsg').textContent =
-        `تنبيه مخزون منخفض (${low.length} منتج): ` +
-        low.slice(0, 3).map(p => `${p.name} (متبقي ${p.stock})`).join(' • ');
+      const msgEl = document.getElementById('lowStockAlertMsg');
+      if (msgEl) {
+        msgEl.textContent =
+          `تنبيه مخزون منخفض (${low.length} منتج): ` +
+          low.slice(0, 3).map(p => `${p.name} (متبقي ${getSafeStockQty(p)})`).join(' • ');
+      }
       box.classList.remove('hidden');
     } else {
       box.classList.add('hidden');
@@ -56,11 +125,22 @@ function renderOrderProductSelect() {
   if (!storeEl || !sel) return;
   const storeId = storeEl.value || 'all';
   const prods = getActiveProducts(storeId);
-  const current = document.getElementById('ordProductId')?.value || '';
-  sel.innerHTML = `<option value="">— إدخال منتج يدوي —</option>` + prods.map(p =>
-    `<option value="${escapeHTML(p.id)}">${escapeHTML(p.name)} — ${Number(p.price).toLocaleString()} د.ع (المتوفر: ${p.stock})</option>`
-  ).join('');
-  sel.value = prods.some(p => p.id === current) ? current : '';
+  const idInput = document.getElementById('ordProductId');
+  const current = idInput?.value || '';
+  if (current) {
+    const existingProd = getProductById(current);
+    if (existingProd && storeId !== 'all' && existingProd.storeId !== storeId) {
+      idInput.value = '';
+    }
+  }
+  const effectiveCurrent = idInput?.value || '';
+  sel.innerHTML = `<option value="">— إدخال منتج يدوي —</option>` + prods.map(p => {
+    const stock = getSafeStockQty(p);
+    const price = Math.max(0, Number(p.price) || 0);
+    const stockTxt = stock <= 0 ? 'نفد المخزون' : `المتوفر: ${stock}`;
+    return `<option value="${escapeHTML(p.id)}">${escapeHTML(p.name)} — ${price.toLocaleString()} د.ع (${stockTxt})</option>`;
+  }).join('');
+  sel.value = prods.some(p => p.id === effectiveCurrent) ? effectiveCurrent : '';
 }
 
 function renderProductsModalList() {
@@ -80,20 +160,27 @@ function renderProductsModalList() {
     fSel.value = (prevF !== 'all' && !getStoreById(prevF)) ? 'all' : prevF;
   }
   const list = getActiveProducts(fSel ? fSel.value : 'all');
-  document.getElementById('productsCountText').textContent = list.length;
-  document.getElementById('productsModalList').innerHTML = list.length ? list.map(p => {
-    const isLow = Number(p.stock) <= Number(p.minStock ?? 3);
-    const margin = Number(p.cost) > 0 ? (Number(p.price) - Number(p.cost)) : null;
+  const countEl = document.getElementById('productsCountText');
+  if (countEl) countEl.textContent = list.length;
+  const listEl = document.getElementById('productsModalList');
+  if (!listEl) return;
+  listEl.innerHTML = list.length ? list.map(p => {
+    const stock = getSafeStockQty(p);
+    const isLow = stock <= getSafeMinStock(p);
+    const price = Math.max(0, Number(p.price) || 0);
+    const cost = Math.max(0, Number(p.cost) || 0);
+    const margin = cost > 0 ? (price - cost) : null;
+    const marginColor = margin !== null && margin < 0 ? 'var(--danger)' : 'var(--success)';
     return `<div class="card-soft flex-between">
       <div>
         <div class="flex-row" style="gap:6px">
           <strong style="font-size:13.5px">${escapeHTML(p.name)}</strong>
-          <span class="pill ${isLow ? 'pill-danger' : 'pill-success'}">المخزون: ${p.stock}</span>
+          <span class="pill ${isLow ? 'pill-danger' : 'pill-success'}">المخزون: ${stock}</span>
           <span class="pill pill-neutral">${escapeHTML(getStoreName(p.storeId))}</span>
         </div>
         <div style="font-size:11.5px; color:var(--text-3); margin-top:3px">
-          السعر: <strong style="color:var(--cyan)">${Number(p.price).toLocaleString()} د.ع</strong>
-          ${margin !== null ? ` • صافي الربح: ${margin.toLocaleString()} د.ع` : ''}
+          السعر: <strong style="color:var(--cyan)">${price.toLocaleString()} د.ع</strong>
+          ${margin !== null ? ` • صافي الربح: <strong style="color:${marginColor}">${margin.toLocaleString()} د.ع</strong>` : ''}
           ${p.variants ? ` • ${escapeHTML(p.variants)}` : ''}
         </div>
       </div>
@@ -108,52 +195,103 @@ function renderProductsModalList() {
 }
 
 function resetProductForm() {
-  document.getElementById('productForm').reset();
-  document.getElementById('editProdId').value = '';
-  document.getElementById('prodStock').value = 10;
-  document.getElementById('prodMinStock').value = 3;
-  document.getElementById('saveProdBtn').textContent = '+ إضافة منتج للكتالوج';
-  document.getElementById('cancelProdEditBtn').classList.add('hidden');
+  document.getElementById('productForm')?.reset();
+  const editEl = document.getElementById('editProdId'); if (editEl) editEl.value = '';
+  const stockEl = document.getElementById('prodStock'); if (stockEl) stockEl.value = 10;
+  const minEl = document.getElementById('prodMinStock'); if (minEl) minEl.value = 3;
+  const saveBtn = document.getElementById('saveProdBtn'); if (saveBtn) saveBtn.textContent = '+ إضافة منتج للكتالوج';
+  document.getElementById('cancelProdEditBtn')?.classList.add('hidden');
 }
 
 function detectCatalogAndNumbersFromText(normalizedText) {
+  const cleanText = normalizeDigitsForMatch(normalizedText);
   let detectedQty = 1, detectedPrice = null, matchedProd = null;
 
-  const arStart = '(?:^|[\\s،,()\\-/])';
-  const arEnd = '(?=$|[\\s،,()\\-/])';
-  if (/قطعتين|حبتين|عدد\s*2|زوجين|x\s*2/i.test(normalizedText) || new RegExp(`${arStart}2\\s*(?:قطع|قطعة|حبة|حبات|علب|عبوات)${arEnd}`, 'i').test(normalizedText)) detectedQty = 2;
-  else if (/ثلاث\s*(?:قطع|حبات)|عدد\s*3|x\s*3/i.test(normalizedText) || new RegExp(`${arStart}3\\s*(?:قطع|قطعة|حبة|حبات|علب|عبوات)${arEnd}`, 'i').test(normalizedText)) detectedQty = 3;
+  if (/قطعتين|حبتين|عدد\s*2|زوجين|x\s*2/i.test(cleanText) || /(?:^|[\s،,()\-/])2\s*(?:قطع|قطعة|حبة|حبات|علب|عبوات)(?=$|[\s،,()\-/])/i.test(cleanText)) detectedQty = 2;
+  else if (/ثلاث\s*(?:قطع|حبات)|عدد\s*3|x\s*3/i.test(cleanText) || /(?:^|[\s،,()\-/])3\s*(?:قطع|قطعة|حبة|حبات|علب|عبوات)(?=$|[\s،,()\-/])/i.test(cleanText)) detectedQty = 3;
   else {
-    const qm = normalizedText.match(new RegExp(`(?:عدد|كمية|x)\\s*(\\d{1,2})${arEnd}|${arStart}(\\d{1,2})\\s*(?:قطع|قطعة|حبة|حبات|علب|عبوات)${arEnd}`, 'i'));
+    const qm = cleanText.match(/(?:عدد|كمية|x)\s*(\d{1,3})(?=$|[\s،,()\-/])|(?:^|[\s،,()\-/])(\d{1,3})\s*(?:قطع|قطعة|حبة|حبات|علب|عبوات)(?=$|[\s،,()\-/])/i);
     if (qm) detectedQty = Math.max(1, parseInt(qm[1] || qm[2], 10) || 1);
   }
 
-  const pmThousand = normalizedText.match(new RegExp(`${arStart}(\\d{1,3}(?:\\.\\d+)?)\\s*(?:ألف|الف|الاف|آلاف)${arEnd}`));
-  if (pmThousand) detectedPrice = Math.round(parseFloat(pmThousand[1]) * 1000);
+  const pmThousand = cleanText.match(/(?:^|[\s،,()\-/])(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:ألف|الف|الاف|آلاف)(?=$|[\s،,()\-/])/);
+  if (pmThousand) detectedPrice = Math.round(parseFloat(pmThousand[1].replace(',', '.')) * 1000);
 
-  const storeId = document.getElementById('ordStore').value;
+  const storeId = document.getElementById('ordStore')?.value || 'all';
   const storeProds = getActiveProducts(storeId);
-  const lower = normalizedText.toLowerCase();
-  // Prioritize exact product name match before variants
-  matchedProd = storeProds.find(p => {
-    const nm = (p.name || '').trim().toLowerCase();
+  const lower = cleanText.toLowerCase();
+
+  // Prioritize longest exact product name match, then longest variant match
+  const sortedByName = [...storeProds].sort((a, b) => (b.name || '').trim().length - (a.name || '').trim().length);
+  matchedProd = sortedByName.find(p => {
+    const nm = normalizeDigitsForMatch((p.name || '').trim().toLowerCase());
     return nm.length >= 2 && lower.includes(nm);
-  }) || storeProds.find(p => {
-    const vars = (p.variants || '').split(/[،,|]+/).map(t => t.trim().toLowerCase()).filter(t => t.length >= 3);
-    return vars.some(tk => lower.includes(tk));
   }) || null;
 
-  document.getElementById('ordQty').value = detectedQty;
-  if (matchedProd) {
-    document.getElementById('ordProductId').value = matchedProd.id;
-    document.getElementById('ordProductSelect').value = matchedProd.id;
-    document.getElementById('ordItem').value = matchedProd.name;
-    document.getElementById('ordPrice').value = matchedProd.price;
-  } else if (detectedPrice) {
-    document.getElementById('ordPrice').value = detectedPrice;
+  if (!matchedProd) {
+    let bestProd = null, bestLen = 0;
+    storeProds.forEach(p => {
+      const vars = (p.variants || '').split(/[،,|]+/)
+        .map(t => normalizeDigitsForMatch(t.trim().toLowerCase()))
+        .filter(t => t.length >= 3);
+      vars.forEach(tk => {
+        if (tk.length > bestLen && lower.includes(tk)) {
+          bestLen = tk.length;
+          bestProd = p;
+        }
+      });
+    });
+    matchedProd = bestProd;
   }
-  calcOrderTotal();
+
+  const qtyEl = document.getElementById('ordQty');
+  const prodIdEl = document.getElementById('ordProductId');
+  const prodSelEl = document.getElementById('ordProductSelect');
+  const itemEl = document.getElementById('ordItem');
+  const priceEl = document.getElementById('ordPrice');
+
+  if (qtyEl) qtyEl.value = detectedQty;
+  if (matchedProd) {
+    if (prodIdEl) prodIdEl.value = matchedProd.id;
+    if (prodSelEl) prodSelEl.value = matchedProd.id;
+    if (itemEl) itemEl.value = matchedProd.name;
+    if (priceEl) priceEl.value = Math.max(0, Number(matchedProd.price) || 0);
+  } else {
+    if (prodIdEl) prodIdEl.value = '';
+    if (prodSelEl) prodSelEl.value = '';
+    if (detectedPrice && priceEl) priceEl.value = detectedPrice;
+  }
+  if (typeof calcOrderTotal === 'function') calcOrderTotal();
   return { matchedProd, detectedQty, detectedPrice };
+}
+
+function calculateStoreCommission(store, monthStr) {
+  const rate = getSafeCommExchangeRate();
+  const delivered = activeItems(state.orders).filter(o =>
+    o.storeId === store.id && o.status === 'تم التوصيل' && extractValidMonth(o.date) === monthStr
+  );
+  const productSalesIqd = delivered.reduce((sum, o) => {
+    const qty = getSafeOrderQty(o);
+    const price = Math.max(0, Number(o.price) || 0);
+    const discount = Math.max(0, Number(o.discount) || 0);
+    return sum + Math.max(0, (price * qty) - discount);
+  }, 0);
+
+  const commPerOrder = Math.max(0, Number(store.commPerOrder) || 0);
+  const commPct = Math.max(0, Number(store.commPct) || 0);
+  const perOrderIqd = Math.round(delivered.length * commPerOrder);
+  const pctIqd = Math.round(productSalesIqd * (commPct / 100));
+  const commIqd = perOrderIqd + pctIqd;
+
+  const salaryOrig = Math.max(0, Number(store.monthlySalary) || 0);
+  const salaryIqd = (store.salaryCurrency === 'USD') ? (salaryOrig * rate) : salaryOrig;
+  const totalIqd = Math.round(salaryIqd + commIqd);
+  const totalUsd = totalIqd / rate;
+
+  return {
+    delivered, productSalesIqd, commPerOrder, commPct,
+    perOrderIqd, pctIqd, commIqd, salaryOrig, salaryIqd, totalIqd, totalUsd, rate
+  };
 }
 
 function renderCommissions() {
@@ -162,51 +300,40 @@ function renderCommissions() {
   if (!mSel || !grid) return;
 
   const curMonth = getLocalMonthStr();
-  const months = Array.from(new Set([curMonth, ...activeItems(state.orders).map(o => (o.date || '').slice(0, 7)).filter(Boolean)])).sort().reverse();
-  mSel.innerHTML = months.map(m => `<option value="${m}">${m}</option>`).join('');
+  const orderMonths = activeItems(state.orders).map(o => extractValidMonth(o.date)).filter(Boolean);
+  const months = Array.from(new Set([curMonth, ...orderMonths])).sort().reverse();
+  mSel.innerHTML = months.map(m => `<option value="${escapeHTML(m)}">${escapeHTML(m)}</option>`).join('');
   if (!months.includes(activeCommMonth)) activeCommMonth = curMonth;
   mSel.value = activeCommMonth;
 
-  const rate = state.exchangeRate || 1500;
   const stores = getActiveStores();
   const activeFin = activeItems(state.finances);
 
+  if (!stores.length) {
+    grid.innerHTML = `<div class="card-soft" style="text-align:center;color:var(--text-3)">لا توجد متاجر نشطة لحساب العمولات.</div>`;
+    return;
+  }
+
   grid.innerHTML = stores.map(s => {
-    const delivered = activeItems(state.orders).filter(o =>
-      o.storeId === s.id && o.status === 'تم التوصيل' && (o.date || '').startsWith(activeCommMonth)
-    );
-    const productSalesIqd = delivered.reduce((sum, o) => {
-      const sub = Math.max(0, (Number(o.price || 0) * Number(o.qty || 1)) - Number(o.discount || 0));
-      return sum + sub;
-    }, 0);
-
-    const perOrderIqd = delivered.length * Number(s.commPerOrder || 0);
-    const pctIqd = Math.round(productSalesIqd * (Number(s.commPct || 0) / 100));
-    const commIqd = perOrderIqd + pctIqd;
-
-    const salaryOrig = Number(s.monthlySalary || 0);
-    const salaryIqd = (s.salaryCurrency === 'USD') ? (salaryOrig * rate) : salaryOrig;
-    const totalIqd = salaryIqd + commIqd;
-    const totalUsd = totalIqd / rate;
-
+    const info = calculateStoreCommission(s, activeCommMonth);
     const alreadyTransferred = activeFin.some(f => (f.note || '').includes(`[COMM:${s.id}:${activeCommMonth}]`));
 
     return `<div class="card-soft stack-sm" style="border-right:4px solid var(--cyan)">
       <div class="flex-between">
         <strong style="font-size:13.5px">🏪 ${escapeHTML(s.name)}</strong>
-        <span class="pill pill-success">${delivered.length} طلب واصل</span>
+        <span class="pill pill-success">${info.delivered.length} طلب واصل</span>
       </div>
       <div style="font-size:12px; color:var(--text-2)" class="stack-sm">
-        <div>الراتب الثابت: <strong>${salaryOrig ? (s.salaryCurrency === 'USD' ? '$' + salaryOrig : salaryOrig.toLocaleString() + ' د.ع') : 'غير محدد'}</strong></div>
-        <div>عمولة الطلبات (${Number(s.commPerOrder||0).toLocaleString()} × ${delivered.length}): <strong>${perOrderIqd.toLocaleString()} د.ع</strong></div>
-        ${Number(s.commPct) > 0 ? `<div>نسبة المبيعات (${s.commPct}% من ${productSalesIqd.toLocaleString()}): <strong>${pctIqd.toLocaleString()} د.ع</strong></div>` : ''}
+        <div>الراتب الثابت: <strong>${info.salaryOrig ? (s.salaryCurrency === 'USD' ? '$' + info.salaryOrig.toLocaleString() : info.salaryOrig.toLocaleString() + ' د.ع') : 'غير محدد'}</strong></div>
+        <div>عمولة الطلبات (${info.commPerOrder.toLocaleString()} × ${info.delivered.length}): <strong>${info.perOrderIqd.toLocaleString()} د.ع</strong></div>
+        ${info.commPct > 0 ? `<div>نسبة المبيعات (${info.commPct}% من ${info.productSalesIqd.toLocaleString()}): <strong>${info.pctIqd.toLocaleString()} د.ع</strong></div>` : ''}
       </div>
       <div class="flex-between" style="border-top:1px solid var(--border); padding-top:8px">
         <div>
-          <div style="font-size:11px; color:var(--text-3)">إجمالي المستحقات (${activeCommMonth})</div>
-          <strong style="font-size:15px; color:var(--success)">${Math.round(totalIqd).toLocaleString()} د.ع (≈ $${totalUsd.toFixed(1)})</strong>
+          <div style="font-size:11px; color:var(--text-3)">إجمالي المستحقات (${escapeHTML(activeCommMonth)})</div>
+          <strong style="font-size:15px; color:var(--success)">${info.totalIqd.toLocaleString()} د.ع (≈ $${info.totalUsd.toFixed(1)})</strong>
         </div>
-        <button type="button" class="btn btn-sm ${alreadyTransferred ? 'btn-soft' : 'btn-success'}" data-action="transfer-commission" data-id="${escapeHTML(s.id)}" ${totalIqd <= 0 ? 'disabled' : ''}>
+        <button type="button" class="btn btn-sm ${alreadyTransferred ? 'btn-soft' : 'btn-success'}" data-action="transfer-commission" data-id="${escapeHTML(s.id)}" ${info.totalIqd <= 0 ? 'disabled' : ''}>
           ${alreadyTransferred ? '✓ تم الترحيل' : 'ترحيل للمحفظة 💸'}
         </button>
       </div>
@@ -217,28 +344,22 @@ function renderCommissions() {
 function transferCommissionToWallet(storeId) {
   const s = getStoreById(storeId);
   if (!s) return;
-  const rate = state.exchangeRate || 1500;
-  const delivered = activeItems(state.orders).filter(o =>
-    o.storeId === s.id && o.status === 'تم التوصيل' && (o.date || '').startsWith(activeCommMonth)
-  );
-  const productSalesIqd = delivered.reduce((sum, o) => sum + Math.max(0, (Number(o.price||0) * Number(o.qty||1)) - Number(o.discount||0)), 0);
-  const commIqd = (delivered.length * Number(s.commPerOrder || 0)) + Math.round(productSalesIqd * (Number(s.commPct || 0) / 100));
-  const salaryOrig = Number(s.monthlySalary || 0);
-  const salaryIqd = (s.salaryCurrency === 'USD') ? (salaryOrig * rate) : salaryOrig;
-  const totalIqd = Math.round(salaryIqd + commIqd);
-  if (totalIqd <= 0) { showToast('لا توجد مستحقات محسوبة للترحيل'); return; }
+  const targetMonth = activeCommMonth;
+  const info = calculateStoreCommission(s, targetMonth);
+  if (info.totalIqd <= 0) { showToast('لا توجد مستحقات محسوبة للترحيل'); return; }
 
-  const tag = `[COMM:${s.id}:${activeCommMonth}]`;
+  const tag = `[COMM:${s.id}:${targetMonth}]`;
   const doTransfer = () => {
-    const useUsd = (s.salaryCurrency === 'USD' && commIqd === 0);
+    if (!Array.isArray(state.finances)) state.finances = [];
+    const useUsd = (s.salaryCurrency === 'USD' && info.commIqd === 0);
     state.finances.unshift({
-      id: 'inc_' + Date.now(),
-      amount: useUsd ? salaryOrig : totalIqd,
+      id: 'inc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      amount: useUsd ? info.salaryOrig : info.totalIqd,
       currency: useUsd ? 'USD' : 'IQD',
-      category: salaryOrig > 0 && commIqd > 0 ? 'راتب وعمولة' : (commIqd > 0 ? 'عمولة' : 'راتب ثابت'),
+      category: info.salaryOrig > 0 && info.commIqd > 0 ? 'راتب وعمولة' : (info.commIqd > 0 ? 'عمولة' : 'راتب ثابت'),
       source: s.name,
       date: getLocalDateStr(),
-      note: `مستحقات ${activeCommMonth} (${delivered.length} طلب واصل) ${tag}`,
+      note: `مستحقات ${targetMonth} (${info.delivered.length} طلب واصل) ${tag}`,
       updatedAt: Date.now(), deleted: false
     });
     saveState(); renderWallet(); playSound('coin'); triggerHaptic(25); launchConfetti();
@@ -246,7 +367,7 @@ function transferCommissionToWallet(storeId) {
   };
 
   if (activeItems(state.finances).some(f => (f.note || '').includes(tag))) {
-    openConfirm('ترحيل مكرر', `تم ترحيل مستحقات ${s.name} لشهر ${activeCommMonth} سابقاً. هل تريد ترحيلها مرة أخرى؟`, doTransfer);
+    openConfirm('ترحيل مكرر', `تم ترحيل مستحقات ${s.name} لشهر ${targetMonth} سابقاً. هل تريد ترحيلها مرة أخرى؟`, doTransfer);
   } else doTransfer();
 }
 
@@ -260,37 +381,46 @@ function updateBulkOrdersBar() {
 
 function applyBulkOrderStatus() {
   if (!selectedOrderIds.size) { showToast('حدد طلباً واحداً على الأقل أولاً'); return; }
-  const targetStatus = document.getElementById('bulkStatusSelect').value;
+  const targetStatus = document.getElementById('bulkStatusSelect')?.value;
+  if (!targetStatus) { showToast('اختر الحالة المطلوبة أولاً'); return; }
+  const shouldDeduct = targetStatus !== 'راجع' && targetStatus !== 'ملغي';
   let changed = 0;
   activeItems(state.orders).forEach(o => {
     if (!selectedOrderIds.has(o.id)) return;
     o.status = targetStatus;
     o.updatedAt = Date.now();
-    syncOrderStockState(o, targetStatus !== 'راجع');
+    syncOrderStockState(o, shouldDeduct);
     changed++;
   });
   selectedOrderIds.clear();
   const sa = document.getElementById('selectAllOrdersCb'); if (sa) sa.checked = false;
-  if (!changed) { updateBulkOrdersBar(); showToast('لا توجد طلبات مطابقة للتحديث'); return; }
-  saveState(); renderOrders(); renderWallet(); renderLowStockAlert();
+  updateBulkOrdersBar();
+  if (!changed) { showToast('لا توجد طلبات مطابقة للتحديث'); return; }
+  saveState(); renderOrders(); renderWallet(); renderLowStockAlert(); renderOrderProductSelect();
+  if (typeof renderTodayCommandBar === 'function') renderTodayCommandBar();
+  const prodModal = document.getElementById('productsModal');
+  if (prodModal && !prodModal.classList.contains('hidden')) renderProductsModalList();
   if (targetStatus === 'تم التوصيل') { playSound('chime'); launchConfetti(); }
   showToast(`✅ تم تحديث حالة ${changed} طلب إلى «${targetStatus}»`);
 }
 
 function copyBulkDeliveryManifest() {
   const orders = activeItems(state.orders).filter(o => selectedOrderIds.has(o.id));
-  if (!orders.length) return;
-  const grandTotal = orders.reduce((s, o) => s + Number(o.total || 0), 0);
+  if (!orders.length) { showToast('لا توجد طلبات محددة صالحة للنسخ'); return; }
+  const grandTotal = orders.reduce((s, o) => s + Math.max(0, Number(o.total) || 0), 0);
   const lines = [
     `🚚 كشف طلبات التوصيل (${orders.length} طلب) — ${getLocalDateStr()}`,
     `━━━━━━━━━━━━━━━━━━`
   ];
   orders.forEach((o, i) => {
+    const addr = [o.gov, o.area].filter(Boolean).join(' - ') || '—';
+    const qty = getSafeOrderQty(o);
+    const total = Math.max(0, Number(o.total) || 0);
     lines.push(
-      `${i + 1}) ${o.customer}${o.trackingNo ? ` [${o.trackingNo}]` : ''}\n` +
-      `📞 ${o.phone}${o.altPhone ? ' / ' + o.altPhone : ''}\n` +
-      `📍 ${o.gov} - ${o.area}\n` +
-      `📦 ${o.item} (الكمية: ${o.qty || 1}) | المطلوب: ${Number(o.total).toLocaleString()} د.ع` +
+      `${i + 1}) ${o.customer || '—'}${o.trackingNo ? ` [${o.trackingNo}]` : ''}\n` +
+      `📞 ${o.phone || '—'}${o.altPhone ? ' / ' + o.altPhone : ''}\n` +
+      `📍 ${addr}\n` +
+      `📦 ${o.item || '—'} (الكمية: ${qty}) | المطلوب: ${total.toLocaleString()} د.ع` +
       (o.notes ? `\n📝 ${o.notes}` : '')
     );
   });
@@ -299,7 +429,16 @@ function copyBulkDeliveryManifest() {
 }
 
 function buildInvoiceSheetHtml(o, mode) {
-  const sub = Number(o.price || 0) * Number(o.qty || 1);
+  const qty = getSafeOrderQty(o);
+  const price = Math.max(0, Number(o.price) || 0);
+  const sub = price * qty;
+  const discount = Math.max(0, Number(o.discount) || 0);
+  const delivery = Math.max(0, Number(o.delivery) || 0);
+  const hasValidTotal = o.total !== undefined && o.total !== null && o.total !== '' && Number.isFinite(Number(o.total)) && Number(o.total) >= 0;
+  const total = hasValidTotal ? Number(o.total) : (Math.max(0, sub - discount) + delivery);
+  const receiptNo = o.trackingNo || String(o.id || '').slice(-6).toUpperCase() || '—';
+  const address = [o.gov, o.area].filter(Boolean).join(' — ') || '—';
+
   return `<div class="invoice-sheet ${mode === 'thermal' ? 'thermal' : ''}">
     <div class="invoice-head">
       <div>
@@ -307,29 +446,29 @@ function buildInvoiceSheetHtml(o, mode) {
         <div style="font-size:11px; color:#475569">فاتورة طلب مبيعات</div>
       </div>
       <div style="text-align:left; font-size:11.5px">
-        <div><strong>رقم الوصل:</strong> ${escapeHTML(o.trackingNo || o.id.slice(-6).toUpperCase())}</div>
-        <div><strong>التاريخ:</strong> ${escapeHTML(o.date)}</div>
+        <div><strong>رقم الوصل:</strong> <span dir="ltr">${escapeHTML(receiptNo)}</span></div>
+        <div><strong>التاريخ:</strong> <span dir="ltr">${escapeHTML(o.date || '—')}</span></div>
       </div>
     </div>
     <div style="font-size:12.5px; line-height:1.7">
-      <div><strong>الزبون:</strong> ${escapeHTML(o.customer)}</div>
-      <div><strong>الهاتف:</strong> ${escapeHTML(o.phone)}${o.altPhone ? ' / ' + escapeHTML(o.altPhone) : ''}</div>
-      <div><strong>العنوان:</strong> ${escapeHTML(o.gov)} — ${escapeHTML(o.area)}</div>
+      <div><strong>الزبون:</strong> ${escapeHTML(o.customer || '—')}</div>
+      <div><strong>الهاتف:</strong> <span dir="ltr">${escapeHTML(o.phone || '—')}${o.altPhone ? ' / ' + escapeHTML(o.altPhone) : ''}</span></div>
+      <div><strong>العنوان:</strong> ${escapeHTML(address)}</div>
     </div>
     <table class="invoice-table">
       <thead><tr><th>المنتج</th><th>الكمية</th><th>السعر</th><th>المجموع</th></tr></thead>
       <tbody><tr>
-        <td>${escapeHTML(o.item)}</td>
-        <td>${Number(o.qty || 1)}</td>
-        <td>${Number(o.price || 0).toLocaleString()}</td>
+        <td>${escapeHTML(o.item || '—')}</td>
+        <td>${qty}</td>
+        <td>${price.toLocaleString()}</td>
         <td>${sub.toLocaleString()}</td>
       </tr></tbody>
     </table>
     <div class="invoice-totals">
-      ${Number(o.discount) > 0 ? `<div class="flex-between"><span>الخصم:</span><strong>-${Number(o.discount).toLocaleString()} د.ع</strong></div>` : ''}
-      <div class="flex-between"><span>أجرة التوصيل:</span><strong>${Number(o.delivery || 0).toLocaleString()} د.ع</strong></div>
+      ${discount > 0 ? `<div class="flex-between"><span>الخصم:</span><strong>-${discount.toLocaleString()} د.ع</strong></div>` : ''}
+      <div class="flex-between"><span>أجرة التوصيل:</span><strong>${delivery.toLocaleString()} د.ع</strong></div>
       <div class="flex-between" style="font-size:14.5px; border-top:1px solid #0f172a; padding-top:5px">
-        <strong>المبلغ المطلوب عند الاستلام:</strong><strong>${Number(o.total || 0).toLocaleString()} د.ع</strong>
+        <strong>المبلغ المطلوب عند الاستلام:</strong><strong>${total.toLocaleString()} د.ع</strong>
       </div>
     </div>
     ${o.notes ? `<div style="margin-top:8px; font-size:11.5px; color:#334155"><strong>ملاحظات:</strong> ${escapeHTML(o.notes)}</div>` : ''}
@@ -337,19 +476,36 @@ function buildInvoiceSheetHtml(o, mode) {
 }
 
 function openInvoiceModal(orderIds) {
-  currentInvoiceOrderIds = orderIds.filter(Boolean);
-  if (!currentInvoiceOrderIds.length) return;
+  const ids = Array.from(new Set((Array.isArray(orderIds) ? orderIds : [orderIds]).filter(Boolean)));
+  if (!ids.length) return;
+  const idSet = new Set(ids);
+  const matched = activeItems(state.orders).some(o => idSet.has(o.id));
+  if (!matched) { showToast('لا توجد طلبات صالحة لعرض الفاتورة'); return; }
+  currentInvoiceOrderIds = ids;
   renderInvoiceModalBody();
   openModal('invoiceModal');
 }
 
 function renderInvoiceModalBody() {
-  const orders = activeItems(state.orders).filter(o => currentInvoiceOrderIds.includes(o.id));
-  document.getElementById('invoiceCountLabel').textContent = orders.length;
-  document.getElementById('invModeA4Btn').classList.toggle('active', currentInvoiceMode === 'a4');
-  document.getElementById('invModeThermalBtn').classList.toggle('active', currentInvoiceMode === 'thermal');
-  const html = orders.map(o => buildInvoiceSheetHtml(o, currentInvoiceMode)).join('');
-  document.getElementById('invoicePreviewBody').innerHTML = html;
-  document.getElementById('printInvoiceContainer').innerHTML = html;
-}
+  const mode = currentInvoiceMode === 'thermal' ? 'thermal' : 'a4';
+  const byId = new Map(activeItems(state.orders).map(o => [o.id, o]));
+  const orders = currentInvoiceOrderIds.map(id => byId.get(id)).filter(Boolean);
 
+  const countLbl = document.getElementById('invoiceCountLabel');
+  if (countLbl) countLbl.textContent = orders.length;
+  document.getElementById('invModeA4Btn')?.classList.toggle('active', mode === 'a4');
+  document.getElementById('invModeThermalBtn')?.classList.toggle('active', mode === 'thermal');
+
+  const html = orders.length
+    ? orders.map(o => buildInvoiceSheetHtml(o, mode)).join('')
+    : `<div class="card-soft" style="text-align:center;color:var(--text-3);padding:18px">لا توجد طلبات متاحة لعرض الفاتورة.</div>`;
+
+  const previewEl = document.getElementById('invoicePreviewBody');
+  if (previewEl) previewEl.innerHTML = html;
+
+  const printEl = document.getElementById('printInvoiceContainer');
+  if (printEl) {
+    printEl.dataset.mode = mode;
+    printEl.innerHTML = orders.length ? html : '';
+  }
+}
