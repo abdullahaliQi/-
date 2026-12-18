@@ -5,6 +5,20 @@
 let activeCrmFilter = 'all';
 let activeProfitMonth = getLocalMonthStr();
 
+function getProfitSafeRate() {
+  const r = Number(state.exchangeRate);
+  return (Number.isFinite(r) && r > 0) ? r : 1500;
+}
+
+function extractProfitMonth(dateStr) {
+  const s = String(dateStr || '').trim().replace(/\//g, '-');
+  const m = s.match(/^(\d{4})-(\d{1,2})/);
+  if (!m) return '';
+  const mo = Number(m[2]);
+  if (mo < 1 || mo > 12) return '';
+  return `${m[1]}-${String(mo).padStart(2, '0')}`;
+}
+
 function getCustomerMeta(phone) {
   const ph = sanitizePhone(phone);
   if (!ph || !state.customerMeta) return null;
@@ -196,10 +210,18 @@ function exportProductsCSV() {
   if (!list.length) { showToast('لا توجد منتجات لتصديرها'); return; }
   const headers = ['المتجر','اسم المنتج','سعر البيع','التكلفة (الجملة)','الربح للقطعة','المخزون','حد التنبيه','الألوان / القياسات'];
   const safeCell = v => `"${sanitizeFormulaValue(v).replace(/\r?\n/g, ' ').replace(/"/g, '""')}"`;
-  const rows = [headers.map(safeCell).join(','), ...list.map(p => [
-    getStoreName(p.storeId), p.name, Number(p.price||0), Number(p.cost||0),
-    Number(p.price||0) - Number(p.cost||0), Number(p.stock||0), Number(p.minStock??3), p.variants || ''
-  ].map(safeCell).join(','))];
+  const rows = [headers.map(safeCell).join(','), ...list.map(p => {
+    const price = Math.max(0, Number(p.price) || 0);
+    const cost = Math.max(0, Number(p.cost) || 0);
+    const stock = Math.max(0, Number(p.stock) || 0);
+    const minRaw = p.minStock;
+    const minStock = (minRaw === '' || minRaw === null || minRaw === undefined || !Number.isFinite(Number(minRaw)))
+      ? 3 : Math.max(0, Number(minRaw));
+    return [
+      getStoreName(p.storeId), p.name, price, cost,
+      cost > 0 ? (price - cost) : '', stock, minStock, p.variants || ''
+    ].map(safeCell).join(',');
+  })];
   const blob = new Blob(['\uFEFF' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a'); a.href = url; a.download = `products_catalog_${getLocalDateStr()}.csv`;
@@ -242,12 +264,14 @@ function resetExpenseForm() {
   const f = document.getElementById('expenseForm');
   if (!f) return;
   f.reset();
-  document.getElementById('editExpId').value = '';
-  document.getElementById('expDate').value = getLocalDateStr();
-  document.getElementById('saveExpBtn').textContent = '+ تسجيل مصروف';
-  document.getElementById('cancelExpEditBtn').classList.add('hidden');
+  const editEl = document.getElementById('editExpId'); if (editEl) editEl.value = '';
+  const dateEl = document.getElementById('expDate'); if (dateEl) dateEl.value = getLocalDateStr();
+  const btnEl = document.getElementById('saveExpBtn'); if (btnEl) btnEl.textContent = '+ تسجيل مصروف';
+  document.getElementById('cancelExpEditBtn')?.classList.add('hidden');
   const expSt = document.getElementById('expStore');
-  if (expSt && state.activeStoreId !== 'all' && getStoreById(state.activeStoreId)) expSt.value = state.activeStoreId;
+  if (expSt) {
+    expSt.value = (state.activeStoreId !== 'all' && getStoreById(state.activeStoreId)) ? state.activeStoreId : 'all';
+  }
 }
 
 function renderProfitabilityAndExpenses() {
@@ -261,22 +285,30 @@ function renderProfitabilityAndExpenses() {
   );
 
   const monthSet = new Set([curMonth]);
-  activeOrders.forEach(o => { if (o.date) monthSet.add(o.date.slice(0, 7)); });
-  activeExpenses.forEach(e => { if (e.date) monthSet.add(e.date.slice(0, 7)); });
+  activeOrders.forEach(o => { const m = extractProfitMonth(o.date); if (m) monthSet.add(m); });
+  activeExpenses.forEach(e => { const m = extractProfitMonth(e.date); if (m) monthSet.add(m); });
   const months = Array.from(monthSet).sort().reverse();
-  mSel.innerHTML = `<option value="all">📅 كل الأشهر</option>` + months.map(m => `<option value="${m}">${m}</option>`).join('');
+  mSel.innerHTML = `<option value="all">📅 كل الأشهر</option>` + months.map(m => `<option value="${escapeHTML(m)}">${escapeHTML(m)}</option>`).join('');
   if (activeProfitMonth !== 'all' && !months.includes(activeProfitMonth)) activeProfitMonth = curMonth;
   mSel.value = activeProfitMonth;
 
-  const matchMonth = d => activeProfitMonth === 'all' || (d || '').startsWith(activeProfitMonth);
+  const matchMonth = d => activeProfitMonth === 'all' || extractProfitMonth(d) === activeProfitMonth;
   const scopedOrders = activeOrders.filter(o => matchMonth(o.date));
-  const scopedExpenses = activeExpenses.filter(e => matchMonth(e.date));
-  const rate = Number(state.exchangeRate) || 1500;
+  const scopedExpenses = activeExpenses
+    .filter(e => matchMonth(e.date))
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || ((b.updatedAt || 0) - (a.updatedAt || 0)));
+  const rate = getProfitSafeRate();
 
-  // Build product lookup by id and normalized name
-  const allProducts = activeItems(state.products || []);
-  const prodById = new Map(allProducts.map(p => [p.id, p]));
-  const prodByName = new Map(allProducts.map(p => [(p.name || '').trim().toLowerCase(), p]));
+  // Keep deleted products in ID map to preserve historical COGS; scope name lookup by storeId to prevent cross-store leaks
+  const allProductsRaw = Array.isArray(state.products) ? state.products : [];
+  const activeProducts = activeItems(allProductsRaw);
+  const prodById = new Map(allProductsRaw.map(p => [p.id, p]));
+  const prodByStoreAndName = new Map();
+  activeProducts.forEach(p => {
+    const nm = (p.name || '').trim().toLowerCase();
+    if (!nm) return;
+    prodByStoreAndName.set(`${p.storeId || ''}|${nm}`, p);
+  });
 
   let deliveredSalesIqd = 0;
   let totalCogsIqd = 0;
@@ -284,14 +316,23 @@ function renderProfitabilityAndExpenses() {
   const prodStats = new Map();
 
   scopedOrders.forEach(o => {
-    const qty = Math.max(1, Number(o.qty || 1));
-    const sub = Math.max(0, (Number(o.price || 0) * qty) - Number(o.discount || 0));
-    const prod = (o.productId && prodById.get(o.productId)) || prodByName.get((o.item || '').trim().toLowerCase()) || null;
-    const key = prod ? prod.id : ('name:' + (o.item || 'غير محدد').trim().toLowerCase());
+    const qtyRaw = Number(o.qty);
+    const qty = (Number.isFinite(qtyRaw) && qtyRaw >= 1) ? Math.floor(qtyRaw) : 1;
+    const price = Math.max(0, Number(o.price) || 0);
+    const discount = Math.max(0, Number(o.discount) || 0);
+    const sub = Math.max(0, (price * qty) - discount);
+
+    const itemNameNorm = (o.item || '').trim().toLowerCase();
+    const prod = (o.productId && prodById.get(o.productId))
+      || (itemNameNorm ? prodByStoreAndName.get(`${o.storeId || ''}|${itemNameNorm}`) : null)
+      || null;
+    const unitCost = prod ? Math.max(0, Number(prod.cost) || 0) : 0;
+    const hasCost = unitCost > 0;
+    const key = prod ? prod.id : ('name:' + (itemNameNorm || 'غير محدد'));
     if (!prodStats.has(key)) {
       prodStats.set(key, {
         name: prod ? prod.name : (o.item || 'غير محدد'),
-        deliveredQty: 0, returnedCount: 0, revenue: 0, cogs: 0, hasCost: !!(prod && Number(prod.cost) > 0)
+        deliveredQty: 0, returnedCount: 0, revenue: 0, cogs: 0, hasCost
       });
     }
     const row = prodStats.get(key);
@@ -299,8 +340,8 @@ function renderProfitabilityAndExpenses() {
       deliveredSalesIqd += sub;
       row.deliveredQty += qty;
       row.revenue += sub;
-      if (prod && Number(prod.cost) > 0) {
-        const cogs = Number(prod.cost) * qty;
+      if (hasCost) {
+        const cogs = unitCost * qty;
         totalCogsIqd += cogs;
         row.cogs += cogs;
         row.hasCost = true;
@@ -312,22 +353,30 @@ function renderProfitabilityAndExpenses() {
     }
   });
 
-  const totalExpensesIqd = scopedExpenses.reduce((s, e) => {
-    const amt = Number(e.amount || 0);
-    return s + (e.currency === 'USD' ? Math.round(amt * rate) : amt);
-  }, 0);
+  deliveredSalesIqd = Math.round(deliveredSalesIqd);
+  totalCogsIqd = Math.round(totalCogsIqd);
 
-  const netProfitIqd = deliveredSalesIqd - totalCogsIqd - totalExpensesIqd;
+  const totalExpensesIqd = Math.round(scopedExpenses.reduce((s, e) => {
+    const amt = Math.max(0, Number(e.amount) || 0);
+    return s + (e.currency === 'USD' ? (amt * rate) : amt);
+  }, 0));
+
+  const netProfitIqd = Math.round(deliveredSalesIqd - totalCogsIqd - totalExpensesIqd);
   const netProfitUsd = netProfitIqd / rate;
   const marginPct = deliveredSalesIqd > 0 ? Math.round((netProfitIqd / deliveredSalesIqd) * 100) : 0;
 
-  animateOdometer('kpiNetSales', deliveredSalesIqd, v => Math.round(v).toLocaleString());
-  animateOdometer('kpiNetCogs', totalCogsIqd, v => Math.round(v).toLocaleString());
-  animateOdometer('kpiNetExpenses', totalExpensesIqd, v => Math.round(v).toLocaleString());
-  animateOdometer('kpiNetProfit', netProfitIqd, v => Math.round(v).toLocaleString());
-  document.getElementById('kpiNetProfit').style.color = netProfitIqd >= 0 ? 'var(--success)' : 'var(--danger)';
-  document.getElementById('kpiNetMargin').textContent = marginPct + '%';
-  document.getElementById('kpiNetProfitUsd').textContent = `≈ $${netProfitUsd.toFixed(1)}`;
+  if (document.getElementById('kpiNetSales')) animateOdometer('kpiNetSales', deliveredSalesIqd, v => Math.round(v).toLocaleString());
+  if (document.getElementById('kpiNetCogs')) animateOdometer('kpiNetCogs', totalCogsIqd, v => Math.round(v).toLocaleString());
+  if (document.getElementById('kpiNetExpenses')) animateOdometer('kpiNetExpenses', totalExpensesIqd, v => Math.round(v).toLocaleString());
+  const profitEl = document.getElementById('kpiNetProfit');
+  if (profitEl) {
+    animateOdometer('kpiNetProfit', netProfitIqd, v => Math.round(v).toLocaleString());
+    profitEl.style.color = netProfitIqd >= 0 ? 'var(--success)' : 'var(--danger)';
+  }
+  const marginEl = document.getElementById('kpiNetMargin');
+  if (marginEl) marginEl.textContent = marginPct + '%';
+  const usdEl = document.getElementById('kpiNetProfitUsd');
+  if (usdEl) usdEl.textContent = `≈ $${netProfitUsd.toFixed(1)}`;
 
   const noteEl = document.getElementById('cogsCoverageNote');
   if (noteEl) {
@@ -344,18 +393,23 @@ function renderProfitabilityAndExpenses() {
   if (tbody) {
     const rows = Array.from(prodStats.values())
       .filter(r => r.deliveredQty > 0 || r.returnedCount > 0)
-      .sort((a, b) => (b.revenue - b.cogs) - (a.revenue - a.cogs));
+      .sort((a, b) => {
+        if (a.hasCost !== b.hasCost) return a.hasCost ? -1 : 1;
+        return a.hasCost ? ((b.revenue - b.cogs) - (a.revenue - a.cogs)) : (b.revenue - a.revenue);
+      });
     tbody.innerHTML = rows.length ? rows.map(r => {
-      const prof = r.revenue - r.cogs;
-      const m = r.revenue > 0 ? Math.round((prof / r.revenue) * 100) : 0;
+      const rev = Math.round(r.revenue);
+      const cogs = Math.round(r.cogs);
+      const prof = rev - cogs;
+      const m = rev > 0 ? Math.round((prof / rev) * 100) : 0;
       return `<tr>
         <td><strong>${escapeHTML(r.name)}</strong>${!r.hasCost ? ' <span style="font-size:10px;color:var(--warning)">(بلا تكلفة)</span>' : ''}</td>
         <td>${r.deliveredQty}</td>
         <td style="color:${r.returnedCount > 0 ? 'var(--danger)' : 'var(--text-3)'}">${r.returnedCount}</td>
-        <td>${r.revenue.toLocaleString()}</td>
-        <td>${r.cogs.toLocaleString()}</td>
-        <td class="${prof >= 0 ? 'profit-pos' : 'profit-neg'}">${prof.toLocaleString()}</td>
-        <td class="${prof >= 0 ? 'profit-pos' : 'profit-neg'}">${m}%</td>
+        <td>${rev.toLocaleString()}</td>
+        <td>${r.hasCost ? cogs.toLocaleString() : '—'}</td>
+        <td class="${r.hasCost ? (prof >= 0 ? 'profit-pos' : 'profit-neg') : ''}" ${!r.hasCost ? 'style="color:var(--warning)"' : ''}>${r.hasCost ? prof.toLocaleString() : '—'}</td>
+        <td class="${r.hasCost ? (prof >= 0 ? 'profit-pos' : 'profit-neg') : ''}" ${!r.hasCost ? 'style="color:var(--warning)"' : ''}>${r.hasCost ? m + '%' : '—'}</td>
       </tr>`;
     }).join('') : `<tr><td colspan="7" style="text-align:center;color:var(--text-3);padding:14px">لا توجد طلبات واصلة في هذه الفترة لعرض ربحية المنتجات.</td></tr>`;
   }
@@ -367,8 +421,9 @@ function renderProfitabilityAndExpenses() {
   const listEl = document.getElementById('expensesList');
   if (listEl) {
     listEl.innerHTML = scopedExpenses.length ? scopedExpenses.map(ex => {
-      const iqd = ex.currency === 'USD' ? Math.round(Number(ex.amount || 0) * rate) : Number(ex.amount || 0);
-      const orig = ex.currency === 'USD' ? `$${Number(ex.amount).toLocaleString()}` : `${Number(ex.amount).toLocaleString()} د.ع`;
+      const amt = Math.max(0, Number(ex.amount) || 0);
+      const iqd = ex.currency === 'USD' ? Math.round(amt * rate) : Math.round(amt);
+      const orig = ex.currency === 'USD' ? `$${amt.toLocaleString()}` : `${amt.toLocaleString()} د.ع`;
       const stName = (!ex.storeId || ex.storeId === 'all') ? 'عام' : getStoreName(ex.storeId);
       return `<div class="card-soft flex-between" style="font-size:12.5px; border-right:3px solid var(--danger)">
         <div>
@@ -378,13 +433,46 @@ function renderProfitabilityAndExpenses() {
           ${ex.note ? `<span style="color:var(--text-3)"> — ${escapeHTML(ex.note)}</span>` : ''}
         </div>
         <div class="flex-row">
-          <span style="font-size:11px; color:var(--text-3)">${escapeHTML(ex.date)}</span>
+          <span style="font-size:11px; color:var(--text-3)">${escapeHTML(ex.date || '—')}</span>
           <button type="button" class="btn btn-sm btn-soft" data-action="edit-expense" data-id="${escapeHTML(ex.id)}">تعديل</button>
           <button type="button" class="btn btn-sm btn-danger-soft" data-action="del-expense" data-id="${escapeHTML(ex.id)}">حذف</button>
         </div>
       </div>`;
     }).join('') : `<div class="card-soft" style="text-align:center;color:var(--text-3);font-size:12.5px">لم تسجل أي مصروفات أو إعلانات في هذه الفترة.</div>`;
   }
+}
+
+/* ---------- Modal Helpers for Keyboard Shortcuts ---------- */
+function getOpenModalsSorted() {
+  return Array.from(document.querySelectorAll('.modal-backdrop:not(.hidden)')).sort((a, b) => {
+    const za = parseInt(getComputedStyle(a).zIndex, 10) || 0;
+    const zb = parseInt(getComputedStyle(b).zIndex, 10) || 0;
+    return za - zb;
+  });
+}
+
+function hideOneModal(modalEl) {
+  if (!modalEl) return;
+  if (modalEl.id && typeof closeModal === 'function') closeModal(modalEl.id);
+  else modalEl.classList.add('hidden');
+}
+
+function closeTopAppModal() {
+  const fabMenu = document.getElementById('fabMenu');
+  if (fabMenu && !fabMenu.classList.contains('hidden')) {
+    fabMenu.classList.add('hidden');
+    return;
+  }
+  const open = getOpenModalsSorted();
+  if (open.length) hideOneModal(open[open.length - 1]);
+  if (typeof hideAllChartTooltips === 'function') hideAllChartTooltips();
+}
+
+function closeAllAppModals() {
+  document.getElementById('fabMenu')?.classList.add('hidden');
+  const open = getOpenModalsSorted();
+  for (let i = open.length - 1; i >= 0; i--) hideOneModal(open[i]);
+  if (typeof hideAllChartTooltips === 'function') hideAllChartTooltips();
 }
 
 /* ---------- Batch 2 Event Listeners & Keyboard Shortcuts ---------- */
@@ -423,23 +511,35 @@ document.getElementById('crmMetaForm')?.addEventListener('submit', e => {
 document.getElementById('expenseForm')?.addEventListener('submit', e => {
   e.preventDefault();
   if (!Array.isArray(state.expenses)) state.expenses = [];
-  const editId = document.getElementById('editExpId').value;
+  const editId = document.getElementById('editExpId')?.value || '';
+  const amount = parseFloat(document.getElementById('expAmount')?.value);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    showToast('أدخل مبلغ مصروف صحيح أكبر من صفر');
+    document.getElementById('expAmount')?.focus();
+    return;
+  }
+  const now = Date.now();
   const obj = {
-    id: editId || 'exp_' + Date.now(),
-    amount: Math.max(0, parseFloat(document.getElementById('expAmount').value) || 0),
-    currency: document.getElementById('expCurrency').value || 'IQD',
-    category: document.getElementById('expCategory').value || 'تمويل إعلانات',
-    storeId: document.getElementById('expStore').value || 'all',
-    date: document.getElementById('expDate').value,
-    note: document.getElementById('expNote').value.trim(),
-    updatedAt: Date.now(),
+    id: editId || ('exp_' + now + '_' + Math.random().toString(36).slice(2, 6)),
+    amount,
+    currency: document.getElementById('expCurrency')?.value || 'IQD',
+    category: document.getElementById('expCategory')?.value || 'تمويل إعلانات',
+    storeId: document.getElementById('expStore')?.value || 'all',
+    date: document.getElementById('expDate')?.value || getLocalDateStr(),
+    note: (document.getElementById('expNote')?.value || '').trim(),
+    updatedAt: now,
     deleted: false
   };
   if (editId) {
-    const idx = state.expenses.findIndex(x => x.id === editId);
-    if (idx !== -1) state.expenses[idx] = obj;
+    const idx = state.expenses.findIndex(x => x.id === editId && !x.deleted);
+    if (idx === -1) {
+      resetExpenseForm();
+      showToast('تعذّر تحديث المصروف لأنه غير موجود أو تم حذفه');
+      return;
+    }
+    state.expenses[idx] = { ...state.expenses[idx], ...obj };
   } else {
-    state.expenses.unshift(obj);
+    state.expenses.unshift({ ...obj, createdAt: now });
   }
   resetExpenseForm();
   saveState();
@@ -448,30 +548,37 @@ document.getElementById('expenseForm')?.addEventListener('submit', e => {
   showToast(editId ? 'تم تحديث المصروف' : '💸 تم تسجيل المصروف وتحديث صافي الربح');
 });
 
-// Keyboard Shortcuts (Alt+1..4, Alt+N, Alt+P, Alt+C, Esc)
+// Keyboard Shortcuts (Alt+1..4, Alt+N, Alt+P, Alt+C, Esc) — works on Arabic & English layouts
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
-    document.querySelectorAll('.modal-backdrop:not(.hidden)').forEach(m => m.classList.add('hidden'));
-    document.getElementById('fabMenu')?.classList.add('hidden');
+    if (!e.isComposing) closeTopAppModal();
     return;
   }
-  if (!e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.repeat || e.isComposing || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const code = e.code || '';
   const key = (e.key || '').toLowerCase();
-  if (key === '1') { e.preventDefault(); switchTab('roadmap'); }
-  else if (key === '2') { e.preventDefault(); switchTab('orders'); }
-  else if (key === '3') { e.preventDefault(); switchTab('leads'); }
-  else if (key === '4') { e.preventDefault(); switchTab('wallet'); }
-  else if (key === 'n') {
+
+  if (code === 'Digit1' || code === 'Numpad1' || key === '1') {
+    e.preventDefault(); closeAllAppModals(); switchTab('roadmap');
+  } else if (code === 'Digit2' || code === 'Numpad2' || key === '2') {
+    e.preventDefault(); closeAllAppModals(); switchTab('orders');
+  } else if (code === 'Digit3' || code === 'Numpad3' || key === '3') {
+    e.preventDefault(); closeAllAppModals(); switchTab('leads');
+  } else if (code === 'Digit4' || code === 'Numpad4' || key === '4') {
+    e.preventDefault(); closeAllAppModals(); switchTab('wallet');
+  } else if (code === 'KeyN' || key === 'n' || key === 'ى') {
     e.preventDefault();
+    closeAllAppModals();
     switchTab('orders');
     const inp = document.getElementById('parserInput');
     if (inp) { inp.focus(); inp.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-  } else if (key === 'p') {
+  } else if (code === 'KeyP' || key === 'p' || key === 'ح') {
     e.preventDefault();
+    closeAllAppModals();
     resetProductForm(); renderProductsModalList(); openModal('productsModal');
-  } else if (key === 'c') {
+  } else if (code === 'KeyC' || key === 'c' || key === 'ؤ') {
     e.preventDefault();
+    closeAllAppModals();
     closeCrmMetaEditor(); renderCustomersModal(); openModal('customersModal');
   }
 });
-
