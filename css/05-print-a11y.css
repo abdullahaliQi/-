@@ -1,34 +1,207 @@
+/* =========================================================
+   5. PRINT (A4 & 80mm THERMAL) & ACCESSIBILITY (v4.5)
+   ========================================================= */
 #printInvoiceContainer { display: none; }
 
+@page {
+  margin: 8mm;
+}
+
 @media print {
-  body > *:not(#printInvoiceContainer) { display: none !important; }
-  .chart-tooltip,
-  .achievement-banner { display: none !important; }
-  body { background: #ffffff !important; padding: 0 !important; margin: 0 !important; color: #000000 !important; }
-  #printInvoiceContainer { display: block !important; width: 100%; padding: 8px; }
-  .invoice-sheet {
-    border: 1px solid #000 !important;
-    border-radius: 0 !important;
-    page-break-inside: avoid;
-    break-inside: avoid;
-    margin-bottom: 16px;
-    box-shadow: none !important;
-    color: #000 !important;
+  html,
+  body {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    font-size: 11pt !important;
+    line-height: 1.45 !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
-  .invoice-table th, .invoice-table td { border-color: #64748b !important; color: #000 !important; }
-  .invoice-sheet.thermal { width: 78mm !important; max-width: 78mm !important; border: 1px dashed #000 !important; }
+
+  body > *:not(#printInvoiceContainer),
+  .ambient-bg,
+  #confettiCanvas,
+  .chart-tooltip,
+  .achievement-banner,
+  .toast,
+  .undo-toast,
+  .fab-wrap {
+    display: none !important;
+  }
+
+  #printInvoiceContainer {
+    display: block !important;
+    width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+  }
+
+  .invoice-sheet {
+    border: 1.5px solid #000000 !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    page-break-inside: avoid;
+    break-inside: avoid;
+    padding: 5mm !important;
+    margin: 0 0 6mm 0 !important;
+    overflow: visible !important;
+    overflow-wrap: anywhere;
+    orphans: 3;
+    widows: 3;
+  }
+  .invoice-sheet:last-child {
+    margin-bottom: 0 !important;
+  }
+  .invoice-sheet * {
+    color: #000000 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  .invoice-head {
+    border-bottom: 2px solid #000000 !important;
+    padding-bottom: 2.5mm !important;
+    margin-bottom: 3mm !important;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .invoice-table {
+    font-size: 9.5pt !important;
+    margin: 3mm 0 !important;
+    font-variant-numeric: tabular-nums;
+  }
+  .invoice-table thead { display: table-header-group; }
+  .invoice-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .invoice-table th,
+  .invoice-table td {
+    border: 1px solid #000000 !important;
+    padding: 1.8mm 2.2mm !important;
+  }
+  .invoice-table th {
+    background: #e2e8f0 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .invoice-table tbody tr:nth-child(even) td {
+    background: #f8fafc !important;
+  }
+
+  .invoice-totals {
+    border-top: 1.5px dashed #000000 !important;
+    padding-top: 2.5mm !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* Safe 74mm printable box prevents clipping on 80mm thermal roll printers */
+  .invoice-sheet.thermal {
+    width: 100% !important;
+    max-width: 74mm !important;
+    margin: 0 auto 5mm auto !important;
+    padding: 3mm !important;
+    border: 1px dashed #000000 !important;
+    font-size: 9pt !important;
+    line-height: 1.38 !important;
+  }
+  .invoice-sheet.thermal .invoice-table {
+    font-size: 8.5pt !important;
+  }
+  .invoice-sheet.thermal .invoice-table th,
+  .invoice-sheet.thermal .invoice-table td {
+    padding: 1.2mm 1.5mm !important;
+  }
 }
 
-/* Keyboard Focus Accessibility for Interactive Charts */
+/* Keyboard Focus Accessibility */
 .spark-hit-group:focus-visible .spark-active-ring {
-  opacity: 0.9;
+  opacity: 0.92;
   r: 10;
+}
+.spark-hit-group:focus-visible .spark-dot {
+  r: 5.5;
+  stroke-width: 2.2;
 }
 .gov-bar-row:focus-visible {
   outline: 2px solid var(--cyan);
   outline-offset: 2px;
+}
+a:focus-visible,
+summary:focus-visible,
+[role="button"]:focus-visible,
+[tabindex="0"]:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* High Contrast OS Preference */
+@media (prefers-contrast: more) {
+  :root,
+  html[data-theme="lite"] {
+    --border: rgba(148, 197, 255, 0.58);
+    --border-strong: #7dd3fc;
+    --surface: #0a1530;
+    --surface-grad: #0a1530;
+    --surface-2: #0f1f44;
+    --surface-2-grad: #0f1f44;
+    --muted: #cbd5e1;
+    --text-3: #e2e8f0;
+    --blur: none;
+    --blur-modal: none;
+  }
+  html[data-theme="daylight"] {
+    --border: #475569;
+    --border-strong: #1d4ed8;
+    --surface: #ffffff;
+    --surface-grad: #ffffff;
+    --muted: #334155;
+    --text-3: #1e293b;
+    --blur: none;
+    --blur-modal: none;
+  }
+  .btn,
+  .pill,
+  .card,
+  .card-soft,
+  input,
+  select,
+  textarea {
+    border-width: 1.5px;
+  }
+}
+
+/* Windows Forced Colors Mode */
+@media (forced-colors: active) {
+  .btn,
+  .chip,
+  .pill,
+  .card,
+  .card-soft,
+  .nav-pill.active,
+  .mobile-nav-btn.active,
+  .sub-tab-btn.active,
+  .modal-dialog {
+    border: 1px solid CanvasText !important;
+  }
+  .nav-pill.active,
+  .mobile-nav-btn.active,
+  .chip.active,
+  .sub-tab-btn.active {
+    outline: 2px solid Highlight !important;
+    outline-offset: -2px;
+  }
 }
 
 /* =========================================================
@@ -42,6 +215,15 @@
     scroll-behavior: auto !important;
   }
   .glow-orb,
+  .cloud-dot.syncing,
+  .tab-panel,
+  .modal-dialog,
+  .bulk-bar,
+  .fab-menu,
+  .undo-bar,
+  .task-check:checked,
+  .kpi-card.is-bumped,
+  .progress-fill.is-pulsing,
   .progress-fill::after,
   .goal-mini-fill::after,
   .ring-wrap.is-complete .ring-prog,
