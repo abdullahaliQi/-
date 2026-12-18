@@ -9,7 +9,7 @@ function escapeHTML(str) {
 
 function sanitizeFormulaValue(val) {
   const s = String(val ?? '');
-  return /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
+  return /^\s*[=+\-@\t\r]/.test(s) ? "'" + s : s;
 }
 
 function toWesternDigits(str) {
@@ -34,62 +34,110 @@ function buildWhatsAppUrl(rawPhone, text = '') {
 }
 
 function fallbackCopyText(text, onSuccess) {
+  let ta = null;
+  let copied = false;
   try {
-    const ta = document.createElement('textarea');
-    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-    document.body.appendChild(ta); ta.focus(); ta.select();
-    document.execCommand('copy');
-    document.body.removeChild(ta);
-    onSuccess();
-  } catch { showToast('تعذر النسخ التلقائي'); }
+    ta = document.createElement('textarea');
+    ta.value = String(text ?? '');
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-9999px';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    copied = !!(document.execCommand && document.execCommand('copy'));
+  } catch {
+    copied = false;
+  } finally {
+    if (ta && ta.parentNode) ta.parentNode.removeChild(ta);
+  }
+  if (copied) {
+    if (typeof onSuccess === 'function') onSuccess();
+  } else {
+    showToast('تعذر النسخ التلقائي');
+  }
 }
 
 function copyText(text, successMsg = 'تم النسخ بنجاح!') {
-  const onSuccess = () => { playSound('click'); triggerHaptic(12); showToast(successMsg); };
+  const safeText = String(text ?? '');
+  const onSuccess = () => {
+    if (typeof playSound === 'function') playSound('click');
+    if (typeof triggerHaptic === 'function') triggerHaptic(12);
+    showToast(successMsg);
+  };
   if (navigator.clipboard && window.isSecureContext) {
-    navigator.clipboard.writeText(text).then(onSuccess).catch(() => fallbackCopyText(text, onSuccess));
+    navigator.clipboard.writeText(safeText).then(onSuccess).catch(() => fallbackCopyText(safeText, onSuccess));
   } else {
-    fallbackCopyText(text, onSuccess);
+    fallbackCopyText(safeText, onSuccess);
   }
 }
 
 let toastTimer = null;
 function showToast(msg) {
   const el = document.getElementById('toast');
-  el.textContent = msg; el.classList.remove('hidden');
+  if (!el) return;
+  el.textContent = String(msg ?? '');
+  el.classList.remove('hidden');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+  toastTimer = setTimeout(() => {
+    const cur = document.getElementById('toast');
+    if (cur) cur.classList.add('hidden');
+  }, 2800);
 }
 
 let undoStack = [], undoTimer = null;
 function showUndoToastForTop() {
-  const box = document.getElementById('undoToast'), bar = document.getElementById('undoBar');
+  const box = document.getElementById('undoToast');
+  const bar = document.getElementById('undoBar');
+  const msgEl = document.getElementById('undoToastMsg');
+  if (!box || !msgEl) return;
   if (!undoStack.length) { box.classList.add('hidden'); return; }
   const top = undoStack[undoStack.length - 1];
   const suffix = undoStack.length > 1 ? ` (${undoStack.length} في الانتظار)` : '';
-  document.getElementById('undoToastMsg').textContent = top.label + suffix;
+  msgEl.textContent = String(top.label || 'تم الحذف') + suffix;
   box.classList.remove('hidden');
-  bar.style.animation = 'none'; void bar.offsetWidth;
-  bar.style.animation = 'undoShrink 5s linear forwards';
+  if (bar) {
+    bar.style.animation = 'none';
+    void bar.offsetWidth;
+    bar.style.animation = 'undoShrink 5s linear forwards';
+  }
   clearTimeout(undoTimer);
-  undoTimer = setTimeout(() => { box.classList.add('hidden'); undoStack = []; }, 5000);
+  undoTimer = setTimeout(() => {
+    const curBox = document.getElementById('undoToast');
+    if (curBox) curBox.classList.add('hidden');
+    undoStack = [];
+  }, 5000);
 }
 
 function softDeleteRecord(collectionKey, id, label, afterRenderFn) {
-  const item = (state[collectionKey] || []).find(x => x.id === id);
+  const list = state[collectionKey];
+  if (!Array.isArray(list)) return;
+  const item = list.find(x => x && x.id === id && !x.deleted);
   if (!item) return;
-  const wasStockDeducted = (collectionKey === 'orders' && item.stockDeducted);
-  if (wasStockDeducted) syncOrderStockState(item, false);
-  item.deleted = true; item.updatedAt = Date.now();
-  triggerHaptic([20, 30, 20]);
-  saveState(); if (afterRenderFn) afterRenderFn();
+  const wasStockDeducted = (collectionKey === 'orders' && !!item.stockDeducted);
+  if (wasStockDeducted && typeof syncOrderStockState === 'function') syncOrderStockState(item, false);
+  item.deleted = true;
+  item.updatedAt = Date.now();
+  if (typeof triggerHaptic === 'function') triggerHaptic([20, 30, 20]);
+  saveState();
+  if (typeof afterRenderFn === 'function') afterRenderFn();
+  if (typeof renderNav === 'function') renderNav();
 
   undoStack.push({
     label,
     restoreFn: () => {
-      item.deleted = false; item.updatedAt = Date.now();
-      if (wasStockDeducted && item.status !== 'راجع') syncOrderStockState(item, true);
-      saveState(); if (afterRenderFn) afterRenderFn(); renderNav();
+      const liveItem = (state[collectionKey] || []).find(x => x && x.id === id);
+      if (!liveItem) return false;
+      liveItem.deleted = false;
+      liveItem.updatedAt = Date.now();
+      if (wasStockDeducted && liveItem.status !== 'راجع' && typeof syncOrderStockState === 'function') {
+        syncOrderStockState(liveItem, true);
+      }
+      saveState();
+      if (typeof afterRenderFn === 'function') afterRenderFn();
+      if (typeof renderNav === 'function') renderNav();
+      return true;
     }
   });
   if (undoStack.length > 20) undoStack.shift();
@@ -100,9 +148,17 @@ function performUndo() {
   if (!undoStack.length) return;
   clearTimeout(undoTimer);
   const entry = undoStack.pop();
-  entry.restoreFn();
-  playSound('chime'); showToast('↩ تم التراجع واستعادة السجل!');
-  if (undoStack.length) showUndoToastForTop();
-  else document.getElementById('undoToast').classList.add('hidden');
+  const restored = typeof entry.restoreFn === 'function' ? entry.restoreFn() !== false : false;
+  if (restored) {
+    if (typeof playSound === 'function') playSound('chime');
+    showToast('↩ تم التراجع واستعادة السجل!');
+  } else {
+    showToast('⚠️ تعذرت استعادة السجل لأن البيانات تغيرت');
+  }
+  if (undoStack.length) {
+    showUndoToastForTop();
+  } else {
+    const box = document.getElementById('undoToast');
+    if (box) box.classList.add('hidden');
+  }
 }
-
