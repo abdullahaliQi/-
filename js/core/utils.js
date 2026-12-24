@@ -21,6 +21,7 @@ function toWesternDigits(str) {
 function sanitizePhone(rawPhone, countryCode = (state && state.countryCode) || '964') {
   const cc = toWesternDigits(countryCode).replace(/[^\d]/g, '') || '964';
   let digits = toWesternDigits(rawPhone).replace(/[^\d]/g, '');
+   ​if (digits.startsWith('9640')) { digits = '964' + digits.slice(4); }
   if (!digits) return '';
   if (digits.startsWith('00')) digits = digits.slice(2);
   if (digits.startsWith('0')) digits = cc + digits.slice(1);
