@@ -427,7 +427,7 @@ function checkFraudAndDuplicate() {
   }
 
   const now = Date.now();
-  const activeStatuses = new Set(['قيد الانتظار', 'تم التثبيت', 'قيد التوصيل']);
+  const activeStatuses = new Set(['بانتظار التوصيل', 'تم التثبيت', 'قيد التوصيل']);
   let retCount = 0, delivCount = 0, delivSpent = 0;
   const dupRecent = [];
   const openOld = [];
