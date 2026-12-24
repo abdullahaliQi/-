@@ -2,7 +2,7 @@
 
 <div align="center">
 
-![الإصدار](https://img.shields.io/badge/version-5.0-38bdf8?style=for-the-badge)
+![الإصدار](https://img.shields.io/badge/version-5.0.1-38bdf8?style=for-the-badge)
 ![التقنية](https://img.shields.io/badge/HTML%20%7C%20CSS%20%7C%20Vanilla%20JS-0f172a?style=for-the-badge)
 ![التخزين](https://img.shields.io/badge/LocalStorage%20%2B%20Google%20Sheets-34d399?style=for-the-badge)
 ![الاتجاه](https://img.shields.io/badge/RTL%20%7C%20العراق-fb923c?style=for-the-badge)
