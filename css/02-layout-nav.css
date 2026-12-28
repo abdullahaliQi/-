@@ -720,3 +720,6 @@ select, textarea {
   .form-grid input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]),
   .form-grid select, .form-grid textarea { min-height: 48px; }
 }
+
+/* Sync state: pending is distinct from a confirmed upload. */
+.cloud-dot.pending { background: var(--warning); }
