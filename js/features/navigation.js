@@ -86,7 +86,10 @@ function flushDirtyForTab(tabId) {
   for (const key of Array.from(dirtyTabRenderers)) {
     if (RENDERER_OWNER_TAB[key] === tabId) {
       dirtyTabRenderers.delete(key);
-      TAB_RENDERER_MAP[key]?.();
+      try { TAB_RENDERER_MAP[key]?.(); } catch (error) {
+        console.error('Tab renderer failed:', key, error);
+        dirtyTabRenderers.add(key);
+      }
     }
   }
 }
@@ -259,6 +262,7 @@ function switchTab(id, options = {}) {
   if (!opts.skipFlush) flushDirtyForTab(id);
 
   if (alreadyActive) {
+    renderNav();
     if (!opts.skipScroll && window.scrollY > 12) smoothScrollTop();
     return;
   }
