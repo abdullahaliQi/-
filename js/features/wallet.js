@@ -377,7 +377,7 @@ function renderWallet() {
   const safeSheetUrl = /^https?:\/\//i.test((cfg.sheetLink || '').trim()) ? cfg.sheetLink.trim() : '';
   if (safeSheetUrl) { openBtn.href = safeSheetUrl; openBtn.classList.remove('hidden'); }
   else { openBtn.removeAttribute('href'); openBtn.classList.add('hidden'); }
-  if (cfg.url) setCloudUiStatus('connected', cfg.lastSyncAt ? `مرتبط • آخر مزامنة: ${new Date(cfg.lastSyncAt).toLocaleString('ar-IQ')}` : 'مرتبط وجاهز للمزامنة');
+  if (typeof refreshSyncIndicator === 'function') refreshSyncIndicator();
 
   const activeFin = activeItems(state.finances);
   const totalUsd = activeFin.reduce((s, i) => s + toUsd(i), 0);
@@ -479,14 +479,14 @@ function renderWallet() {
 function renderBackupBanner() {
   const banner = document.getElementById('backupBanner');
   const now = Date.now();
-  const lastSafe = Math.max(state.lastBackupAt || 0, state.sheetConfig?.lastSyncAt || 0);
+  const lastSafe = state.lastBackupAt || 0;
   if (state.backupSnoozeUntil && now < state.backupSnoozeUntil) { banner.classList.add('hidden'); return; }
-  const hasData = (activeItems(state.orders).length + activeItems(state.followUps).length + activeItems(state.prospects).length) >= 2;
+  const hasData = ['orders','followUps','prospects','products','finances','expenses'].some(k => activeItems(state[k]).length > 0);
   const daysSince = lastSafe ? Math.floor((now - lastSafe) / 86400000) : null;
   if ((daysSince !== null && daysSince >= 3) || (daysSince === null && hasData)) {
     document.getElementById('backupBannerMsg').textContent = daysSince === null
       ? 'لديك بيانات مسجلة ولم تحفظ نسخة احتياطية أو تزامنها مع Google Sheets بعد!'
-      : `مرّ ${daysSince} أيام منذ آخر نسخة احتياطية أو مزامنة سحابية.`;
+      : `مرّ ${daysSince} أيام منذ آخر نسخة احتياطية محلية.`;
     banner.classList.remove('hidden');
   } else banner.classList.add('hidden');
 }
@@ -526,7 +526,7 @@ function exportBackupJSON() {
   const safeExport = buildSanitizedSyncPayload();
   const blob = new Blob([JSON.stringify(safeExport, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href = url; a.download = `sales_dashboard_v4_5_${getLocalDateStr()}.json`;
+  const a = document.createElement('a'); a.href = url; a.download = `sales_dashboard_backup_${getLocalDateStr()}.json`;
   document.body.appendChild(a); a.click(); document.body.removeChild(a); safeRevokeObjectUrl(url);
   playSound('click'); showToast('تم تصدير النسخة الاحتياطية JSON الآمنة!');
 }
