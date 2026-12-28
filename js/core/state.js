@@ -340,6 +340,8 @@ function smartMergeState(remoteRaw) {
 function buildSanitizedSyncPayload() {
   const copy = JSON.parse(JSON.stringify(state));
   delete copy.sheetConfig;
+  delete copy.lastBackupAt;
+  delete copy.backupSnoozeUntil;
   return copy;
 }
 
@@ -373,6 +375,7 @@ function saveState(triggerCloud = true) {
     return false;
   }
   if (typeof renderQuotaMonitor === 'function') renderQuotaMonitor();
+  if (typeof refreshSyncIndicator === 'function') refreshSyncIndicator();
   if (triggerCloud && state.sheetConfig?.autoSync && state.sheetConfig?.url && typeof cloudPush === 'function') {
     clearTimeout(autoSyncTimer);
     autoSyncTimer = setTimeout(() => cloudPush(true), 2500);
