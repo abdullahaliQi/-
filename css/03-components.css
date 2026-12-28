@@ -679,3 +679,15 @@ html[data-theme="lite"] .laptop-hero { background: #0f2554; box-shadow: none; }
 }
 html[data-theme="lite"] .fab-btn { box-shadow: none; background: #1d4ed8; }
 .fab-btn:active { transform: scale(0.92); }
+
+/* Roadmap cards: consistent spacing and wrapping on narrow screens. */
+.task-card { min-width: 0; }
+.task-row > .stack-sm { min-width: 0; }
+.task-title, .task-preview-line { overflow-wrap: anywhere; }
+.task-card .flex-between { gap: 8px; }
+.task-card .timer-box { flex-wrap: wrap; }
+@media (max-width: 639px) {
+  .task-card .flex-between { align-items: flex-start; }
+  .task-card .flex-row { flex-wrap: wrap; }
+  .task-card .timer-box { max-width: 100%; }
+}
