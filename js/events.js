@@ -141,12 +141,15 @@ function closeModal(idOrEl) {
     ));
   }
   modalAnims.set(modal, anims);
-  bgAnim.onfinish = () => {
-    if (modal.dataset.closing !== '1') return;
+  // Finish even if the browser suspends or cancels an animation.
+  const finishClose = () => {
+    if (modal.dataset.closing !== '1' || modalAnims.get(modal) !== anims) return;
     delete modal.dataset.closing;
     modal.classList.add('hidden');
-    if (modalAnims.get(modal) === anims) modalAnims.delete(modal);
+    modalAnims.delete(modal);
   };
+  bgAnim.onfinish = finishClose;
+  setTimeout(finishClose, 250);
 }
 
 function openFabMenuAnimated() {
