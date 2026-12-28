@@ -744,25 +744,53 @@ document.getElementById('hapticsCheck')?.addEventListener('change', e => { state
     state.sheetConfig.secret = document.getElementById('gasSecretInput').value.trim();
     state.sheetConfig.sheetLink = document.getElementById('gasSheetLinkInput').value.trim();
     state.sheetConfig.autoSync = document.getElementById('gasAutoSyncCheck').checked;
+    setCloudUiStatus('', '');
     saveState(false);
     scheduleTabRender('wallet', 'wallet');
   });
 });
 
 document.getElementById('confirmOkBtn')?.addEventListener('click', () => { const cb = confirmCallback; confirmCallback = null; closeModal('confirmModal'); if (cb) cb(); });
-document.getElementById('importJsonFile')?.addEventListener('change', e => {
-  const f = e.target.files[0]; if (!f) return;
-  const r = new FileReader();
-  r.onload = ev => {
+// Both import modes validate before touching state. Credentials are never imported.
+function readDashboardBackup(file, onReady) {
+  if (!file || file.size > 20 * 1024 * 1024) { showToast('ملف النسخة غير صالح أو حجمه كبير جداً'); return; }
+  const reader = new FileReader();
+  reader.onerror = () => showToast('تعذرت قراءة الملف');
+  reader.onload = ev => {
     try {
       const parsed = JSON.parse(ev.target.result);
-      if (!parsed || !parsed.days || !parsed.stores) throw new Error();
-      const stats = smartMergeState(parsed);
-      saveState(false); runDeferredRenderAll();
-      playSound('chime'); showToast(`✅ تم الدمج الذكي: +${stats.added} جديد، ${stats.updated} محدث`);
-    } catch { showToast('ملف JSON غير صالح'); }
+      if (!isPlainObj(parsed) || !Array.isArray(parsed.days) || !Array.isArray(parsed.stores) || !parsed.stores.length || !Array.isArray(parsed.orders)) throw new Error();
+      onReady(parsed);
+    } catch { showToast('ملف النسخة الاحتياطية غير صالح'); }
   };
-  r.readAsText(f); e.target.value = '';
+  reader.readAsText(file);
+}
+document.getElementById('importJsonFile')?.addEventListener('change', e => {
+  const file = e.target.files[0]; e.target.value = '';
+  readDashboardBackup(file, parsed => openConfirm('دمج النسخة الاحتياطية', 'سيتم دمج البيانات حسب معرّفات السجلات وتواريخ التعديل دون استبدال إعدادات الربط. متابعة؟', () => {
+    flushStockSideEffects(); flushPendingSave();
+    const stats = smartMergeState(parsed);
+    saveState(false); runDeferredRenderAll();
+    playSound('chime'); showToast(`تم الدمج: ${stats.added} جديد، ${stats.updated} محدث`);
+  }));
+});
+document.getElementById('restoreJsonFile')?.addEventListener('change', e => {
+  const file = e.target.files[0]; e.target.value = '';
+  readDashboardBackup(file, parsed => openConfirm('استعادة نسخة كاملة', 'سيتم استبدال البيانات المحلية بالنسخة المختارة. صدّر نسخة من بياناتك الحالية أولاً. تبقى إعدادات الربط المحلية. هل تريد المتابعة؟', () => {
+    if (cloudSyncInFlight) { showToast('انتظر انتهاء المزامنة قبل الاستعادة'); return; }
+    flushStockSideEffects(); flushPendingSave();
+    const previous = state;
+    const restored = migrateState(parsed);
+    restored.sheetConfig = { ...previous.sheetConfig };
+    restored.lastBackupAt = previous.lastBackupAt;
+    restored.backupSnoozeUntil = 0;
+    state = restored;
+    if (!saveState(false)) { state = previous; showToast('تعذر حفظ الاستعادة؛ بقيت البيانات السابقة'); return; }
+    clearTimeout(autoSyncTimer);
+    setCloudUiStatus('', '');
+    runDeferredRenderAll();
+    showToast('تمت الاستعادة محلياً؛ راجع البيانات قبل المزامنة');
+  }));
 });
 
 // Forms
