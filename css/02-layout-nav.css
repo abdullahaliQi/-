@@ -654,3 +654,14 @@ html[data-theme="lite"] .mobile-nav-btn .nav-ico-svg { transition: none; }
 .glow-orb.orb-1 { top: -12vmax; inset-inline-start: -10vmax; }
 .glow-orb.orb-2 { bottom: -14vmax; inset-inline-end: -10vmax; background: var(--primary); }
 .glow-orb.orb-3 { top: 40%; left: 40%; width: 28vmax; height: 28vmax; opacity: 0.1; }
+
+/* Consistent navigation sizing */
+.desktop-nav .nav-pill, .mobile-nav .mobile-nav-btn {
+  box-sizing: border-box;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+}
+.desktop-nav .nav-pill { min-height: 44px; gap: 8px; }
+.mobile-nav .mobile-nav-btn { min-height: 56px; gap: 3px; }
+.nav-ico-svg { flex: 0 0 auto; }
