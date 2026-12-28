@@ -598,3 +598,22 @@ html[data-theme="lite"] .empty-state-icon { box-shadow: none; }
   gap: 8px;
   margin-top: 6px;
 }
+
+/* Dialog forms respond to the dialog's actual width (including on tablets). */
+.modal-dialog { min-width: 0; max-width: min(720px, 100%); }
+.modal-body { min-height: 0; min-width: 0; }
+.modal-dialog .form-grid { grid-template-columns: minmax(0, 1fr); }
+.modal-dialog .form-grid > .span-2,
+.modal-dialog .form-grid > .span-3 { grid-column: 1 / -1; }
+@supports (container-type: inline-size) {
+  .modal-dialog { container-type: inline-size; }
+  @container (min-width: 480px) {
+    .modal-dialog .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .modal-dialog .form-grid > .span-2 { grid-column: span 2; }
+    .modal-dialog .form-grid > .span-3 { grid-column: 1 / -1; }
+  }
+}
+@media (max-width: 639.98px) {
+  .modal-dialog { max-width: 100%; }
+  .modal-body { padding: 16px; }
+}

@@ -691,3 +691,8 @@ html[data-theme="lite"] .fab-btn { box-shadow: none; background: #1d4ed8; }
   .task-card .flex-row { flex-wrap: wrap; }
   .task-card .timer-box { max-width: 100%; }
 }
+
+/* Search and filter controls must shrink inside wrapping toolbars. */
+#ordSearch, #crmSearch, #planSearch { min-width: 0 !important; max-width: 100%; }
+#ordSearch, #crmSearch { flex: 1 1 180px; }
+#planSearch { width: 100%; }

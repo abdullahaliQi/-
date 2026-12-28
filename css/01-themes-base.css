@@ -162,3 +162,16 @@ html[data-theme="lite"] {
   --surface-3: #1b2d52;
   --table-head-bg: #1b2d52;
   --topbar-bg:
+
+/* Layout baseline: dimensions include padding and borders at every nesting level. */
+*, *::before, *::after { box-sizing: border-box; }
+html { min-width: 0; }
+body {
+  margin: 0;
+  min-width: 0;
+  font-family: var(--font);
+  font-size: var(--fs-base);
+  line-height: var(--lh-base);
+  background: var(--bg-base);
+  color: var(--text);
+}

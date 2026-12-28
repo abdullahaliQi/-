@@ -686,3 +686,37 @@ html[data-theme="lite"] .mobile-nav-btn .nav-ico-svg { transition: none; }
   .store-switcher select { min-width: 80px; }
   .topbar-actions .btn { min-height: 40px; }
 }
+
+/* Form controls: size to the available grid cell, not the viewport. */
+.form-grid { align-items: end; gap: 14px 16px; }
+.form-grid > div { min-width: 0; }
+.form-grid .field-label { overflow-wrap: anywhere; margin-bottom: 6px; }
+input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]),
+select, textarea {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+.form-grid input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]),
+.form-grid select, .form-grid textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 10px 12px;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.form-grid input[type="number"], .form-grid input[type="tel"],
+.form-grid input[type="date"], .form-grid input[dir="ltr"] {
+  font-variant-numeric: tabular-nums;
+}
+.form-grid input[type="number"] { text-align: start; }
+.form-grid textarea { min-height: 88px; resize: vertical; }
+.form-grid .pwd-wrap input { padding-left: 46px; }
+.form-grid .pwd-wrap:has(input[dir="ltr"]) input { padding-left: 12px; padding-right: 46px; }
+/* Checkbox, radio and file controls retain their own dimensions. */
+@media (max-width: 639.98px) {
+  .form-grid { gap: 12px; }
+  .form-grid input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]),
+  .form-grid select, .form-grid textarea { min-height: 48px; }
+}

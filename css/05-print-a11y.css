@@ -239,3 +239,9 @@ summary:focus-visible,
     stroke-dashoffset: 0 !important;
   }
 }
+
+/* Keep visible keyboard focus on form fields in all themes. */
+input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
