@@ -3,21 +3,27 @@
    ========================================================= */
 let dashboardInitialized = false;
 
+// Isolate independent renderers so one failing feature cannot block navigation.
 function renderAll() {
-  if (typeof applyThemeAndAudio === 'function') applyThemeAndAudio();
-  if (typeof renderStoreSelects === 'function') renderStoreSelects();
-  if (typeof applyAutoDeliveryFee === 'function') applyAutoDeliveryFee();
-  if (typeof renderBackupBanner === 'function') renderBackupBanner();
-  if (typeof renderQuotaMonitor === 'function') renderQuotaMonitor();
-  if (typeof renderNav === 'function') renderNav();
-  if (typeof renderCompass === 'function') renderCompass();
-  if (typeof renderRoadmap === 'function') renderRoadmap();
-  if (typeof renderOrders === 'function') renderOrders();
-  if (typeof renderFollowupQueue === 'function') renderFollowupQueue();
-  if (typeof renderTodayCommandBar === 'function') renderTodayCommandBar();
-  if (typeof renderObjections === 'function') renderObjections();
-  if (typeof renderProspects === 'function') renderProspects();
-  if (typeof renderWallet === 'function') renderWallet();
+  const renderers = [
+    ['renderNav', () => typeof renderNav === 'function' && renderNav()],
+    ['applyThemeAndAudio', () => typeof applyThemeAndAudio === 'function' && applyThemeAndAudio()],
+    ['renderStoreSelects', () => typeof renderStoreSelects === 'function' && renderStoreSelects()],
+    ['applyAutoDeliveryFee', () => typeof applyAutoDeliveryFee === 'function' && applyAutoDeliveryFee()],
+    ['renderBackupBanner', () => typeof renderBackupBanner === 'function' && renderBackupBanner()],
+    ['renderQuotaMonitor', () => typeof renderQuotaMonitor === 'function' && renderQuotaMonitor()],
+    ['renderCompass', () => typeof renderCompass === 'function' && renderCompass()],
+    ['renderRoadmap', () => typeof renderRoadmap === 'function' && renderRoadmap()],
+    ['renderOrders', () => typeof renderOrders === 'function' && renderOrders()],
+    ['renderFollowupQueue', () => typeof renderFollowupQueue === 'function' && renderFollowupQueue()],
+    ['renderTodayCommandBar', () => typeof renderTodayCommandBar === 'function' && renderTodayCommandBar()],
+    ['renderObjections', () => typeof renderObjections === 'function' && renderObjections()],
+    ['renderProspects', () => typeof renderProspects === 'function' && renderProspects()],
+    ['renderWallet', () => typeof renderWallet === 'function' && renderWallet()]
+  ];
+  for (const [name, render] of renderers) {
+    try { render(); } catch (error) { console.error('Dashboard renderer failed:', name, error); }
+  }
 }
 
 function initDashboard() {
