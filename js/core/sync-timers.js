@@ -113,8 +113,8 @@ async function cloudPush(silent = false) {
 
 async function cloudTwoWaySync() {
   if (!state.sheetConfig?.url) {
-    if (typeof switchTab === 'function') switchTab('wallet');
-    showToast('أدخل رابط Google Apps Script في تبويب المحفظة أولاً');
+    // A quick sync must not silently change the current tab.
+    showToast('للمزامنة: افتح المحفظة وأدخل رابط Google Apps Script أولاً');
     return;
   }
   if (cloudSyncInFlight) { showToast('⏳ توجد مزامنة قيد التنفيذ حالياً...'); return; }

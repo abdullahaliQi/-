@@ -345,7 +345,7 @@ function buildSanitizedSyncPayload() {
 
 let state = migrateState();
 let activeTab = 'roadmap';
-let activeDayFilter = 1;
+let activeDayFilter = 'all';
 let activeOrdFilter = 'الكل';
 let activeOrdMonth = 'all';
 let ordersPageLimit = 30;
