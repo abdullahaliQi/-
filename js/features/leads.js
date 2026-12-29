@@ -80,7 +80,7 @@ function convertLeadToOrder(id) {
   if (typeof switchTab === 'function') switchTab('orders');
   if (custEl) {
     setTimeout(() => {
-      try { custEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+      try { custEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) { }
     }, 120);
   }
   showToast('📋 تم تعبئة نموذج الطلب — سيبقى المتردد في الطابور حتى تحفظ الطلب!');

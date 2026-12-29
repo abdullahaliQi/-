@@ -193,7 +193,7 @@ function _salesDetectGov(normalized) {
           const pre3 = m.index >= 3 ? normalized[m.index - 3] : '';
           const pre1Before = m.index >= 2 ? normalized[m.index - 2] : '';
           if ((isArPrefix(before) && !isWordChar(pre1Before)) ||
-              (pre2 === 'ال' && (!isWordChar(pre3) || isArPrefix(pre3)))) {
+            (pre2 === 'ال' && (!isWordChar(pre3) || isArPrefix(pre3)))) {
             hasPrefixBoundary = true;
           }
         }
@@ -244,14 +244,14 @@ function _salesHasProductHint(seg) {
 
 function _salesClassifyLabel(seg) {
   const rules = [
-    { type: 'phone',    re: /^(?:رقم[ \t]+(?:الهاتف|الموبايل|التلفون|التليفون|الجوال|التواصل|البديل|بديل|ثاني)|الرقم[ \t]+(?:البديل|الثاني|[أا]لاساسي)|هاتف[ \t]+بديل|الهاتف|هاتف|الموبايل|موبايل|التلفون|تلفون|التليفون|تليفون|الجوال|فون|الرقم|رقم|بديل|للتواصل|phone|tel|mobile|alt[ \t]*phone)[ \t]*[:：\-–—][ \t]*(.*)$/i },
+    { type: 'phone', re: /^(?:رقم[ \t]+(?:الهاتف|الموبايل|التلفون|التليفون|الجوال|التواصل|البديل|بديل|ثاني)|الرقم[ \t]+(?:البديل|الثاني|[أا]لاساسي)|هاتف[ \t]+بديل|الهاتف|هاتف|الموبايل|موبايل|التلفون|تلفون|التليفون|تليفون|الجوال|فون|الرقم|رقم|بديل|للتواصل|phone|tel|mobile|alt[ \t]*phone)[ \t]*[:：\-–—][ \t]*(.*)$/i },
     { type: 'customer', re: /^(?:الاسم[ \t]+الكامل|اسم[ \t]+الزبون|اسم[ \t]+المستلم|الاسم|[أا]لاسم|الزبون|المستلم|اسم|name|customer)[ \t]*[:：\-–—][ \t]*(.*)$/i },
-    { type: 'gov',      re: /^(?:المحافظ[ةه]|محافظ[ةه]|المدين[ةه]|مدين[ةه]|gov|city)[ \t]*[:：\-–—][ \t]*(.*)$/i },
-    { type: 'address',  re: /^(?:عنوان[ \t]+التوصيل|التوصيل[ \t]+[إا]ل[ىي]|[أا]قرب[ \t]+نقط[ةه][ \t]+دال[ةه]|نقط[ةه][ \t]+دال[ةه]|الدال[ةه]|العنوان|عنوان|المنطق[ةه]|منطق[ةه]|الحي|الناحي[ةه]|القضاء|الموقع|موقع|المكان|address|area|location)[ \t]*[:：\-–—][ \t]*(.*)$/i },
-    { type: 'address',  re: /^([أا]?قرب[ \t]+نقط[ةه][ \t]+دال[ةه]|نقط[ةه][ \t]+دال[ةه])[ \t]+(.+)$/i, valGroup: 2 },
-    { type: 'product',  re: /^(?:المنتجات|المنتج|منتج|ال[أا]صناف|الصنف|صنف|الطلبي[ةه]|الطلب|ال[أا]وردر|الموديل|موديل|البضاع[ةه]|الغرض|product|item|order)[ \t]*[:：\-–—][ \t]*(.*)$/i },
-    { type: 'notes',    re: /^(?:وقت[ \t]+التوصيل|ملاحظات|ملاحظ[ةه]|notes?)[ \t]*[:：\-–—][ \t]*(.*)$/i },
-    { type: 'meta',     re: /^(?:السعر|سعر|التوصيل|ال[إا]جمالي|المجموع|الكمي[ةه]|العدد|عدد|الخصم|price|total|qty|quantity|discount|delivery)[ \t]*[:：\-–—][ \t]*(.*)$/i }
+    { type: 'gov', re: /^(?:المحافظ[ةه]|محافظ[ةه]|المدين[ةه]|مدين[ةه]|gov|city)[ \t]*[:：\-–—][ \t]*(.*)$/i },
+    { type: 'address', re: /^(?:عنوان[ \t]+التوصيل|التوصيل[ \t]+[إا]ل[ىي]|[أا]قرب[ \t]+نقط[ةه][ \t]+دال[ةه]|نقط[ةه][ \t]+دال[ةه]|الدال[ةه]|العنوان|عنوان|المنطق[ةه]|منطق[ةه]|الحي|الناحي[ةه]|القضاء|الموقع|موقع|المكان|address|area|location)[ \t]*[:：\-–—][ \t]*(.*)$/i },
+    { type: 'address', re: /^([أا]?قرب[ \t]+نقط[ةه][ \t]+دال[ةه]|نقط[ةه][ \t]+دال[ةه])[ \t]+(.+)$/i, valGroup: 2 },
+    { type: 'product', re: /^(?:المنتجات|المنتج|منتج|ال[أا]صناف|الصنف|صنف|الطلبي[ةه]|الطلب|ال[أا]وردر|الموديل|موديل|البضاع[ةه]|الغرض|product|item|order)[ \t]*[:：\-–—][ \t]*(.*)$/i },
+    { type: 'notes', re: /^(?:وقت[ \t]+التوصيل|ملاحظات|ملاحظ[ةه]|notes?)[ \t]*[:：\-–—][ \t]*(.*)$/i },
+    { type: 'meta', re: /^(?:السعر|سعر|التوصيل|ال[إا]جمالي|المجموع|الكمي[ةه]|العدد|عدد|الخصم|price|total|qty|quantity|discount|delivery)[ \t]*[:：\-–—][ \t]*(.*)$/i }
   ];
   for (const r of rules) {
     const m = seg.match(r.re);
@@ -888,7 +888,7 @@ function renderOrders() {
 function exportOrdersCSV() {
   const list = getScopedOrders();
   if (!list.length) { showToast('لا توجد طلبات لتصديرها'); return; }
-  const headers = ['التاريخ','رقم الوصل','المتجر','الزبون','الهاتف الأساسي','الرقم البديل','المحافظة','العنوان','المنتج','سعر القطعة','الكمية','الخصم','التوصيل','الإجمالي','الحالة','ملاحظات'];
+  const headers = ['التاريخ', 'رقم الوصل', 'المتجر', 'الزبون', 'الهاتف الأساسي', 'الرقم البديل', 'المحافظة', 'العنوان', 'المنتج', 'سعر القطعة', 'الكمية', 'الخصم', 'التوصيل', 'الإجمالي', 'الحالة', 'ملاحظات'];
   const safeCell = v => `"${sanitizeFormulaValue(v ?? '').replace(/\r?\n/g, ' ').replace(/"/g, '""')}"`;
   const rows = [headers.map(safeCell).join(','), ...list.map(o => [o.date, o.trackingNo || '', getStoreName(o.storeId), o.customer, o.phone, o.altPhone || '', o.gov, o.area, o.item, o.price, o.qty || 1, o.discount || 0, o.delivery, o.total, o.status, o.notes || ''].map(safeCell).join(','))];
   const blob = new Blob(['\uFEFF' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });

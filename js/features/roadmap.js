@@ -259,12 +259,12 @@ function renderRoadmap() {
         <div class="progress-track" style="height:6px"><div id="day-bar-${day.id}" class="progress-fill ${dPct === 100 ? 'is-complete' : ''}" style="width:${dPct}%"></div></div>
       </div>
       ${matched.map(t => {
-        const tm = timers[t.id] || { remainingMs: t.min * 60000, running: false, endTime: null };
-        const remMs = tm.running ? Math.max(0, tm.endTime - now) : tm.remainingMs;
-        const g = t.guide || {};
-        const hasExtras = ((g.templates || []).length + (g.dialogues || []).length);
-        const safeId = escapeHTML(t.id);
-        return `<div id="task-card-${safeId}" class="task-card ${t.done ? 'done' : ''}">
+      const tm = timers[t.id] || { remainingMs: t.min * 60000, running: false, endTime: null };
+      const remMs = tm.running ? Math.max(0, tm.endTime - now) : tm.remainingMs;
+      const g = t.guide || {};
+      const hasExtras = ((g.templates || []).length + (g.dialogues || []).length);
+      const safeId = escapeHTML(t.id);
+      return `<div id="task-card-${safeId}" class="task-card ${t.done ? 'done' : ''}">
           <div class="task-row">
             <input type="checkbox" class="task-check" ${t.done ? 'checked' : ''} data-action="toggle-task" data-day="${day.id}" data-id="${safeId}" />
             <div style="flex:1; min-width:0" class="stack-sm">
@@ -284,7 +284,7 @@ function renderRoadmap() {
             </div>
           </div>
         </div>`;
-      }).join('')}
+    }).join('')}
     </div>`;
   }
   container.innerHTML = html || `<div class="card-soft" style="text-align:center;color:var(--text-3)">لا توجد مهام مطابقة.</div>`;

@@ -168,7 +168,7 @@ function bindSparklineInteractions(wrap) {
   wrap.addEventListener('focusin', e => {
     const g = e.target.closest('.spark-hit-group');
     if (!g) return;
-    try { if (!g.matches(':focus-visible')) return; } catch {}
+    try { if (!g.matches(':focus-visible')) return; } catch { }
     activate(Number(g.dataset.idx), g);
   });
   wrap.addEventListener('focusout', e => {
@@ -233,7 +233,7 @@ function bindGovBarInteractions(wrap) {
   wrap.addEventListener('focusin', e => {
     const row = e.target.closest('.gov-bar-row');
     if (!row) return;
-    try { if (!row.matches(':focus-visible')) return; } catch {}
+    try { if (!row.matches(':focus-visible')) return; } catch { }
     activate(row);
   });
   wrap.addEventListener('focusout', e => {
@@ -322,17 +322,17 @@ function renderCharts(scopedOrders, govRows) {
         ${areaHtml}
         <line class="spark-crosshair" x1="0" y1="${pad}" x2="0" y2="${h - pad}"/>
         ${pts.map((p, i) => {
-          const left = Math.max(0, p.x - colW / 2);
-          const right = Math.min(w, p.x + colW / 2);
-          const rectW = Math.max(16, right - left);
-          return `
+        const left = Math.max(0, p.x - colW / 2);
+        const right = Math.min(w, p.x + colW / 2);
+        const rectW = Math.max(16, right - left);
+        return `
           <g class="spark-hit-group" data-idx="${i}" tabindex="0" role="button" aria-label="${escapeHTML(p.date)}: ${p.v.toLocaleString()} دينار (${p.count} طلب)">
             <rect class="spark-hit-rect" x="${left.toFixed(1)}" y="0" width="${rectW.toFixed(1)}" height="${h + 14}"/>
             <circle class="spark-active-ring" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="7"/>
             <circle class="spark-dot" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="#38bdf8" stroke="#030712" stroke-width="1.5"/>
             <text x="${p.x.toFixed(1)}" y="${h + 10}" text-anchor="middle" fill="var(--text-3)" font-size="9" font-weight="700">${escapeHTML(p.label)}</text>
           </g>`;
-        }).join('')}
+      }).join('')}
       </svg>`;
       bindSparklineInteractions(sparkWrap);
     }
@@ -481,7 +481,7 @@ function renderBackupBanner() {
   const now = Date.now();
   const lastSafe = state.lastBackupAt || 0;
   if (state.backupSnoozeUntil && now < state.backupSnoozeUntil) { banner.classList.add('hidden'); return; }
-  const hasData = ['orders','followUps','prospects','products','finances','expenses'].some(k => activeItems(state[k]).length > 0);
+  const hasData = ['orders', 'followUps', 'prospects', 'products', 'finances', 'expenses'].some(k => activeItems(state[k]).length > 0);
   const daysSince = lastSafe ? Math.floor((now - lastSafe) / 86400000) : null;
   if ((daysSince !== null && daysSince >= 3) || (daysSince === null && hasData)) {
     document.getElementById('backupBannerMsg').textContent = daysSince === null
@@ -492,9 +492,9 @@ function renderBackupBanner() {
 }
 
 function renderQuotaMonitor() {
-  const label=document.getElementById('quotaText'), bar=document.getElementById('quotaBar');
-  if(label) label.textContent='الحفظ سحابي — لا تُخزن السجلات في المتصفح';
-  if(bar) bar.style.width='0%';
+  const label = document.getElementById('quotaText'), bar = document.getElementById('quotaBar');
+  if (label) label.textContent = 'الحفظ سحابي — لا تُخزن السجلات في المتصفح';
+  if (bar) bar.style.width = '0%';
 }
 
 function renderStoresModalList() {
@@ -504,7 +504,7 @@ function renderStoresModalList() {
       <div>
         <strong style="font-size:13.5px">${escapeHTML(s.name)}</strong>
         <div style="font-size:11.5px; color:var(--text-3)">داخل ${escapeHTML(s.localGov)}: ${Number(s.localFee).toLocaleString()} • باقي المحافظات: ${Number(s.outsideFee).toLocaleString()}</div>
-        <div style="font-size:11px; color:var(--cyan)">الراتب: ${Number(s.monthlySalary||0) ? (s.salaryCurrency === 'USD' ? '$' + s.monthlySalary : Number(s.monthlySalary).toLocaleString() + ' د.ع') : '—'} • عمولة/طلب: ${Number(s.commPerOrder||0).toLocaleString()} د.ع${Number(s.commPct||0) > 0 ? ` • نسبة: ${s.commPct}%` : ''}</div>
+        <div style="font-size:11px; color:var(--cyan)">الراتب: ${Number(s.monthlySalary || 0) ? (s.salaryCurrency === 'USD' ? '$' + s.monthlySalary : Number(s.monthlySalary).toLocaleString() + ' د.ع') : '—'} • عمولة/طلب: ${Number(s.commPerOrder || 0).toLocaleString()} د.ع${Number(s.commPct || 0) > 0 ? ` • نسبة: ${s.commPct}%` : ''}</div>
       </div>
       <div class="flex-row">
         <button type="button" class="btn btn-sm btn-soft" data-action="edit-store" data-id="${escapeHTML(s.id)}">تعديل</button>

@@ -190,7 +190,7 @@ function renderCustomersModal() {
 function exportCustomersCSV() {
   const list = buildCustomerProfiles();
   if (!list.length) { showToast('لا يوجد زبائن لتصديرهم'); return; }
-  const headers = ['الاسم','رقم الهاتف','المحافظة','العنوان','إجمالي الطلبات','الواصلة','الراجعة','قيمة الواصل (د.ع)','التصنيف','السبب / الملاحظة','آخر طلب'];
+  const headers = ['الاسم', 'رقم الهاتف', 'المحافظة', 'العنوان', 'إجمالي الطلبات', 'الواصلة', 'الراجعة', 'قيمة الواصل (د.ع)', 'التصنيف', 'السبب / الملاحظة', 'آخر طلب'];
   const safeCell = v => `"${sanitizeFormulaValue(v).replace(/\r?\n/g, ' ').replace(/"/g, '""')}"`;
   const rows = [headers.map(safeCell).join(','), ...list.map(c => [
     c.name, c.rawPhone, c.gov, c.area, c.totalOrders, c.deliveredOrders, c.returnedOrders, c.deliveredSpent,
@@ -208,7 +208,7 @@ function exportProductsCSV() {
   const filterVal = document.getElementById('prodFilterStore')?.value || 'all';
   const list = getActiveProducts(filterVal);
   if (!list.length) { showToast('لا توجد منتجات لتصديرها'); return; }
-  const headers = ['المتجر','اسم المنتج','سعر البيع','التكلفة (الجملة)','الربح للقطعة','المخزون','حد التنبيه','الألوان / القياسات'];
+  const headers = ['المتجر', 'اسم المنتج', 'سعر البيع', 'التكلفة (الجملة)', 'الربح للقطعة', 'المخزون', 'حد التنبيه', 'الألوان / القياسات'];
   const safeCell = v => `"${sanitizeFormulaValue(v).replace(/\r?\n/g, ' ').replace(/"/g, '""')}"`;
   const rows = [headers.map(safeCell).join(','), ...list.map(p => {
     const price = Math.max(0, Number(p.price) || 0);
