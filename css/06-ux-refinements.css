@@ -66,3 +66,22 @@
 @media print {
   .modal-body { scrollbar-gutter: auto; }
 }
+
+/* Phase 1: responsive shell and form sizing. Keep section-specific rules intact. */
+.form-grid > *, .form-grid .pwd-wrap { min-width: 0; }
+.form-grid :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]), select, textarea) {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+.form-grid .pwd-wrap input { min-width: 0; }
+.topbar-actions .store-switcher { max-width: 100%; }
+@media (min-width: 768px) and (max-width: 1366px) and (orientation: landscape) {
+  .container { padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
+  .topbar-inner { padding-block: max(8px, env(safe-area-inset-top)) 8px; }
+  .desktop-nav .nav-pill { min-height: 44px; }
+  main { padding-top: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab-panel { animation: none; }
+  .brand-icon, .nav-pill, .mobile-nav-btn, .card { transition: none; }
+}

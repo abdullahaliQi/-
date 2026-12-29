@@ -723,3 +723,41 @@ select, textarea {
 
 /* Sync state: pending is distinct from a confirmed upload. */
 .cloud-dot.pending { background: var(--warning); }
+
+/* Phase 1 — daytime luxury: calm surfaces, restrained depth, clear navigation. */
+html[data-theme="luxury"] .ambient-bg .glow-orb {
+  filter: blur(72px);
+  opacity: .035;
+}
+html[data-theme="luxury"] .topbar {
+  box-shadow: 0 2px 12px rgba(26,43,68,.07);
+}
+html[data-theme="luxury"] .desktop-nav-wrap {
+  background: rgba(247,249,252,.96);
+}
+html[data-theme="luxury"] .brand-icon {
+  background: linear-gradient(135deg,#244b91,#17688d);
+  box-shadow: 0 3px 9px rgba(36,75,145,.20);
+}
+html[data-theme="luxury"] .nav-pill.active {
+  background: linear-gradient(135deg,#244b91,#17688d);
+  box-shadow: 0 3px 8px rgba(36,75,145,.20);
+}
+html[data-theme="luxury"] .card {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-theme="luxury"] .mobile-nav {
+  background: rgba(255,255,255,.97);
+  border-color: var(--border);
+  box-shadow: 0 -3px 14px rgba(26,43,68,.08);
+}
+/* A navigation strip may scroll independently without widening the page. */
+.desktop-nav { min-width: 0; overscroll-behavior-inline: contain; }
+.topbar-inner, .topbar-actions, .store-switcher { min-width: 0; }
+.topbar-actions { flex-wrap: wrap; }
+@media (min-width: 768px) and (max-width: 1366px) and (orientation: landscape) {
+  .topbar-inner { gap: 8px 12px; }
+  .desktop-nav { padding-block: 6px; }
+  .desktop-nav .nav-pill { flex: 0 0 auto; }
+}

@@ -161,9 +161,66 @@ html[data-theme="lite"] {
   --surface-2-grad: #142240;
   --surface-3: #1b2d52;
   --table-head-bg: #1b2d52;
-  --topbar-bg:
+  --topbar-bg: #0e182e;
+  --border: #33435f;
+  --border-strong: #47678c;
+  --specular: 0 0 0 transparent;
+  --glow-card: 0 1px 3px rgba(0,0,0,.12);
+  --glow-card-hover: 0 2px 6px rgba(0,0,0,.16);
+  --blur: none;
+  --blur-modal: none;
+}
 
-/* Layout baseline: dimensions include padding and borders at every nesting level. */
+/* Daytime luxury is the default (including the existing luxury theme ID).
+   Keep the alternate daylight and lightweight theme IDs compatible. */
+:root, html[data-theme="luxury"] {
+  color-scheme: light;
+  --theme-color: #f3f5f8;
+  --bg-base: #f3f5f8;
+  --bg-deep: #e8edf3;
+  --surface: #ffffff;
+  --surface-solid: #ffffff;
+  --surface-grad: linear-gradient(155deg, #ffffff, #f8fafc);
+  --surface-2: #f7f9fc;
+  --surface-2-grad: linear-gradient(155deg, #fafbfd, #f2f5f9);
+  --surface-3: #e9eef5;
+  --table-head-bg: #e9eef5;
+  --topbar-bg: rgba(255,255,255,.96);
+  --border: rgba(71,85,105,.20);
+  --border-strong: rgba(37,78,133,.42);
+  --specular: inset 0 1px 0 rgba(255,255,255,.95);
+  --text: #17243a;
+  --text-2: #293b52;
+  --text-3: #45566e;
+  --muted: #52647a;
+  --primary: #2458a6;
+  --primary-hover: #1c4383;
+  --cyan: #09658a;
+  --primary-soft: #eaf1fc;
+  --primary-text: #204b91;
+  --success: #08764f;
+  --success-solid: #08764f;
+  --success-soft: #e9f8f0;
+  --warning: #94520b;
+  --warning-soft: #fff5e4;
+  --danger: #b42340;
+  --danger-soft: #fff0f2;
+  --orange: #b94b13;
+  --orange-solid: #b94b13;
+  --orange-soft: #fff3e9;
+  --indigo: #4c48a5;
+  --indigo-soft: #f0efff;
+  --glow-card: 0 3px 12px rgba(26,43,68,.055), 0 1px 3px rgba(26,43,68,.035);
+  --glow-card-hover: 0 6px 18px rgba(26,43,68,.10), 0 2px 5px rgba(26,43,68,.05);
+  --glow-focus: 0 0 0 3px rgba(36,88,166,.25);
+  --blur: blur(8px);
+  --blur-modal: blur(4px);
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+}
+
+/* Layout baseline: dimensions include padding and borders. */
 *, *::before, *::after { box-sizing: border-box; }
 html { min-width: 0; }
 body {
