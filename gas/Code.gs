@@ -6,7 +6,7 @@
 const SECRET_KEY = "CHANGE_ME_TO_YOUR_SECRET";
 const STORE_SHEET = "_SyncStore";
 const CHUNK_SIZE = 45000;
-const IRAQ_GOV_LIST = ["بغداد","البصرة","نينوى","أربيل","النجف","كربلاء","بابل","الأنبار","ديالى","ذي قار","واسط","ميسان","المثنى","القادسية","كركوك","صلاح الدين","السليمانية","دهوك"];
+const IRAQ_GOV_LIST = ["بغداد", "البصرة", "نينوى", "أربيل", "النجف", "كربلاء", "بابل", "الأنبار", "ديالى", "ذي قار", "واسط", "ميسان", "المثنى", "القادسية", "كركوك", "صلاح الدين", "السليمانية", "دهوك"];
 
 function sanitizeFormulaCell(val) {
   if (typeof val !== "string") return val;
@@ -29,7 +29,7 @@ function doGet(e) {
     return jsonOut({ ok: true, state: raw ? JSON.parse(raw) : null, revision: revisionOf(raw) });
   } catch (err) {
     return jsonOut({ ok: false, error: String(err) });
-  } finally { try { lock.releaseLock(); } catch (ignore) {} }
+  } finally { try { lock.releaseLock(); } catch (ignore) { } }
 }
 
 function doPost(e) {
@@ -43,8 +43,8 @@ function doPost(e) {
 
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const existing = ss.getSheetByName(STORE_SHEET);
-    const previous = existing && existing.getLastRow() ? existing.getRange(1,1,existing.getLastRow(),1).getValues().map(r=>r[0] || "").join("") : "";
-    if (typeof body.revision !== "string" || body.revision !== revisionOf(previous)) return jsonOut({ok:false, conflict:true, error:"تعارض: تغيرت البيانات السحابية"});
+    const previous = existing && existing.getLastRow() ? existing.getRange(1, 1, existing.getLastRow(), 1).getValues().map(r => r[0] || "").join("") : "";
+    if (typeof body.revision !== "string" || body.revision !== revisionOf(previous)) return jsonOut({ ok: false, conflict: true, error: "تعارض: تغيرت البيانات السحابية" });
     const rate = Number(state.exchangeRate) || 1500;
 
     // 1. حفظ الحالة المدمجة في ورقة مخفية _SyncStore
@@ -54,91 +54,91 @@ function doPost(e) {
     const chunks = [];
     for (let i = 0; i < raw.length;) {
       let end = Math.min(i + CHUNK_SIZE, raw.length);
-      if (end < raw.length && /[\uD800-\uDBFF]/.test(raw.charAt(end-1))) end--;
+      if (end < raw.length && /[\uD800-\uDBFF]/.test(raw.charAt(end - 1))) end--;
       chunks.push([raw.substring(i, end)]); i = end;
     }
     if (chunks.length) storeSh.getRange(1, 1, chunks.length, 1).setNumberFormat("@").setValues(chunks);
-    if (storeSh.getLastRow() > chunks.length) storeSh.getRange(chunks.length+1,1,storeSh.getLastRow()-chunks.length,1).clearContent();
-    try { if (!storeSh.isSheetHidden()) storeSh.hideSheet(); } catch (ignore) {}
+    if (storeSh.getLastRow() > chunks.length) storeSh.getRange(chunks.length + 1, 1, storeSh.getLastRow() - chunks.length, 1).clearContent();
+    try { if (!storeSh.isSheetHidden()) storeSh.hideSheet(); } catch (ignore) { }
 
     try {
-    const storeMap = {};
-    (state.stores || []).forEach(s => { storeMap[s.id] = s.name; });
+      const storeMap = {};
+      (state.stores || []).forEach(s => { storeMap[s.id] = s.name; });
 
-    // 2. بناء وتنسيق أوراق البيانات
-    writeStyledSheet(ss, "الطلبات",
-      ["التاريخ","رقم الوصل","المتجر","اسم الزبون","الهاتف الأساسي","الرقم البديل","المحافظة","العنوان التفصيلي","المنتج / الصنف","سعر القطعة","الكمية","الخصم","كلفة التوصيل","الإجمالي","الحالة","ملاحظات"],
-      (state.orders || []).filter(o => !o.deleted).map(o => [
-        o.date, o.trackingNo || "", storeMap[o.storeId] || "", o.customer, o.phone, o.altPhone || "",
-        o.gov, o.area, o.item, Number(o.price || 0), Number(o.qty || 1), Number(o.discount || 0),
-        Number(o.delivery || 0), Number(o.total || 0), o.status, o.notes || ""
-      ]),
-      { textCols: [1, 2, 5, 6], numberCols: [10, 11, 12, 13, 14], statusCol: 15, statusType: "orders" }
-    );
+      // 2. بناء وتنسيق أوراق البيانات
+      writeStyledSheet(ss, "الطلبات",
+        ["التاريخ", "رقم الوصل", "المتجر", "اسم الزبون", "الهاتف الأساسي", "الرقم البديل", "المحافظة", "العنوان التفصيلي", "المنتج / الصنف", "سعر القطعة", "الكمية", "الخصم", "كلفة التوصيل", "الإجمالي", "الحالة", "ملاحظات"],
+        (state.orders || []).filter(o => !o.deleted).map(o => [
+          o.date, o.trackingNo || "", storeMap[o.storeId] || "", o.customer, o.phone, o.altPhone || "",
+          o.gov, o.area, o.item, Number(o.price || 0), Number(o.qty || 1), Number(o.discount || 0),
+          Number(o.delivery || 0), Number(o.total || 0), o.status, o.notes || ""
+        ]),
+        { textCols: [1, 2, 5, 6], numberCols: [10, 11, 12, 13, 14], statusCol: 15, statusType: "orders" }
+      );
 
-    writeStyledSheet(ss, "المنتجات_والمخزون",
-      ["المتجر","اسم المنتج","سعر البيع","التكلفة (الجملة)","الربح للقطعة","المخزون الحالي","حد التنبيه","حالة المخزون","الألوان / القياسات"],
-      (state.products || []).filter(p => !p.deleted).map(p => {
-        const st = Number(p.stock || 0);
-        const min = Number(p.minStock ?? 3);
-        const stockStatus = st <= 0 ? "نفذ المخزون" : (st <= min ? "منخفض" : "متوفر");
-        return [
-          storeMap[p.storeId] || "", p.name, Number(p.price || 0), Number(p.cost || 0),
-          Number(p.price || 0) - Number(p.cost || 0), st, min, stockStatus, p.variants || ""
-        ];
-      }),
-      { numberCols: [3, 4, 5, 6, 7], statusCol: 8, statusType: "stock" }
-    );
+      writeStyledSheet(ss, "المنتجات_والمخزون",
+        ["المتجر", "اسم المنتج", "سعر البيع", "التكلفة (الجملة)", "الربح للقطعة", "المخزون الحالي", "حد التنبيه", "حالة المخزون", "الألوان / القياسات"],
+        (state.products || []).filter(p => !p.deleted).map(p => {
+          const st = Number(p.stock || 0);
+          const min = Number(p.minStock ?? 3);
+          const stockStatus = st <= 0 ? "نفذ المخزون" : (st <= min ? "منخفض" : "متوفر");
+          return [
+            storeMap[p.storeId] || "", p.name, Number(p.price || 0), Number(p.cost || 0),
+            Number(p.price || 0) - Number(p.cost || 0), st, min, stockStatus, p.variants || ""
+          ];
+        }),
+        { numberCols: [3, 4, 5, 6, 7], statusCol: 8, statusType: "stock" }
+      );
 
-    writeStyledSheet(ss, "المصروفات_والإعلانات",
-      ["التاريخ","المتجر","التصنيف","المبلغ الأصلي","العملة","المعادل بالدينار (د.ع)","المعادل بالدولار ($)","ملاحظة"],
-      (state.expenses || []).filter(ex => !ex.deleted).map(ex => {
-        const amt = Number(ex.amount || 0);
-        const iqd = ex.currency === "USD" ? Math.round(amt * rate) : amt;
-        const usd = ex.currency === "IQD" ? +(amt / rate).toFixed(2) : amt;
-        return [ex.date, storeMap[ex.storeId] || "عام", ex.category || "", amt, ex.currency || "IQD", iqd, usd, ex.note || ""];
-      }),
-      { textCols: [1], numberCols: [4, 6], usdCols: [7] }
-    );
+      writeStyledSheet(ss, "المصروفات_والإعلانات",
+        ["التاريخ", "المتجر", "التصنيف", "المبلغ الأصلي", "العملة", "المعادل بالدينار (د.ع)", "المعادل بالدولار ($)", "ملاحظة"],
+        (state.expenses || []).filter(ex => !ex.deleted).map(ex => {
+          const amt = Number(ex.amount || 0);
+          const iqd = ex.currency === "USD" ? Math.round(amt * rate) : amt;
+          const usd = ex.currency === "IQD" ? +(amt / rate).toFixed(2) : amt;
+          return [ex.date, storeMap[ex.storeId] || "عام", ex.category || "", amt, ex.currency || "IQD", iqd, usd, ex.note || ""];
+        }),
+        { textCols: [1], numberCols: [4, 6], usdCols: [7] }
+      );
 
-    writeStyledSheet(ss, "العملاء_والصفحات",
-      ["اسم الصفحة / المتجر","المنصة","رقم الواتساب","المرحلة الحالية","المشكلة المرصودة","شروط الاتفاق / الملاحظات"],
-      (state.prospects || []).filter(p => !p.deleted).map(p => [
-        p.name, p.platform || "فيسبوك", p.phone, p.status, p.issue, p.notes || ""
-      ]),
-      { textCols: [3], statusCol: 4, statusType: "prospects" }
-    );
+      writeStyledSheet(ss, "العملاء_والصفحات",
+        ["اسم الصفحة / المتجر", "المنصة", "رقم الواتساب", "المرحلة الحالية", "المشكلة المرصودة", "شروط الاتفاق / الملاحظات"],
+        (state.prospects || []).filter(p => !p.deleted).map(p => [
+          p.name, p.platform || "فيسبوك", p.phone, p.status, p.issue, p.notes || ""
+        ]),
+        { textCols: [3], statusCol: 4, statusType: "prospects" }
+      );
 
-    const now = Date.now();
-    writeStyledSheet(ss, "المترددين_24س",
-      ["اسم الزبون","رقم الهاتف","المنتج / الخدمة","المتجر","ساعات الانتظار","حالة المتابعة"],
-      (state.followUps || []).filter(l => !l.deleted).map(l => {
-        const hrs = Math.max(0, Math.floor((now - (l.createdAt || now)) / 3600000));
-        return [l.name, l.phone || "", l.product, storeMap[l.storeId] || "", hrs, hrs >= 24 ? "مستحق المتابعة الآن" : "بانتظار إكمال 24س"];
-      }),
-      { textCols: [2], statusCol: 6, statusType: "leads" }
-    );
+      const now = Date.now();
+      writeStyledSheet(ss, "المترددين_24س",
+        ["اسم الزبون", "رقم الهاتف", "المنتج / الخدمة", "المتجر", "ساعات الانتظار", "حالة المتابعة"],
+        (state.followUps || []).filter(l => !l.deleted).map(l => {
+          const hrs = Math.max(0, Math.floor((now - (l.createdAt || now)) / 3600000));
+          return [l.name, l.phone || "", l.product, storeMap[l.storeId] || "", hrs, hrs >= 24 ? "مستحق المتابعة الآن" : "بانتظار إكمال 24س"];
+        }),
+        { textCols: [2], statusCol: 6, statusType: "leads" }
+      );
 
-    writeStyledSheet(ss, "المالية",
-      ["التاريخ","المصدر / المتجر","التصنيف","المبلغ الأصلي","العملة","المعادل بالدولار ($)","ملاحظة"],
-      (state.finances || []).filter(i => !i.deleted).map(i => {
-        const usd = i.currency === "IQD" ? +(Number(i.amount) / rate).toFixed(2) : Number(i.amount);
-        return [i.date, i.source, i.category || "", Number(i.amount || 0), i.currency || "USD", usd, i.note || ""];
-      }),
-      { textCols: [1], numberCols: [4], usdCols: [6] }
-    );
+      writeStyledSheet(ss, "المالية",
+        ["التاريخ", "المصدر / المتجر", "التصنيف", "المبلغ الأصلي", "العملة", "المعادل بالدولار ($)", "ملاحظة"],
+        (state.finances || []).filter(i => !i.deleted).map(i => {
+          const usd = i.currency === "IQD" ? +(Number(i.amount) / rate).toFixed(2) : Number(i.amount);
+          return [i.date, i.source, i.category || "", Number(i.amount || 0), i.currency || "USD", usd, i.note || ""];
+        }),
+        { textCols: [1], numberCols: [4], usdCols: [6] }
+      );
 
-    // 3. بناء ورقة الملخص التنفيذي بالمعادلات الحية في المقدمة
-    buildExecutiveDashboard(ss, state);
+      // 3. بناء ورقة الملخص التنفيذي بالمعادلات الحية في المقدمة
+      buildExecutiveDashboard(ss, state);
 
     } catch (reportError) {
-      return jsonOut({ok:true, revision:revisionOf(raw), warning:"تم حفظ البيانات لكن تعذر تحديث بعض أوراق التقارير: " + String(reportError)});
+      return jsonOut({ ok: true, revision: revisionOf(raw), warning: "تم حفظ البيانات لكن تعذر تحديث بعض أوراق التقارير: " + String(reportError) });
     }
-    return jsonOut({ ok: true, revision:revisionOf(raw), syncedAt: Date.now() });
+    return jsonOut({ ok: true, revision: revisionOf(raw), syncedAt: Date.now() });
   } catch (err) {
     return jsonOut({ ok: false, error: String(err) });
   } finally {
-    try { lock.releaseLock(); } catch (ignore) {}
+    try { lock.releaseLock(); } catch (ignore) { }
   }
 }
 
@@ -227,7 +227,7 @@ function buildExecutiveDashboard(ss, state) {
   sh.clear();
   sh.clearConditionalFormatRules();
   sh.setRightToLeft(true);
-  try { ss.setActiveSheet(sh); ss.moveActiveSheet(1); } catch (ignore) {}
+  try { ss.setActiveSheet(sh); ss.moveActiveSheet(1); } catch (ignore) { }
 
   sh.getRange("A1:F1").merge()
     .setValue("💎 الملخص التنفيذي للعمليات والمبيعات والمصروفات — تحديث تلقائي v5.0")
@@ -314,5 +314,5 @@ function jsonOut(obj) {
 
 // Content revision for optimistic concurrency. All writers must use this deployment.
 function revisionOf(raw) {
-  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, raw || "", Utilities.Charset.UTF_8).map(b => ('0'+(b & 255).toString(16)).slice(-2)).join('');
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, raw || "", Utilities.Charset.UTF_8).map(b => ('0' + (b & 255).toString(16)).slice(-2)).join('');
 }
