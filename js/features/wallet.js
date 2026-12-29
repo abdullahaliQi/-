@@ -492,15 +492,9 @@ function renderBackupBanner() {
 }
 
 function renderQuotaMonitor() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY) || '';
-    const kb = +((raw.length * 2) / 1024).toFixed(1);
-    const pct = Math.min(100, +((kb / 5120) * 100).toFixed(1));
-    document.getElementById('quotaText').textContent = `${kb} KB / 5120 KB (${pct}%)`;
-    const bar = document.getElementById('quotaBar');
-    bar.style.width = pct + '%';
-    bar.className = 'progress-fill ' + (pct > 80 ? 'danger' : pct > 50 ? 'warning' : 'success');
-  } catch {}
+  const label=document.getElementById('quotaText'), bar=document.getElementById('quotaBar');
+  if(label) label.textContent='الحفظ سحابي — لا تُخزن السجلات في المتصفح';
+  if(bar) bar.style.width='0%';
 }
 
 function renderStoresModalList() {

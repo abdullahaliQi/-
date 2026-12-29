@@ -1,4 +1,4 @@
-/* Personal follow-up and decision log. Never read by store sync or business exports. */
+/* Personal follow-up and decision log. Separate cloud file, never business exports. */
 (() => {
   'use strict';
   const KEY='sales_dashboard_followup_desk_v1', FORMAT='personal-followup-desk-v1';
@@ -20,12 +20,13 @@
   const btn=(txt,fn,cls='btn btn-soft')=>{const b=el('button',txt,cls);b.type='button';b.addEventListener('click',fn);return b;};
   const msg=s=>{$('fdMessage').textContent=s;};
   try{const raw=localStorage.getItem(KEY);previous=raw;if(raw){const a=JSON.parse(raw);if(!Array.isArray(a)||a.some(r=>!r||typeof r!=='object'||typeof r.subject!=='string'||!r.subject.trim()))throw Error();records=a.map(clean);}}catch(e){healthy=false;msg('تعذر قراءة السجل المحلي. لم يتم استبداله؛ احتفظ ببيانات المتصفح قبل المتابعة.');}
-  function save(next){if(!healthy){msg('الحفظ متوقف بسبب تعذر قراءة السجل السابق.');return false;}try{if(localStorage.getItem(KEY)!==previous){msg('تغير السجل في تبويب آخر. أعد تحميل الصفحة قبل الحفظ.');return false;}const raw=JSON.stringify(next);localStorage.setItem(KEY,raw);previous=raw;records=next;msg('تم حفظ السجل محلياً.');return true;}catch(e){msg('تعذر الحفظ. تحقق من مساحة المتصفح وصدّر نسخة احتياطية.');return false;}}
+  window.followupCloud = { snapshot:()=>records, load:data=>{records=Array.isArray(data)?data.filter(r=>r&&typeof r.subject==='string'&&r.subject.trim()).map(clean):[];healthy=true;render();} };
+  async function save(next){if(!healthy){msg('تعذر قراءة النسخة القديمة.');return false;}try{await savePersonalPart('records',next);records=next;msg('تم الحفظ في الملف الشخصي.');return true;}catch(e){msg('لم يتم الحفظ: '+e.message);return false;}}
   const isDue=r=>r.status!=='done'&&r.due&&r.due<=today();
   const late=r=>r.status!=='done'&&r.due&&r.due<today();
   const norm=s=>String(s||'').toLowerCase().replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/[\u064b-\u065f]/g,'');
   function event(r,action,note=''){return {...r,updated:stamp(),history:[...r.history,{at:stamp(),action,note}].slice(-500)};}
-  function change(r,patch,action,note=''){const next=event({...r,...patch},action,note);if(save(records.map(x=>x.id===r.id?next:x)))render();}
+  async function change(r,patch,action,note=''){const next=event({...r,...patch},action,note);if(await save(records.map(x=>x.id===r.id?next:x)))render();}
   function formatStamp(s){const d=new Date(s);return Number.isNaN(d.getTime())?'تاريخ غير متاح':d.toLocaleString('ar-IQ');}
   function history(r){$('fdHistoryTitle').textContent='سجل الإجراءات: '+r.subject;const host=$('fdHistoryList');host.replaceChildren();for(const h of [...r.history].reverse()){const c=el('div',undefined,'work-task');c.append(el('strong',h.action),el('span',formatStamp(h.at),'work-meta'));if(h.note)c.append(el('p',h.note,'work-note'));host.append(c);}if(!r.history.length)host.append(el('p','لا توجد إجراءات مسجلة.'));$('fdHistoryDialog').showModal();}
   function buildRefs(store,existing){refs=[];const select=$('fdRef');select.replaceChildren(new Option('مرجع عام',''));
@@ -53,18 +54,18 @@
       actions.append(btn(r.status==='done'?'إعادة فتح':'إغلاق',()=>change(r,{status:r.status==='done'?'open':'done'},r.status==='done'?'إعادة فتح':'إغلاق')));
       if(r.status!=='done'){actions.append(btn('بانتظار القرار',()=>change(r,{status:'waiting'},'بانتظار القرار')),btn('تأجيل للغد',()=>defer(r)));}
       if(r.share.trim())actions.append(btn('نسخ نتيجة المشاركة',()=>copy(r)));
-      actions.append(btn('حذف',()=>{if(confirm('حذف هذا السجل وسجل إجراءاته نهائياً؟')){if(save(records.filter(x=>x.id!==r.id)))render();}}));c.append(actions);host.append(c);
+      actions.append(btn('حذف',async()=>{if(confirm('حذف هذا السجل وسجل إجراءاته نهائياً؟')){if(await save(records.filter(x=>x.id!==r.id)))render();}}));c.append(actions);host.append(c);
     }
   }
   $('fdAdd').addEventListener('click',()=>open(null));$('fdCancel').addEventListener('click',()=>$('fdDialog').close());
-  $('fdForm').addEventListener('submit',e=>{e.preventDefault();const subject=$('fdSubject').value.trim();if(!subject){$('fdSubject').focus();return;}const old=records.find(r=>r.id===editing);const ref=refs.find(x=>x.value===$('fdRef').value);const patch={kind:$('fdKind').value,status:$('fdStatus').value,subject,note:$('fdNote').value.trim(),share:$('fdShare').value.trim(),due:$('fdDue').value,time:$('fdTime').value,refType:ref?.type||'',refId:ref?.id||'',refLabel:ref?.label||''};
-    const r=clean({...old,...patch,id:editing||uid(),store:storeAtOpen,created:old?.created||stamp()});const next=event(r,old?'تحديث السجل':'إنشاء السجل',[r.note,'الحالة: '+statuses[r.status],r.due?'الموعد: '+r.due+(r.time?' '+r.time:''):'دون موعد'].filter(Boolean).join('\n'));if(save(old?records.map(x=>x.id===editing?next:x):[...records,next])){$('fdDialog').close();render();}});
+  $('fdForm').addEventListener('submit',async e=>{e.preventDefault();const subject=$('fdSubject').value.trim();if(!subject){$('fdSubject').focus();return;}const old=records.find(r=>r.id===editing);const ref=refs.find(x=>x.value===$('fdRef').value);const patch={kind:$('fdKind').value,status:$('fdStatus').value,subject,note:$('fdNote').value.trim(),share:$('fdShare').value.trim(),due:$('fdDue').value,time:$('fdTime').value,refType:ref?.type||'',refId:ref?.id||'',refLabel:ref?.label||''};
+    const r=clean({...old,...patch,id:editing||uid(),store:storeAtOpen,created:old?.created||stamp()});const next=event(r,old?'تحديث السجل':'إنشاء السجل',[r.note,'الحالة: '+statuses[r.status],r.due?'الموعد: '+r.due+(r.time?' '+r.time:''):'دون موعد'].filter(Boolean).join('\n'));if(await save(old?records.map(x=>x.id===editing?next:x):[...records,next])){$('fdDialog').close();render();}});
   $('fdHistoryClose').addEventListener('click',()=>$('fdHistoryDialog').close());$('fdCopyClose').addEventListener('click',()=>$('fdCopyDialog').close());
   for(const id of ['fdTypeFilter','fdStatusFilter','fdSearch'])$(id).addEventListener(id==='fdSearch'?'input':'change',render);
   $('globalStoreSelect').addEventListener('change',()=>setTimeout(render,0));
   $('fdBackup').addEventListener('click',()=>{if(!healthy){msg('تعذر تصدير سجل غير مقروء.');return;}const blob=new Blob([JSON.stringify({format:FORMAT,records},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=el('a');a.href=url;a.download='personal-followups-'+today()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);msg('تم طلب تنزيل نسخة سجل المتابعات.');});
   $('fdRestore').addEventListener('click',()=>$('fdFile').click());
-  $('fdFile').addEventListener('change',async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;try{if(file.size>5*1024*1024)throw Error();const data=JSON.parse(await file.text());if(data.format!==FORMAT||!Array.isArray(data.records)||data.records.length>10000||data.records.some(r=>!r||typeof r!=='object'||typeof r.id!=='string'||!r.id||typeof r.subject!=='string'||!r.subject.trim()))throw Error();const incoming=data.records.map(clean);if(!confirm('استعادة '+incoming.length+' سجل؟ ستضاف السجلات غير الموجودة فقط.'))return;const ids=new Set(records.map(r=>r.id));const added=incoming.filter(r=>{if(ids.has(r.id))return false;ids.add(r.id);return true;});if(save([...records,...added])){render();msg('تمت إضافة '+added.length+' سجل.');}}catch(err){msg('ملف النسخة غير صالح أو تعذر قراءته.');}});
+  $('fdFile').addEventListener('change',async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;try{if(file.size>5*1024*1024)throw Error();const data=JSON.parse(await file.text());if(data.format!==FORMAT||!Array.isArray(data.records)||data.records.length>10000||data.records.some(r=>!r||typeof r!=='object'||typeof r.id!=='string'||!r.id||typeof r.subject!=='string'||!r.subject.trim()))throw Error();const incoming=data.records.map(clean);if(!confirm('استعادة '+incoming.length+' سجل؟ ستضاف السجلات غير الموجودة فقط.'))return;const ids=new Set(records.map(r=>r.id));const added=incoming.filter(r=>{if(ids.has(r.id))return false;ids.add(r.id);return true;});if(await save([...records,...added])){render();msg('تمت إضافة '+added.length+' سجل.');}}catch(err){msg('ملف النسخة غير صالح أو تعذر قراءته.');}});
   window.addEventListener('storage',e=>{if(e.key===KEY||e.key===null)msg('تغير السجل في تبويب آخر. أعد تحميل الصفحة قبل التعديل لتجنب تعارض الحفظ.');});
   render();
 })();

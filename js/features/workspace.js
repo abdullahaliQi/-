@@ -1,4 +1,4 @@
-/* Personal workspace: intentionally outside state, cloud sync and business exports. */
+/* Personal workspace: separate cloud file, never part of business sync. */
 (() => {
   'use strict';
   const KEY = 'sales_dashboard_personal_workspace_v1';
@@ -14,10 +14,12 @@
   function status(msg){ $('workStorageStatus').textContent=msg; }
   try { const raw=localStorage.getItem(KEY); if(raw){const data=JSON.parse(raw); if(!Array.isArray(data)) throw Error('format'); tasks=data.filter(t=>t&&typeof t==='object'&&t.title).map(clean); } }
   catch(e){storageOK=false; status('تعذر قراءة البيانات الشخصية. لم تُستبدل البيانات المخزنة؛ صدّرها من أدوات المتصفح قبل المتابعة.');}
-  function save(next){
-    if(!storageOK){status('الحفظ متوقف بسبب تعذر قراءة البيانات السابقة.');return false;}
-    try{localStorage.setItem(KEY,JSON.stringify(next));tasks=next;status('تم الحفظ محلياً.');return true;}
-    catch(e){status('تعذر الحفظ؛ تحقق من مساحة المتصفح وصدّر نسخة شخصية.');return false;}
+  // Legacy browser data is read only for an explicit one-time import.
+  window.workspaceCloud = { snapshot:()=>tasks, load: data=>{tasks=Array.isArray(data)?data.filter(t=>t&&typeof t.title==='string'&&t.title.trim()).map(clean):[];storageOK=true;render();} };
+  async function save(next){
+    if(!storageOK){status('تعذر قراءة النسخة القديمة؛ لا يمكن الحفظ.');return false;}
+    try{await savePersonalPart('tasks',next);tasks=next;status('تم الحفظ في الملف الشخصي.');return true;}
+    catch(e){status('لم يتم الحفظ: '+e.message);return false;}
   }
   const scope = () => state.activeStoreId || 'all';
   const visible = () => tasks.filter(t=>scope()==='all'||t.store===scope());
@@ -39,17 +41,17 @@
       const meta=[store?.name|| (t.store==='all'?'عام':'متجر غير متاح'),'أولوية '+priorities[t.priority],t.due? t.due+(t.time?' '+t.time:''):'دون موعد',overdue(t)?'متأخرة':due(t)?'مستحقة اليوم':''].filter(Boolean).join(' · ');
       card.append(el('p',meta,'work-meta'));if(t.note)card.append(el('p',t.note,'work-note'));if(t.share)card.append(el('p','نتيجة للمشاركة: '+t.share,'work-note'));
       const actions=el('div',undefined,'work-actions');actions.append(button('تعديل',()=>open(t)));
-      actions.append(button(t.status==='done'?'إعادة فتح':'إكمال',()=>{const next=tasks.map(x=>x.id===t.id?{...x,status:x.status==='done'?'open':'done',completed:x.status==='done'?'':date()}:x);if(save(next))render();}));
-      actions.append(button('حذف',()=>{if(confirm('حذف هذه المهمة الشخصية نهائياً؟')){if(save(tasks.filter(x=>x.id!==t.id)))render();}}));card.append(actions);host.append(card);
+      actions.append(button(t.status==='done'?'إعادة فتح':'إكمال',async()=>{const next=tasks.map(x=>x.id===t.id?{...x,status:x.status==='done'?'open':'done',completed:x.status==='done'?'':date()}:x);if(await save(next))render();}));
+      actions.append(button('حذف',async()=>{if(confirm('حذف هذه المهمة الشخصية نهائياً؟')){if(await save(tasks.filter(x=>x.id!==t.id)))render();}}));card.append(actions);host.append(card);
     }
   }
   function open(t){editId=t?.id||null;editStore=t?.store||scope();$('workDialogTitle').textContent=t?'تعديل المهمة':'مهمة جديدة';
     $('workTitle').value=t?.title||'';$('workPriority').value=t?.priority||'normal';$('workStatus').value=t?.status||'open';$('workDue').value=t?.due||date();$('workTime').value=t?.time||'';$('workNote').value=t?.note||'';$('workShare').value=t?.share||'';$('workDialog').showModal();$('workTitle').focus();}
   $('workAdd').addEventListener('click',()=>open(null));$('workCancel').addEventListener('click',()=>$('workDialog').close());
-  $('workForm').addEventListener('submit',e=>{e.preventDefault();const title=$('workTitle').value.trim();if(!title){$('workTitle').focus();return;}
+  $('workForm').addEventListener('submit',async e=>{e.preventDefault();const title=$('workTitle').value.trim();if(!title){$('workTitle').focus();return;}
     const old=tasks.find(t=>t.id===editId);const st=$('workStatus').value;
     const task=clean({id:editId||uid(),store:editStore,title,priority:$('workPriority').value,status:st,due:$('workDue').value,time:$('workTime').value,note:$('workNote').value,share:$('workShare').value,created:old?.created||date(),completed:st==='done'?(old?.completed||date()):''});
-    if(save(editId?tasks.map(t=>t.id===editId?task:t):[...tasks,task])){$('workDialog').close();render();}
+    if(await save(editId?tasks.map(t=>t.id===editId?task:t):[...tasks,task])){$('workDialog').close();render();}
   });
   $('workFilter').addEventListener('change',render);$('globalStoreSelect').addEventListener('change',()=>setTimeout(render,0));
   function report(){const period=$('workPeriod').value;const now=new Date();const start=new Date(now);start.setDate(start.getDate()-6);const from=getLocalDateStr(start),to=date();
@@ -61,6 +63,6 @@
   $('workCopy').addEventListener('click',async()=>{const text=$('workReportText').value;try{if(!navigator.clipboard)throw Error();await navigator.clipboard.writeText(text);$('workCopyStatus').textContent='تم النسخ. يمكنك لصق التقرير في التطبيق الذي تختاره.';}catch(e){$('workReportText').focus();$('workReportText').select();$('workCopyStatus').textContent='تعذر النسخ التلقائي؛ انسخ النص المحدد يدوياً.';}});
   $('workBackup').addEventListener('click',()=>{if(!storageOK){status('تعذر تصدير البيانات غير المقروءة.');return;}const blob=new Blob([JSON.stringify({format:'personal-workspace-v1',tasks},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=el('a');a.href=url;a.download='personal-workspace-'+date()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);status('تم طلب تنزيل النسخة الشخصية.');});
   $('workRestore').addEventListener('click',()=>$('workFile').click());
-  $('workFile').addEventListener('change',async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;try{if(file.size>5*1024*1024)throw Error();const data=JSON.parse(await file.text());if(data.format!=='personal-workspace-v1'||!Array.isArray(data.tasks)||data.tasks.length>10000||data.tasks.some(t=>!t||typeof t!=='object'||typeof t.title!=='string'||!t.title.trim()))throw Error();const incoming=data.tasks.map(clean);if(!confirm('استعادة '+incoming.length+' مهمة؟ ستُضاف المهام غير الموجودة فقط، ولن تُستبدل المهام الحالية.'))return;const ids=new Set(tasks.map(t=>t.id));const added=incoming.filter(t=>{if(ids.has(t.id))return false;ids.add(t.id);return true;});if(save([...tasks,...added])){render();status('تمت إضافة '+added.length+' مهمة من النسخة.');}}catch(err){status('ملف النسخة غير صالح أو تعذر قراءته.');}});
+  $('workFile').addEventListener('change',async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;try{if(file.size>5*1024*1024)throw Error();const data=JSON.parse(await file.text());if(data.format!=='personal-workspace-v1'||!Array.isArray(data.tasks)||data.tasks.length>10000||data.tasks.some(t=>!t||typeof t!=='object'||typeof t.title!=='string'||!t.title.trim()))throw Error();const incoming=data.tasks.map(clean);if(!confirm('استعادة '+incoming.length+' مهمة؟ ستُضاف المهام غير الموجودة فقط، ولن تُستبدل المهام الحالية.'))return;const ids=new Set(tasks.map(t=>t.id));const added=incoming.filter(t=>{if(ids.has(t.id))return false;ids.add(t.id);return true;});if(await save([...tasks,...added])){render();status('تمت إضافة '+added.length+' مهمة من النسخة.');}}catch(err){status('ملف النسخة غير صالح أو تعذر قراءته.');}});
   render();
 })();
