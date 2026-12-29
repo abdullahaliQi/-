@@ -12,7 +12,12 @@ function setCloudUiStatus(status, text) {
   if (dot) { dot.className = 'cloud-dot ' + status; if (dot.parentElement) dot.parentElement.title = text; }
   const lbl = document.getElementById('cloudSyncStatusText'); if (lbl) lbl.textContent = text;
   const top = document.getElementById('cloudSyncLabel'); if (top) top.textContent = text || 'مزامنة';
-  const banner = document.getElementById('cloudFirstStatus'); if (banner) banner.textContent = text;
+  const banner = document.getElementById('cloudFirstStatus');
+  if (banner) banner.textContent = text;
+  // Keep the fixed banner out of the way during normal synchronization.
+  // Errors remain visible so that failed saves and conflicts are not missed.
+  const bannerContainer = document.getElementById('cloudStatusBanner');
+  if (bannerContainer) bannerContainer.hidden = status !== 'error';
 }
 function refreshSyncIndicator() { if (typeof updateCloudStatus === 'function') updateCloudStatus(); }
 async function fetchCloudJson(url, options = {}) {
