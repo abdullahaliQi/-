@@ -235,6 +235,15 @@ function launchConfetti(intensity = 'normal') {
   confettiLastTs = performance.now();
 
   requestAnimationFrame(function step(now) {
+    // Stop decorative work if the user switches to Lite or reduced motion.
+    if ((state && state.theme === 'lite') || prefersReducedMotion() || document.hidden) {
+      confettiParticles.length = 0;
+      confettiRunning = false;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = 1;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
     if (confettiResizeDirty) syncConfettiCanvasSize(canvas);
     const dt = Math.min(2.2, Math.max(0.5, (now - confettiLastTs) / 16.6667));
     confettiLastTs = now;
@@ -407,7 +416,8 @@ function runOdometerTick(now) {
       continue;
     }
     job.el = el;
-    const t = Math.min(1, (now - job.startTime) / job.duration);
+    const t = ((state && state.theme === 'lite') || prefersReducedMotion() || document.hidden)
+      ? 1 : Math.min(1, (now - job.startTime) / job.duration);
     const eased = 1 - Math.pow(1 - t, 4);
     const val = t < 1 ? (job.startVal + (job.targetVal - job.startVal) * eased) : job.targetVal;
     const nextText = job.formatter(val);
