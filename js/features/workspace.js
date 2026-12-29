@@ -134,6 +134,19 @@
     $('workReport').addEventListener('click', () => { report(); $('workReportDialog').showModal(); });
     $('workPeriod').addEventListener('change', report);
     $('workReportClose').addEventListener('click', () => $('workReportDialog').close());
+    // Print only the editable sharing report, never private task notes.
+    $('workPrint').addEventListener('click', () => {
+        const reportEl = $('printWorkReport');
+        reportEl.querySelector('.report-body').textContent = $('workReportText').value;
+        document.body.setAttribute('data-print-report', 'true');
+        const cleanup = () => {
+            document.body.removeAttribute('data-print-report');
+            reportEl.querySelector('.report-body').textContent = '';
+            window.removeEventListener('afterprint', cleanup);
+        };
+        window.addEventListener('afterprint', cleanup);
+        try { window.print(); } catch (error) { cleanup(); $('workCopyStatus').textContent = 'تعذرت الطباعة في هذا المتصفح.'; }
+    });
     $('workCopy').addEventListener('click', async () => { const text = $('workReportText').value; try {
         if (!navigator.clipboard)
             throw Error();
