@@ -15,19 +15,21 @@ function sanitizeFormulaCell(val) {
 }
 
 function doGet(e) {
+  const lock = LockService.getScriptLock();
   try {
+    lock.waitLock(15000);
     const token = (e && e.parameter && e.parameter.token) || "";
-    if (SECRET_KEY && token !== SECRET_KEY) return jsonOut({ ok: false, error: "Unauthorized" });
+    if (!SECRET_KEY || SECRET_KEY === "CHANGE_ME_TO_YOUR_SECRET" || token !== SECRET_KEY) return jsonOut({ ok: false, error: "Unauthorized" });
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sh = ss.getSheetByName(STORE_SHEET);
-    if (!sh) return jsonOut({ ok: true, state: null });
+    if (!sh) return jsonOut({ ok: true, state: null, revision: revisionOf("") });
     const lastRow = sh.getLastRow();
-    if (lastRow < 1) return jsonOut({ ok: true, state: null });
+    if (lastRow < 1) return jsonOut({ ok: true, state: null, revision: revisionOf("") });
     const raw = sh.getRange(1, 1, lastRow, 1).getValues().map(r => r[0] || "").join("");
-    return jsonOut({ ok: true, state: raw ? JSON.parse(raw) : null });
+    return jsonOut({ ok: true, state: raw ? JSON.parse(raw) : null, revision: revisionOf(raw) });
   } catch (err) {
     return jsonOut({ ok: false, error: String(err) });
-  }
+  } finally { try { lock.releaseLock(); } catch (ignore) {} }
 }
 
 function doPost(e) {
@@ -35,24 +37,31 @@ function doPost(e) {
   try {
     lock.waitLock(15000);
     const body = JSON.parse((e && e.postData && e.postData.contents) || "{}");
-    if (SECRET_KEY && body.token !== SECRET_KEY) return jsonOut({ ok: false, error: "Unauthorized" });
+    if (!SECRET_KEY || SECRET_KEY === "CHANGE_ME_TO_YOUR_SECRET" || body.token !== SECRET_KEY) return jsonOut({ ok: false, error: "Unauthorized" });
     const state = body.state;
     if (!state) return jsonOut({ ok: false, error: "Missing state" });
 
     const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const existing = ss.getSheetByName(STORE_SHEET);
+    const previous = existing && existing.getLastRow() ? existing.getRange(1,1,existing.getLastRow(),1).getValues().map(r=>r[0] || "").join("") : "";
+    if (typeof body.revision !== "string" || body.revision !== revisionOf(previous)) return jsonOut({ok:false, conflict:true, error:"تعارض: تغيرت البيانات السحابية"});
     const rate = Number(state.exchangeRate) || 1500;
 
     // 1. حفظ الحالة المدمجة في ورقة مخفية _SyncStore
     let storeSh = ss.getSheetByName(STORE_SHEET) || ss.insertSheet(STORE_SHEET);
-    storeSh.clearContents();
+    // Write new snapshot before clearing obsolete trailing chunks.
     const raw = JSON.stringify(state);
     const chunks = [];
-    for (let i = 0; i < raw.length; i += CHUNK_SIZE) {
-      chunks.push([raw.substring(i, i + CHUNK_SIZE)]);
+    for (let i = 0; i < raw.length;) {
+      let end = Math.min(i + CHUNK_SIZE, raw.length);
+      if (end < raw.length && /[\uD800-\uDBFF]/.test(raw.charAt(end-1))) end--;
+      chunks.push([raw.substring(i, end)]); i = end;
     }
     if (chunks.length) storeSh.getRange(1, 1, chunks.length, 1).setNumberFormat("@").setValues(chunks);
+    if (storeSh.getLastRow() > chunks.length) storeSh.getRange(chunks.length+1,1,storeSh.getLastRow()-chunks.length,1).clearContent();
     try { if (!storeSh.isSheetHidden()) storeSh.hideSheet(); } catch (ignore) {}
 
+    try {
     const storeMap = {};
     (state.stores || []).forEach(s => { storeMap[s.id] = s.name; });
 
@@ -122,14 +131,10 @@ function doPost(e) {
     // 3. بناء ورقة الملخص التنفيذي بالمعادلات الحية في المقدمة
     buildExecutiveDashboard(ss, state);
 
-    ["Sheet1", "الورقة1"].forEach(defName => {
-      const defSh = ss.getSheetByName(defName);
-      if (defSh && ss.getSheets().length > 1) {
-        try { ss.deleteSheet(defSh); } catch (ignore) {}
-      }
-    });
-
-    return jsonOut({ ok: true, syncedAt: Date.now() });
+    } catch (reportError) {
+      return jsonOut({ok:true, revision:revisionOf(raw), warning:"تم حفظ البيانات لكن تعذر تحديث بعض أوراق التقارير: " + String(reportError)});
+    }
+    return jsonOut({ ok: true, revision:revisionOf(raw), syncedAt: Date.now() });
   } catch (err) {
     return jsonOut({ ok: false, error: String(err) });
   } finally {
@@ -305,4 +310,9 @@ function buildExecutiveDashboard(ss, state) {
 
 function jsonOut(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// Content revision for optimistic concurrency. All writers must use this deployment.
+function revisionOf(raw) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, raw || "", Utilities.Charset.UTF_8).map(b => ('0'+(b & 255).toString(16)).slice(-2)).join('');
 }
