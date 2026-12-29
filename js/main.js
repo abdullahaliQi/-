@@ -19,7 +19,10 @@ function renderAll() {
     ['renderTodayCommandBar', () => typeof renderTodayCommandBar === 'function' && renderTodayCommandBar()],
     ['renderObjections', () => typeof renderObjections === 'function' && renderObjections()],
     ['renderProspects', () => typeof renderProspects === 'function' && renderProspects()],
-    ['renderWallet', () => typeof renderWallet === 'function' && renderWallet()]
+    ['renderWallet', () => typeof renderWallet === 'function' && renderWallet()],
+    ['personalWorkspace', () => window.workspaceCloud?.refresh()],
+    ['personalFollowups', () => window.followupCloud?.refresh()],
+    ['personalJobs', () => window.jobsCloud?.refresh?.()]
   ];
   for (const [name, render] of renderers) {
     try { render(); } catch (error) { console.error('Dashboard renderer failed:', name, error); }
