@@ -1,7 +1,7 @@
 /* =========================================================
    5. PRINT (A4 & 80mm THERMAL) & ACCESSIBILITY (v4.5)
    ========================================================= */
-#printInvoiceContainer { display: none; }
+#printInvoiceContainer, #printWorkReport { display: none; }
 
 @page {
   margin: 8mm;
@@ -23,7 +23,7 @@
     print-color-adjust: exact;
   }
 
-  body > *:not(#printInvoiceContainer),
+  body > *:not(#printInvoiceContainer):not(#printWorkReport),
   .ambient-bg,
   #confettiCanvas,
   .chart-tooltip,
@@ -41,6 +41,26 @@
     margin: 0 !important;
     background: #ffffff !important;
   }
+
+  /* Only the explicitly requested report is printed; never expose the workspace. */
+  body:not([data-print-report]) #printWorkReport { display: none !important; }
+  body[data-print-report] #printInvoiceContainer { display: none !important; }
+  body[data-print-report] #printWorkReport {
+    display: block !important;
+    direction: rtl;
+    color: #17243a !important;
+    background: white !important;
+    padding: 6mm;
+    font-family: var(--font, Arial, sans-serif);
+    overflow-wrap: anywhere;
+  }
+  #printWorkReport h1 {
+    font-size: 17pt;
+    border-bottom: 1.5pt solid #334155;
+    padding-bottom: 3mm;
+    margin: 0 0 4mm;
+  }
+  #printWorkReport .report-body { white-space: pre-wrap; line-height: 1.8; }
 
   .invoice-sheet {
     border: 1.5px solid #000000 !important;
@@ -246,4 +266,18 @@ summary:focus-visible,
 input:focus-visible, select:focus-visible, textarea:focus-visible {
   outline: 2px solid var(--cyan);
   outline-offset: 2px;
+}
+
+/* Phase 4: keyboard navigation and print isolation. */
+:where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 3px;
+}
+@media print {
+  #printInvoiceContainer:empty { display: none !important; }
+  .invoice-sheet { box-sizing: border-box !important; }
+  .invoice-sheet.thermal { overflow-wrap: anywhere; }
+  .invoice-sheet.thermal .invoice-table { width: 100% !important; table-layout: fixed; }
+  .invoice-sheet.thermal .invoice-table :is(th, td) { overflow-wrap: anywhere; }
+  .invoice-sheet .flex-between { gap: 2mm; }
 }
