@@ -148,8 +148,7 @@ summary:focus-visible,
 
 /* High Contrast OS Preference */
 @media (prefers-contrast: more) {
-  :root,
-  html[data-theme="lite"] {
+  :root {
     --border: rgba(148, 197, 255, 0.58);
     --border-strong: #7dd3fc;
     --surface: #0a1530;
@@ -161,11 +160,14 @@ summary:focus-visible,
     --blur: none;
     --blur-modal: none;
   }
-  html[data-theme="daylight"] {
+  html[data-theme="daylight"],
+  html[data-theme="lite"] {
     --border: #475569;
     --border-strong: #1d4ed8;
     --surface: #ffffff;
     --surface-grad: #ffffff;
+    --surface-2: #f1f5f9;
+    --surface-2-grad: #f1f5f9;
     --muted: #334155;
     --text-3: #1e293b;
     --blur: none;

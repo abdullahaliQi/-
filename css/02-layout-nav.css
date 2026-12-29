@@ -25,7 +25,7 @@
   border-bottom: 1px solid var(--border);
   box-shadow: 0 10px 28px rgba(2, 6, 23, 0.34), inset 0 -1px 0 rgba(186, 230, 253, 0.08);
 }
-html[data-theme="daylight"] .topbar {
+html:is([data-theme="daylight"], [data-theme="lite"]) .topbar {
   box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06), inset 0 -1px 0 rgba(255, 255, 255, 0.90);
 }
 html[data-theme="lite"] .topbar { box-shadow: none; }
@@ -84,7 +84,7 @@ html[data-theme="lite"] .brand-icon { box-shadow: none; border-color: transparen
   letter-spacing: 0.03em;
   font-variant-numeric: tabular-nums;
 }
-html[data-theme="daylight"] .badge-v {
+html:is([data-theme="daylight"], [data-theme="lite"]) .badge-v {
   background: linear-gradient(135deg, #dbeafe, #eff6ff);
   color: #1e40af;
   box-shadow: none;
@@ -152,7 +152,7 @@ html[data-theme="lite"] .cloud-dot.error { box-shadow: none; }
   border-top: 1px solid var(--border);
   background: rgba(3, 7, 18, 0.32);
 }
-html[data-theme="daylight"] .desktop-nav-wrap { background: rgba(248, 250, 252, 0.90); }
+html:is([data-theme="daylight"], [data-theme="lite"]) .desktop-nav-wrap { background: rgba(248, 250, 252, 0.90); }
 html[data-theme="lite"] .desktop-nav-wrap { background: var(--surface-solid); }
 @media (min-width: 768px) { .desktop-nav-wrap { display: block; } }
 
@@ -200,7 +200,7 @@ html[data-theme="lite"] .nav-pill.active { box-shadow: none; background: #1d4ed8
   padding: 6px max(8px, env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-right));
   box-shadow: 0 -8px 26px rgba(2, 6, 23, 0.50), inset 0 1px 0 rgba(186, 230, 253, 0.12);
 }
-html[data-theme="daylight"] .mobile-nav {
+html:is([data-theme="daylight"], [data-theme="lite"]) .mobile-nav {
   box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.92);
 }
 html[data-theme="lite"] .mobile-nav { box-shadow: none; }
@@ -266,7 +266,7 @@ html[data-theme="lite"] .mobile-nav { box-shadow: none; }
   box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
 }
 .mobile-nav-btn.active .m-ico { transform: translateY(-1px) scale(1.06); }
-html[data-theme="daylight"] .mobile-nav-btn.active {
+html:is([data-theme="daylight"], [data-theme="lite"]) .mobile-nav-btn.active {
   background: linear-gradient(180deg, #eff6ff 0%, #dbeafe 100%);
   color: #1e40af;
   box-shadow: none;
@@ -724,34 +724,16 @@ select, textarea {
 /* Sync state: pending is distinct from a confirmed upload. */
 .cloud-dot.pending { background: var(--warning); }
 
-/* Phase 1 — daytime luxury: calm surfaces, restrained depth, clear navigation. */
-html[data-theme="luxury"] .ambient-bg .glow-orb {
-  filter: blur(72px);
-  opacity: .035;
-}
-html[data-theme="luxury"] .topbar {
-  box-shadow: 0 2px 12px rgba(26,43,68,.07);
-}
-html[data-theme="luxury"] .desktop-nav-wrap {
-  background: rgba(247,249,252,.96);
-}
-html[data-theme="luxury"] .brand-icon {
-  background: linear-gradient(135deg,#244b91,#17688d);
-  box-shadow: 0 3px 9px rgba(36,75,145,.20);
-}
-html[data-theme="luxury"] .nav-pill.active {
-  background: linear-gradient(135deg,#244b91,#17688d);
-  box-shadow: 0 3px 8px rgba(36,75,145,.20);
-}
-html[data-theme="luxury"] .card {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-html[data-theme="luxury"] .mobile-nav {
-  background: rgba(255,255,255,.97);
-  border-color: var(--border);
-  box-shadow: 0 -3px 14px rgba(26,43,68,.08);
-}
+/* Luxury retains the dark palette and dark navigation surfaces. */
+html[data-theme="luxury"] .ambient-bg .glow-orb { opacity: .12; }
+html[data-theme="luxury"] .topbar { background: var(--topbar-bg); }
+html[data-theme="luxury"] .desktop-nav-wrap { background: var(--surface); }
+html[data-theme="luxury"] .mobile-nav { background: var(--surface-solid); border-color: var(--border); }
+html[data-theme="lite"] .desktop-nav-wrap,
+html[data-theme="lite"] .mobile-nav { background: var(--surface-solid); border-color: var(--border); }
+html[data-theme="lite"] .topbar,
+html[data-theme="lite"] .desktop-nav-wrap,
+html[data-theme="lite"] .mobile-nav { -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
 /* A navigation strip may scroll independently without widening the page. */
 .desktop-nav { min-width: 0; overscroll-behavior-inline: contain; }
 .topbar-inner, .topbar-actions, .store-switcher { min-width: 0; }
