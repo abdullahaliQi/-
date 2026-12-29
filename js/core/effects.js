@@ -37,7 +37,7 @@ function getAudioCtx() {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (Ctx) audioCtx = new Ctx();
   }
-  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => { });
   return audioCtx;
 }
 
@@ -51,7 +51,7 @@ function bindAudioUnlockOnce() {
       if (ctx && ctx.state === 'running') {
         document.removeEventListener('pointerdown', unlock, true);
       }
-    } catch {}
+    } catch { }
   };
   document.addEventListener('pointerdown', unlock, { passive: true, capture: true });
 }
@@ -59,7 +59,7 @@ bindAudioUnlockOnce();
 
 function disconnectOnEnded(osc, gain) {
   osc.onended = () => {
-    try { osc.disconnect(); gain.disconnect(); } catch {}
+    try { osc.disconnect(); gain.disconnect(); } catch { }
   };
 }
 
@@ -136,7 +136,7 @@ function playSound(type) {
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
       osc.start(now); osc.stop(now + 0.66);
     }
-  } catch {}
+  } catch { }
 }
 
 function triggerHaptic(pattern = 15) {
@@ -145,7 +145,7 @@ function triggerHaptic(pattern = 15) {
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
       navigator.vibrate(pattern);
     }
-  } catch {}
+  } catch { }
 }
 
 /* =========================================================

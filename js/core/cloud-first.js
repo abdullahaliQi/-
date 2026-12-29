@@ -1,97 +1,222 @@
 /* Cloud-first persistence. Only connection settings are stored in this browser. */
 const CLOUD_CONFIG_KEY = 'dashboard_cloud_connections_v1';
-let cloudReady=false, businessRevision=null, personalRevision=null, personalData={tasks:[],records:[],jobs:[]};
-let businessDirty=false, businessBusy=false, businessConflict=false, businessTimer=null, businessGeneration=0, personalBusy=false;
-const cloudEl=id=>document.getElementById(id);
-function cloudStatus(text,status=''){setCloudUiStatus(status,text);}
-function connectionConfig(){try{return JSON.parse(localStorage.getItem(CLOUD_CONFIG_KEY)||'{}')||{};}catch{return {};}}
-function validEndpoint(url){return /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec(?:\?.*)?$/.test(url);}
-async function cloudRequest(cfg,method='GET',payload){
-  if(!validEndpoint(cfg?.url)||!cfg?.secret)throw Error('أدخل رابط Web App والمفتاح الصحيحين');
-  const url=new URL(cfg.url); let options={method};
-  if(method==='GET')url.searchParams.set('token',cfg.secret);
-  else options={method,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:cfg.secret,...payload})};
-  const result=await fetchCloudJson(url.toString(),options);
-  if(!result?.ok){const e=Error(result?.error||'فشل الاتصال');e.conflict=!!result?.conflict;throw e;}
-  if(typeof result.revision!=='string')throw Error('حدّث كود Apps Script إلى الإصدار الجديد أولاً');
-  return result;
+let cloudReady = false, businessRevision = null, personalRevision = null, personalData = { tasks: [], records: [], jobs: [] };
+let businessDirty = false, businessBusy = false, businessConflict = false, businessTimer = null, businessGeneration = 0, personalBusy = false;
+const cloudEl = id => document.getElementById(id);
+function cloudStatus(text, status = '') { setCloudUiStatus(status, text); }
+function connectionConfig() { try {
+    return JSON.parse(localStorage.getItem(CLOUD_CONFIG_KEY) || '{}') || {};
 }
-function queueBusinessSave(){
-  if(!cloudReady)return;
-  businessDirty=true;businessGeneration++;clearTimeout(businessTimer);
-  cloudStatus('تغييرات بانتظار الحفظ','pending');
-  if(!businessConflict)businessTimer=setTimeout(()=>saveBusinessNow(true),800);
+catch {
+    return {};
+} }
+function validEndpoint(url) { return /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec(?:\?.*)?$/.test(url); }
+async function cloudRequest(cfg, method = 'GET', payload) {
+    if (!validEndpoint(cfg?.url) || !cfg?.secret)
+        throw Error('أدخل رابط Web App والمفتاح الصحيحين');
+    const url = new URL(cfg.url);
+    let options = { method };
+    if (method === 'GET')
+        url.searchParams.set('token', cfg.secret);
+    else
+        options = { method, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token: cfg.secret, ...payload }) };
+    const result = await fetchCloudJson(url.toString(), options);
+    if (!result?.ok) {
+        const e = Error(result?.error || 'فشل الاتصال');
+        e.conflict = !!result?.conflict;
+        throw e;
+    }
+    if (typeof result.revision !== 'string')
+        throw Error('حدّث كود Apps Script إلى الإصدار الجديد أولاً');
+    return result;
 }
-async function saveBusinessNow(silent=false){
-  if(!cloudReady||businessBusy||businessConflict)return false;
-  if(!businessDirty){cloudStatus('محفوظ في السحابة','connected');return true;}
-  clearTimeout(businessTimer);businessBusy=true;cloudSyncInFlight=true;
-  const generation=businessGeneration, cfg=connectionConfig().business, snapshot=buildSanitizedSyncPayload();
-  cloudStatus('جارٍ الحفظ السحابي','syncing');
-  try{
-    const r=await cloudRequest(cfg,'POST',{state:snapshot,revision:businessRevision});businessRevision=r.revision;
-    state.sheetConfig.lastSyncAt=Date.now();
-    if(generation===businessGeneration)businessDirty=false;
-    cloudStatus(r.warning|| (businessDirty?'تغييرات بانتظار الحفظ':'محفوظ في السحابة'),businessDirty?'pending':'connected');
-    if(!silent&&typeof showToast==='function')showToast(r.warning||'تم الحفظ في Google Sheets');
-    return true;
-  }catch(e){businessConflict=!!e.conflict;cloudStatus(businessConflict?'تعارض: صدّر نسخة ثم أعد التحميل':'فشل الحفظ: '+e.message,'error');if(!silent)showToast('لم يتم الحفظ: '+e.message);return false;}
-  finally{businessBusy=false;cloudSyncInFlight=false;if(businessDirty&&generation!==businessGeneration&&!businessConflict)businessTimer=setTimeout(()=>saveBusinessNow(true),800);}
+function queueBusinessSave() {
+    if (!cloudReady)
+        return;
+    businessDirty = true;
+    businessGeneration++;
+    clearTimeout(businessTimer);
+    cloudStatus('تغييرات بانتظار الحفظ', 'pending');
+    if (!businessConflict)
+        businessTimer = setTimeout(() => saveBusinessNow(true), 800);
 }
-function updateCloudStatus(){if(!cloudReady)return;const el=cloudEl('cloudFirstStatus');if(el)el.textContent=syncUi.text;}
-async function reloadBusiness(silent=false){
-  if(!cloudReady||businessBusy)return false;
-  if(businessDirty&&!confirm('توجد تغييرات غير محفوظة. صدّر نسخة أولاً. هل تريد تجاهلها وتحميل السحابة؟'))return false;
-  businessBusy=true;cloudSyncInFlight=true;clearTimeout(businessTimer);
-  try{const cfg={...connectionConfig().business,autoSync:true,sheetLink:state.sheetConfig?.sheetLink||''};const r=await cloudRequest(cfg);if(!r.state)throw Error('ملف المتجر فارغ');
-    state=migrateState(r.state);state.sheetConfig=cfg;businessRevision=r.revision;businessDirty=false;businessConflict=false;
-    cloudStatus('تم تحميل بيانات السحابة','connected');renderAll();return true;
-  }catch(e){cloudStatus('فشل التحميل: '+e.message,'error');if(!silent)showToast(e.message);return false;}
-  finally{businessBusy=false;cloudSyncInFlight=false;}
+async function saveBusinessNow(silent = false) {
+    if (!cloudReady || businessBusy || businessConflict)
+        return false;
+    if (!businessDirty) {
+        cloudStatus('محفوظ في السحابة', 'connected');
+        return true;
+    }
+    clearTimeout(businessTimer);
+    businessBusy = true;
+    cloudSyncInFlight = true;
+    const generation = businessGeneration, cfg = connectionConfig().business, snapshot = buildSanitizedSyncPayload();
+    cloudStatus('جارٍ الحفظ السحابي', 'syncing');
+    try {
+        const r = await cloudRequest(cfg, 'POST', { state: snapshot, revision: businessRevision });
+        businessRevision = r.revision;
+        state.sheetConfig.lastSyncAt = Date.now();
+        if (generation === businessGeneration)
+            businessDirty = false;
+        cloudStatus(r.warning || (businessDirty ? 'تغييرات بانتظار الحفظ' : 'محفوظ في السحابة'), businessDirty ? 'pending' : 'connected');
+        if (!silent && typeof showToast === 'function')
+            showToast(r.warning || 'تم الحفظ في Google Sheets');
+        return true;
+    }
+    catch (e) {
+        businessConflict = !!e.conflict;
+        cloudStatus(businessConflict ? 'تعارض: صدّر نسخة ثم أعد التحميل' : 'فشل الحفظ: ' + e.message, 'error');
+        if (!silent)
+            showToast('لم يتم الحفظ: ' + e.message);
+        return false;
+    }
+    finally {
+        businessBusy = false;
+        cloudSyncInFlight = false;
+        if (businessDirty && generation !== businessGeneration && !businessConflict)
+            businessTimer = setTimeout(() => saveBusinessNow(true), 800);
+    }
 }
-async function savePersonalPart(key,value){
-  if(!cloudReady||personalBusy)throw Error('الاتصال الشخصي غير جاهز');
-  personalBusy=true;const next={...personalData,[key]:value};const overlay=cloudEl('personalSaving');overlay.hidden=false;
-  try{const r=await cloudRequest(connectionConfig().personal,'POST',{state:next,revision:personalRevision});personalRevision=r.revision;personalData=next;return true;}
-  catch(e){throw Error(e.conflict?'تغير السجل في جهاز آخر؛ صدّر نسخة ثم أعد تحميل الصفحة':e.message);}
-  finally{personalBusy=false;overlay.hidden=true;}
+function updateCloudStatus() { if (!cloudReady)
+    return; const el = cloudEl('cloudFirstStatus'); if (el)
+    el.textContent = syncUi.text; }
+async function reloadBusiness(silent = false) {
+    if (!cloudReady || businessBusy)
+        return false;
+    if (businessDirty && !confirm('توجد تغييرات غير محفوظة. صدّر نسخة أولاً. هل تريد تجاهلها وتحميل السحابة؟'))
+        return false;
+    businessBusy = true;
+    cloudSyncInFlight = true;
+    clearTimeout(businessTimer);
+    try {
+        const cfg = { ...connectionConfig().business, autoSync: true, sheetLink: state.sheetConfig?.sheetLink || '' };
+        const r = await cloudRequest(cfg);
+        if (!r.state)
+            throw Error('ملف المتجر فارغ');
+        state = migrateState(r.state);
+        state.sheetConfig = cfg;
+        businessRevision = r.revision;
+        businessDirty = false;
+        businessConflict = false;
+        cloudStatus('تم تحميل بيانات السحابة', 'connected');
+        renderAll();
+        return true;
+    }
+    catch (e) {
+        cloudStatus('فشل التحميل: ' + e.message, 'error');
+        if (!silent)
+            showToast(e.message);
+        return false;
+    }
+    finally {
+        businessBusy = false;
+        cloudSyncInFlight = false;
+    }
 }
-window.addEventListener('beforeunload',e=>{if(businessDirty||businessBusy||personalBusy){e.preventDefault();e.returnValue='';}});
-window.addEventListener('online',()=>{if(cloudReady&&businessDirty&&!businessConflict)queueBusinessSave();});
+async function savePersonalPart(key, value) {
+    if (!cloudReady || personalBusy)
+        throw Error('الاتصال الشخصي غير جاهز');
+    personalBusy = true;
+    const next = { ...personalData, [key]: value };
+    const overlay = cloudEl('personalSaving');
+    overlay.hidden = false;
+    try {
+        const r = await cloudRequest(connectionConfig().personal, 'POST', { state: next, revision: personalRevision });
+        personalRevision = r.revision;
+        personalData = next;
+        return true;
+    }
+    catch (e) {
+        throw Error(e.conflict ? 'تغير السجل في جهاز آخر؛ صدّر نسخة ثم أعد تحميل الصفحة' : e.message);
+    }
+    finally {
+        personalBusy = false;
+        overlay.hidden = true;
+    }
+}
+window.addEventListener('beforeunload', e => { if (businessDirty || businessBusy || personalBusy) {
+    e.preventDefault();
+    e.returnValue = '';
+} });
+window.addEventListener('online', () => { if (cloudReady && businessDirty && !businessConflict)
+    queueBusinessSave(); });
 // Retry transient failures, never overwrite a conflicting revision.
-setInterval(()=>{if(cloudReady&&businessDirty&&!businessBusy&&!businessConflict&&navigator.onLine)saveBusinessNow(true);},30000);
-async function startCloud(){
-  const button=cloudEl('cloudConnect'), message=cloudEl('cloudSetupMessage');
-  const business={url:cloudEl('businessUrl').value.trim(),secret:cloudEl('businessKey').value.trim(),sheetLink:state.sheetConfig?.sheetLink||'',autoSync:true};
-  const personal={url:cloudEl('personalUrl').value.trim(),secret:cloudEl('personalKey').value.trim()};
-  if(!validEndpoint(business.url)||!validEndpoint(personal.url)||!business.secret||!personal.secret||business.url===personal.url){message.textContent='أدخل رابطين مختلفين ومفتاحين للمتجر والملف الشخصي.';return;}
-  button.disabled=true;message.textContent='جارٍ قراءة الملفين…';
-  try{
-    const [b,p]=await Promise.all([cloudRequest(business),cloudRequest(personal)]);
-    const importLegacy=cloudEl('cloudImportLegacy').checked;
-    const legacyBusiness=state, legacyTasks=workspaceCloud.snapshot(),legacyRecords=followupCloud.snapshot();
-    let bs=b.state, ps=p.state;
-    if(bs!==null&&(!bs||typeof bs!=='object'||Array.isArray(bs)))throw Error('بيانات المتجر غير صالحة');
-    if(ps!==null&&(!Array.isArray(ps.tasks)||!Array.isArray(ps.records)))throw Error('الملف الشخصي غير صالح');
-    // Never replace existing cloud data with legacy browser data.
-    if(bs===null){bs=importLegacy?legacyBusiness:getDefaultState();const copy=JSON.parse(JSON.stringify(bs));delete copy.sheetConfig;delete copy.lastBackupAt;delete copy.backupSnoozeUntil;const r=await cloudRequest(business,'POST',{state:copy,revision:b.revision});b.revision=r.revision;}
-    if(ps===null){ps={tasks:importLegacy?legacyTasks:[],records:importLegacy?legacyRecords:[]};const r=await cloudRequest(personal,'POST',{state:ps,revision:p.revision});p.revision=r.revision;}
-    // Persist connection settings only, never business or personal records.
-    localStorage.setItem(CLOUD_CONFIG_KEY,JSON.stringify({business,personal}));
-    state=migrateState(bs);state.sheetConfig={...business,lastSyncAt:Date.now()};
-    businessRevision=b.revision;personalRevision=p.revision;personalData=ps;
-    workspaceCloud.load(ps.tasks);followupCloud.load(ps.records);jobsCloud.load(ps.jobs||[]);
-    cloudReady=true;businessDirty=false;businessConflict=false;
-    cloudEl('cloudSetup').hidden=true;cloudStatus('محفوظ في السحابة','connected');renderAll();
-  }catch(e){message.textContent='تعذر الاتصال: '+e.message+' — لم تُستبدل البيانات السحابية الموجودة.';}
-  finally{button.disabled=false;}
+setInterval(() => { if (cloudReady && businessDirty && !businessBusy && !businessConflict && navigator.onLine)
+    saveBusinessNow(true); }, 30000);
+async function startCloud() {
+    const button = cloudEl('cloudConnect'), message = cloudEl('cloudSetupMessage');
+    const business = { url: cloudEl('businessUrl').value.trim(), secret: cloudEl('businessKey').value.trim(), sheetLink: state.sheetConfig?.sheetLink || '', autoSync: true };
+    const personal = { url: cloudEl('personalUrl').value.trim(), secret: cloudEl('personalKey').value.trim() };
+    if (!validEndpoint(business.url) || !validEndpoint(personal.url) || !business.secret || !personal.secret || business.url === personal.url) {
+        message.textContent = 'أدخل رابطين مختلفين ومفتاحين للمتجر والملف الشخصي.';
+        return;
+    }
+    button.disabled = true;
+    message.textContent = 'جارٍ قراءة الملفين…';
+    try {
+        const [b, p] = await Promise.all([cloudRequest(business), cloudRequest(personal)]);
+        const importLegacy = cloudEl('cloudImportLegacy').checked;
+        const legacyBusiness = state, legacyTasks = workspaceCloud.snapshot(), legacyRecords = followupCloud.snapshot();
+        let bs = b.state, ps = p.state;
+        if (bs !== null && (!bs || typeof bs !== 'object' || Array.isArray(bs)))
+            throw Error('بيانات المتجر غير صالحة');
+        if (ps !== null && (!Array.isArray(ps.tasks) || !Array.isArray(ps.records) || (ps.jobs !== undefined && !Array.isArray(ps.jobs))))
+            throw Error('الملف الشخصي غير صالح');
+        // Reject malformed records instead of silently dropping them on the next save.
+        if (ps !== null) {
+            const validRows = (rows, field) => rows.every(row => row && typeof row === 'object' && typeof row[field] === 'string' && row[field].trim());
+            if (!validRows(ps.tasks, 'title') || !validRows(ps.records, 'subject') || (ps.jobs && !validRows(ps.jobs, 'name')))
+                throw Error('توجد سجلات شخصية غير صالحة؛ لم يتم تعديلها');
+        }
+        // Never replace existing cloud data with legacy browser data.
+        if (bs === null) {
+            bs = importLegacy ? legacyBusiness : getDefaultState();
+            const copy = JSON.parse(JSON.stringify(bs));
+            delete copy.sheetConfig;
+            delete copy.lastBackupAt;
+            delete copy.backupSnoozeUntil;
+            const r = await cloudRequest(business, 'POST', { state: copy, revision: b.revision });
+            b.revision = r.revision;
+        }
+        if (ps === null) {
+            ps = { tasks: importLegacy ? legacyTasks : [], records: importLegacy ? legacyRecords : [], jobs: [] };
+            const r = await cloudRequest(personal, 'POST', { state: ps, revision: p.revision });
+            p.revision = r.revision;
+        }
+        // Persist connection settings only, never business or personal records.
+        localStorage.setItem(CLOUD_CONFIG_KEY, JSON.stringify({ business, personal }));
+        state = migrateState(bs);
+        state.sheetConfig = { ...business, lastSyncAt: Date.now() };
+        businessRevision = b.revision;
+        personalRevision = p.revision;
+        personalData = ps;
+        workspaceCloud.load(ps.tasks);
+        followupCloud.load(ps.records);
+        jobsCloud.load(ps.jobs || []);
+        cloudReady = true;
+        businessDirty = false;
+        businessConflict = false;
+        cloudEl('cloudSetup').hidden = true;
+        cloudStatus('محفوظ في السحابة', 'connected');
+        renderAll();
+    }
+    catch (e) {
+        message.textContent = 'تعذر الاتصال: ' + e.message + ' — لم تُستبدل البيانات السحابية الموجودة.';
+    }
+    finally {
+        button.disabled = false;
+    }
 }
-document.addEventListener('DOMContentLoaded',()=>{
-  const cfg=connectionConfig(), legacy=state.sheetConfig||{};
-  cloudEl('businessUrl').value=cfg.business?.url||legacy.url||'';cloudEl('businessKey').value=cfg.business?.secret||legacy.secret||'';
-  cloudEl('personalUrl').value=cfg.personal?.url||'';cloudEl('personalKey').value=cfg.personal?.secret||'';
-  cloudEl('cloudConnect').addEventListener('click',startCloud);
-  cloudEl('cloudReload').addEventListener('click',()=>{if(confirm('إعادة تحميل بيانات السحابة؟ تأكد من حفظ أو تصدير التغييرات المعلقة.'))location.reload();});
-  ['gasUrlInput','gasSecretInput','gasAutoSyncCheck'].forEach(id=>{const e=cloudEl(id);if(e)e.disabled=true;});
-  cloudEl('cloudSetup').hidden=false;
+document.addEventListener('DOMContentLoaded', () => {
+    const cfg = connectionConfig(), legacy = state.sheetConfig || {};
+    cloudEl('businessUrl').value = cfg.business?.url || legacy.url || '';
+    cloudEl('businessKey').value = cfg.business?.secret || legacy.secret || '';
+    cloudEl('personalUrl').value = cfg.personal?.url || '';
+    cloudEl('personalKey').value = cfg.personal?.secret || '';
+    cloudEl('cloudConnect').addEventListener('click', startCloud);
+    cloudEl('cloudReload').addEventListener('click', () => { if (confirm('إعادة تحميل بيانات السحابة؟ تأكد من حفظ أو تصدير التغييرات المعلقة.'))
+        location.reload(); });
+    ['gasUrlInput', 'gasSecretInput', 'gasAutoSyncCheck'].forEach(id => { const e = cloudEl(id); if (e)
+        e.disabled = true; });
+    cloudEl('cloudSetup').hidden = false;
 });

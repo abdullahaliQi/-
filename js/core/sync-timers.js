@@ -7,25 +7,25 @@ const CLOUD_TIMEOUT_MS = 20000;
 let cloudSyncInFlight = false;
 let syncUi = { status: '', text: '' };
 function setCloudUiStatus(status, text) {
-  syncUi = {status, text};
+  syncUi = { status, text };
   const dot = document.getElementById('cloudDot');
-  if (dot) { dot.className = 'cloud-dot ' + status; if(dot.parentElement) dot.parentElement.title = text; }
-  const lbl = document.getElementById('cloudSyncStatusText'); if(lbl) lbl.textContent = text;
-  const top = document.getElementById('cloudSyncLabel'); if(top) top.textContent = text || 'مزامنة';
-  const banner = document.getElementById('cloudFirstStatus'); if(banner) banner.textContent = text;
+  if (dot) { dot.className = 'cloud-dot ' + status; if (dot.parentElement) dot.parentElement.title = text; }
+  const lbl = document.getElementById('cloudSyncStatusText'); if (lbl) lbl.textContent = text;
+  const top = document.getElementById('cloudSyncLabel'); if (top) top.textContent = text || 'مزامنة';
+  const banner = document.getElementById('cloudFirstStatus'); if (banner) banner.textContent = text;
 }
-function refreshSyncIndicator() { if(typeof updateCloudStatus === 'function') updateCloudStatus(); }
+function refreshSyncIndicator() { if (typeof updateCloudStatus === 'function') updateCloudStatus(); }
 async function fetchCloudJson(url, options = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), CLOUD_TIMEOUT_MS);
   try {
-    const res = await fetch(url, {...options, signal:controller.signal});
-    if(!res.ok) throw Error('HTTP '+res.status);
+    const res = await fetch(url, { ...options, signal: controller.signal });
+    if (!res.ok) throw Error('HTTP ' + res.status);
     return JSON.parse(await res.text());
   } finally { clearTimeout(timer); }
 }
-async function cloudPush(silent=false) { return saveBusinessNow(silent); }
-async function cloudPull(silent=false) { return reloadBusiness(silent); }
+async function cloudPush(silent = false) { return saveBusinessNow(silent); }
+async function cloudPull(silent = false) { return reloadBusiness(silent); }
 async function cloudTwoWaySync() { return saveBusinessNow(false); }
 
 /* =========================================================

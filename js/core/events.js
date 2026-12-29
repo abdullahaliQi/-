@@ -69,7 +69,7 @@ document.addEventListener('visibilitychange', () => {
 function cancelModalAnim(modal) {
   const prev = modalAnims.get(modal);
   if (prev) {
-    prev.forEach(a => { try { a.cancel(); } catch {} });
+    prev.forEach(a => { try { a.cancel(); } catch { } });
     modalAnims.delete(modal);
   }
 }
@@ -155,7 +155,7 @@ function closeModal(idOrEl) {
 function openFabMenuAnimated() {
   const fab = document.getElementById('fabMenu');
   if (!fab) return;
-  if (fabAnimRef.anim) { try { fabAnimRef.anim.cancel(); } catch {} fabAnimRef.anim = null; }
+  if (fabAnimRef.anim) { try { fabAnimRef.anim.cancel(); } catch { } fabAnimRef.anim = null; }
   delete fab.dataset.closing;
   fab.classList.remove('hidden');
   if (!evtNoMotion() && typeof fab.animate === 'function') {
@@ -173,7 +173,7 @@ function openFabMenuAnimated() {
 function closeFabMenuAnimated() {
   const fab = document.getElementById('fabMenu');
   if (!fab || fab.classList.contains('hidden') || fab.dataset.closing === '1') return;
-  if (fabAnimRef.anim) { try { fabAnimRef.anim.cancel(); } catch {} fabAnimRef.anim = null; }
+  if (fabAnimRef.anim) { try { fabAnimRef.anim.cancel(); } catch { } fabAnimRef.anim = null; }
   if (evtNoMotion() || typeof fab.animate !== 'function') {
     fab.classList.add('hidden');
     return;
@@ -621,7 +621,7 @@ document.addEventListener('click', e => {
     case 'confirm-reset': openConfirm('إعادة ضبط المصنع', 'سيتم استبدال بيانات المتجر السحابية بالإعدادات الافتراضية عند الحفظ. صدّر نسخة احتياطية أولاً. هل تريد المتابعة؟', () => {
       if (pendingStockSideTimer) { clearTimeout(pendingStockSideTimer); pendingStockSideTimer = null; }
       if (pendingSaveTimer) { clearTimeout(pendingSaveTimer); pendingSaveTimer = null; pendingSaveSync = false; }
-      const cfg = {...state.sheetConfig}; state = getDefaultState(); state.sheetConfig = cfg; saveState(false); runDeferredRenderAll(); showToast('تمت إعادة الضبط');
+      const cfg = { ...state.sheetConfig }; state = getDefaultState(); state.sheetConfig = cfg; saveState(false); runDeferredRenderAll(); showToast('تمت إعادة الضبط');
     }); break;
   }
 });
@@ -740,7 +740,7 @@ document.getElementById('hapticsCheck')?.addEventListener('change', e => { state
 
 // Connections are configured only on the startup connection screen.
 document.getElementById('gasSheetLinkInput')?.addEventListener('change', e => {
-  state.sheetConfig.sheetLink=e.target.value.trim();
+  state.sheetConfig.sheetLink = e.target.value.trim();
 });
 
 document.getElementById('confirmOkBtn')?.addEventListener('click', () => { const cb = confirmCallback; confirmCallback = null; closeModal('confirmModal'); if (cb) cb(); });
@@ -769,7 +769,7 @@ document.getElementById('importJsonFile')?.addEventListener('change', e => {
 });
 document.getElementById('restoreJsonFile')?.addEventListener('change', e => {
   const file = e.target.files[0]; e.target.value = '';
-  readDashboardBackup(file, parsed => openConfirm('استعادة نسخة كاملة', 'سيتم استبدال البيانات المحلية بالنسخة المختارة. صدّر نسخة من بياناتك الحالية أولاً. تبقى إعدادات الربط المحلية. هل تريد المتابعة؟', () => {
+  readDashboardBackup(file, parsed => openConfirm('استعادة نسخة كاملة', 'سيتم استبدال بيانات المتجر بالنسخة المختارة ومزامنتها مع السحابة. صدّر نسخة من بياناتك الحالية أولاً. تبقى إعدادات الربط المحلية. هل تريد المتابعة؟', () => {
     if (cloudSyncInFlight) { showToast('انتظر انتهاء المزامنة قبل الاستعادة'); return; }
     flushStockSideEffects(); flushPendingSave();
     const previous = state;
@@ -782,7 +782,7 @@ document.getElementById('restoreJsonFile')?.addEventListener('change', e => {
     clearTimeout(autoSyncTimer);
     setCloudUiStatus('', '');
     runDeferredRenderAll();
-    showToast('تمت الاستعادة محلياً؛ راجع البيانات قبل المزامنة');
+    showToast('تمت الاستعادة في الذاكرة؛ راقب حالة الحفظ السحابي');
   }));
 });
 

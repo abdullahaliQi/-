@@ -52,34 +52,36 @@ function migrateState(rawObj = null) {
   try {
     const parsedStores = Array.isArray(parsed.stores)
       ? parsed.stores.filter(isPlainObj).map(s => ({
-          id: s.id || 'st_' + Math.random().toString(36).slice(2, 7),
-          name: s.name || 'متجر',
-          localGov: s.localGov || 'البصرة',
-          localFee: Math.max(0, toSafeNum(s.localFee, 0)),
-          outsideFee: Math.max(0, toSafeNum(s.outsideFee, 0)),
-          monthlySalary: Math.max(0, toSafeNum(s.monthlySalary, 0)),
-          salaryCurrency: s.salaryCurrency === 'IQD' ? 'IQD' : 'USD',
-          commPerOrder: Math.max(0, toSafeNum(s.commPerOrder, 0)),
-          commPct: Math.max(0, toSafeNum(s.commPct, 0)),
-          updatedAt: toSafeTs(s.updatedAt, fallbackTs),
-          deleted: !!s.deleted
-        }))
+        ...s,
+        id: s.id || 'st_' + Math.random().toString(36).slice(2, 7),
+        name: s.name || 'متجر',
+        localGov: s.localGov || 'البصرة',
+        localFee: Math.max(0, toSafeNum(s.localFee, 0)),
+        outsideFee: Math.max(0, toSafeNum(s.outsideFee, 0)),
+        monthlySalary: Math.max(0, toSafeNum(s.monthlySalary, 0)),
+        salaryCurrency: s.salaryCurrency === 'IQD' ? 'IQD' : 'USD',
+        commPerOrder: Math.max(0, toSafeNum(s.commPerOrder, 0)),
+        commPct: Math.max(0, toSafeNum(s.commPct, 0)),
+        updatedAt: toSafeTs(s.updatedAt, fallbackTs),
+        deleted: !!s.deleted
+      }))
       : [];
-    const stores = parsedStores.length ? parsedStores : defaults.stores;
+    const stores = Array.isArray(parsed.stores) ? parsedStores : defaults.stores;
 
     const products = Array.isArray(parsed.products)
       ? parsed.products.filter(isPlainObj).map(p => ({
-          id: p.id || 'pr_' + Math.random().toString(36).slice(2, 7),
-          storeId: p.storeId || stores[0].id,
-          name: p.name || 'منتج',
-          price: Math.max(0, toSafeNum(p.price, 0)),
-          cost: Math.max(0, toSafeNum(p.cost, 0)),
-          stock: Math.max(0, toSafeNum(p.stock, 0)),
-          minStock: Math.max(0, toSafeNum(p.minStock, 3)),
-          variants: p.variants || '',
-          updatedAt: toSafeTs(p.updatedAt, fallbackTs),
-          deleted: !!p.deleted
-        }))
+        ...p,
+        id: p.id || 'pr_' + Math.random().toString(36).slice(2, 7),
+        storeId: p.storeId || stores[0]?.id || '',
+        name: p.name || 'منتج',
+        price: Math.max(0, toSafeNum(p.price, 0)),
+        cost: Math.max(0, toSafeNum(p.cost, 0)),
+        stock: Math.max(0, toSafeNum(p.stock, 0)),
+        minStock: Math.max(0, toSafeNum(p.minStock, 3)),
+        variants: p.variants || '',
+        updatedAt: toSafeTs(p.updatedAt, fallbackTs),
+        deleted: !!p.deleted
+      }))
       : [];
 
     const doneMap = {}, customByDay = {};
@@ -106,25 +108,26 @@ function migrateState(rawObj = null) {
 
     const orders = Array.isArray(parsed.orders)
       ? parsed.orders.filter(isPlainObj).map(o => ({
-          ...o,
-          altPhone: o.altPhone || '',
-          notes: o.notes || '',
-          productId: o.productId || '',
-          qty: Math.max(1, toSafeNum(o.qty, 1)),
-          discount: Math.max(0, toSafeNum(o.discount, 0)),
-          trackingNo: o.trackingNo || '',
-          stockDeducted: !!o.stockDeducted,
-          status: mapLegacyOrderStatus(o.status),
-          createdAt: toSafeTs(o.createdAt, o.date ? (parseLocalDateMs(o.date) || fallbackTs) : fallbackTs),
-          updatedAt: toSafeTs(o.updatedAt, fallbackTs),
-          deleted: !!o.deleted
-        }))
+        ...o,
+        altPhone: o.altPhone || '',
+        notes: o.notes || '',
+        productId: o.productId || '',
+        qty: Math.max(1, toSafeNum(o.qty, 1)),
+        discount: Math.max(0, toSafeNum(o.discount, 0)),
+        trackingNo: o.trackingNo || '',
+        stockDeducted: !!o.stockDeducted,
+        status: mapLegacyOrderStatus(o.status),
+        createdAt: toSafeTs(o.createdAt, o.date ? (parseLocalDateMs(o.date) || fallbackTs) : fallbackTs),
+        updatedAt: toSafeTs(o.updatedAt, fallbackTs),
+        deleted: !!o.deleted
+      }))
       : [];
 
     const rawFin = Array.isArray(parsed.finances)
       ? parsed.finances
       : (Array.isArray(parsed.incomes) ? parsed.incomes : []);
     const finances = rawFin.filter(isPlainObj).map(i => ({
+      ...i,
       id: i.id || 'inc_' + Math.random().toString(36).slice(2, 7),
       amount: toSafeNum(i.amount ?? i.amountUsd, 0),
       currency: i.currency === 'IQD' ? 'IQD' : 'USD',
@@ -138,12 +141,12 @@ function migrateState(rawObj = null) {
 
     const prospects = Array.isArray(parsed.prospects)
       ? parsed.prospects.filter(isPlainObj).map(p => ({
-          ...p,
-          platform: p.platform || 'فيسبوك',
-          notes: p.notes || p.niche || '',
-          updatedAt: toSafeTs(p.updatedAt, fallbackTs),
-          deleted: !!p.deleted
-        }))
+        ...p,
+        platform: p.platform || 'فيسبوك',
+        notes: p.notes || p.niche || '',
+        updatedAt: toSafeTs(p.updatedAt, fallbackTs),
+        deleted: !!p.deleted
+      }))
       : [];
 
     const rawFollow = Array.isArray(parsed.followUps)
@@ -158,10 +161,10 @@ function migrateState(rawObj = null) {
 
     const parsedReplies = Array.isArray(parsed.replies)
       ? parsed.replies.filter(isPlainObj).map(r => ({
-          ...r,
-          updatedAt: toSafeTs(r.updatedAt, fallbackTs),
-          deleted: !!r.deleted
-        }))
+        ...r,
+        updatedAt: toSafeTs(r.updatedAt, fallbackTs),
+        deleted: !!r.deleted
+      }))
       : [];
     const replies = parsedReplies.length ? parsedReplies : defaults.replies;
 
@@ -170,16 +173,16 @@ function migrateState(rawObj = null) {
 
     const expenses = Array.isArray(parsed.expenses)
       ? parsed.expenses.filter(isPlainObj).map(ex => ({
-          id: ex.id || 'exp_' + Math.random().toString(36).slice(2, 7),
-          amount: Math.max(0, toSafeNum(ex.amount, 0)),
-          currency: ex.currency === 'USD' ? 'USD' : 'IQD',
-          category: ex.category || 'تمويل إعلانات',
-          storeId: ex.storeId || 'all',
-          date: ex.date || getLocalDateStr(),
-          note: ex.note || '',
-          updatedAt: toSafeTs(ex.updatedAt, fallbackTs),
-          deleted: !!ex.deleted
-        }))
+        id: ex.id || 'exp_' + Math.random().toString(36).slice(2, 7),
+        amount: Math.max(0, toSafeNum(ex.amount, 0)),
+        currency: ex.currency === 'USD' ? 'USD' : 'IQD',
+        category: ex.category || 'تمويل إعلانات',
+        storeId: ex.storeId || 'all',
+        date: ex.date || getLocalDateStr(),
+        note: ex.note || '',
+        updatedAt: toSafeTs(ex.updatedAt, fallbackTs),
+        deleted: !!ex.deleted
+      }))
       : [];
 
     const customerMeta = isPlainObj(parsed.customerMeta) ? parsed.customerMeta : {};
