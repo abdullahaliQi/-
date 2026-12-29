@@ -114,3 +114,24 @@
     display: none!important;
   }
 }
+
+/* Phase 3: shared workspace, jobs and follow-up components. */
+.work-head { gap: 14px; }
+.work-head h2,.work-toolbar h3 { line-height: 1.45; }
+.work-head p,.work-meta { line-height: 1.65; }
+.work-metrics { gap: 12px; }
+.work-metric { gap: 7px; }
+.work-metric span { color: var(--text-3); line-height: 1.5; }
+.work-metric strong { color: var(--text); line-height: 1.25; }
+.work-list { gap: 12px; }
+.work-task { background: var(--surface-2); color: var(--text); border-color: var(--border); padding: 14px; gap: 10px; border-radius: var(--radius-md, 15px); }
+.work-task .work-toolbar { align-items: flex-start; }
+.work-task .work-toolbar strong { min-width: 0; line-height: 1.55; }
+.work-tag { color: var(--primary-text); background: var(--primary-soft); border-color: var(--border); line-height: 1.5; }
+.work-note { color: var(--text-2); line-height: 1.7; overflow-wrap: anywhere; }
+.work-task .work-actions { border-block-start: 1px solid var(--border); padding-block-start: 10px; }
+.work-dialog { background: var(--surface-solid); color: var(--text); box-sizing: border-box; }
+.work-dialog .work-actions { gap: 8px; }
+.work-dialog :is(input,select,textarea) { color: var(--text); }
+@media(max-width:700px) { .work-metrics { gap: 8px; } .work-task { padding: 11px; } }
+@media(max-width:420px) { .work-task .work-actions .btn { flex: 1 1 45%; } }

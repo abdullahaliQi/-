@@ -696,3 +696,23 @@ html[data-theme="lite"] .fab-btn { box-shadow: none; background: #1d4ed8; }
 #ordSearch, #crmSearch, #planSearch { min-width: 0 !important; max-width: 100%; }
 #ordSearch, #crmSearch { flex: 1 1 180px; }
 #planSearch { width: 100%; }
+
+/* Phase 2 — shared component polish; semantic colors follow the active theme. */
+.pill { line-height: 1.45; overflow-wrap: anywhere; vertical-align: middle; }
+.pill-dot { box-shadow: none; }
+.progress-track, .goal-mini-bar { isolation: isolate; }
+.ring-center { pointer-events: none; }
+.kpi-card { min-width: 0; overflow-wrap: anywhere; }
+.kpi-val { font-variant-numeric: tabular-nums; }
+.chart-tooltip { max-width: min(280px, 90vw); overflow-wrap: anywhere; }
+/* Touch and keyboard feedback must not depend on hover. */
+@media (hover: none), (pointer: coarse) {
+  .pill { transition: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .progress-fill::after, .goal-mini-fill::after,
+  .ring-wrap.is-complete .ring-prog, .progress-fill.is-pulsing,
+  .spark-line-anim, .kpi-card.is-bumped { animation: none; }
+  .spark-line-anim { stroke-dashoffset: 0; }
+  .progress-fill, .ring-prog { transition: none; }
+}

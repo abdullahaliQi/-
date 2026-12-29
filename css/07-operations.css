@@ -9,3 +9,22 @@ button.ops-metric{cursor:pointer} .ops-metric span{font-size:.8rem;color:var(--t
 .ops-dialog input{width:100%;box-sizing:border-box;margin:14px 0;padding:12px;min-height:44px}.ops-results{display:grid;gap:7px}.ops-result{display:grid;gap:4px;text-align:start;padding:10px;border:1px solid var(--border,gray);border-radius:8px;background:transparent;color:inherit;font:inherit;cursor:pointer}.ops-result span{font-size:.8rem;color:var(--text-3)}
 .ops-overview button:focus-visible,.ops-dialog button:focus-visible{outline:2px solid var(--primary,#4f9cff);outline-offset:2px}
 @media(max-width:800px){.ops-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:420px){.ops-actions .btn{flex:1 1 42%}.ops-key{display:none}}@media print{.ops-overview,.ops-dialog{display:none!important}}
+
+/* Phase 3: operational hierarchy; theme tokens remain the color authority. */
+.ops-overview { gap: 16px; }
+.ops-heading h2 { font-size: clamp(1.15rem, 2vw, 1.45rem); line-height: 1.4; }
+.ops-heading p { line-height: 1.6; }
+.ops-grid { gap: 12px; }
+.ops-metric { position: relative; padding: 14px; background: var(--surface-2); border-color: var(--border); border-radius: var(--radius-md, 15px); gap: 8px; }
+.ops-metric span { line-height: 1.5; }
+.ops-metric strong { color: var(--text); line-height: 1.25; }
+button.ops-metric { transition: border-color 150ms ease, background-color 150ms ease; }
+button.ops-metric:hover { border-color: var(--primary); background: var(--primary-soft); }
+.ops-actions { padding-block-start: 12px; border-block-start: 1px solid var(--border); }
+.ops-dialog { background: var(--surface-solid); box-sizing: border-box; color: var(--text); }
+.ops-dialog input { color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm, 11px); }
+.ops-result { background: var(--surface-2); color: var(--text); border-color: var(--border); overflow-wrap: anywhere; }
+.ops-result:hover { border-color: var(--primary); }
+@media(max-width:800px) { .ops-grid { gap: 8px; } }
+@media(max-width:420px) { .ops-metric { padding: 10px; } .ops-metric strong { font-size: 1.15rem; } }
+@media(prefers-reduced-motion:reduce) { button.ops-metric { transition: none; } }

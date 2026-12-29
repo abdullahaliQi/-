@@ -617,3 +617,30 @@ html[data-theme="lite"] .empty-state-icon { box-shadow: none; }
   .modal-dialog { max-width: 100%; }
   .modal-body { padding: 16px; }
 }
+
+/* Phase 2 — dialog and form ergonomics. */
+.modal-dialog { min-height: 0; }
+.modal-header, .modal-footer { overflow-wrap: anywhere; }
+.modal-header h3 { min-width: 0; }
+.modal-body { overscroll-behavior: contain; }
+.modal-footer { position: static; }
+.modal-footer .btn { max-width: 100%; }
+.modal-dialog .form-grid { align-items: start; }
+.modal-dialog .form-grid > * { min-width: 0; }
+.modal-dialog .form-grid :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]), select, textarea) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+/* Invoice paper stays white and readable regardless of the application theme. */
+.invoice-sheet { color-scheme: light; }
+.invoice-table td { color: #0f172a; }
+.profit-table-wrap { max-width: 100%; overscroll-behavior-inline: contain; }
+.profit-table tbody tr:nth-child(even) { background: var(--surface-2); }
+.profit-table td { font-variant-numeric: tabular-nums; }
+@media (hover: hover) and (pointer: fine) {
+  .profit-table tbody tr:hover { background: var(--primary-soft); }
+}
+@media (max-width: 420px) {
+  .modal-footer .btn { min-width: 0; }
+}
