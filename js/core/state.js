@@ -15,16 +15,6 @@ function toSafeTs(val, fallback = 0) {
   return Number.isFinite(n) && n > 0 ? n : fallback;
 }
 
-function purgeLegacyStorage() {
-  try {
-    if (Array.isArray(LEGACY_KEYS)) {
-      LEGACY_KEYS.forEach(key => {
-        try { localStorage.removeItem(key); } catch {}
-      });
-    }
-  } catch {}
-}
-
 function mapLegacyOrderStatus(st) {
   if (st === 'واصل') return 'تم التوصيل';
   if (st === 'جديد' || st === 'قيد التجهيز') return 'بانتظار التأكيد';
@@ -40,17 +30,17 @@ function migrateState(rawObj = null) {
 
   if (!parsed) {
     // حذف البيانات والتقدم المحفوظ من الإصدارات الأقدم عند أول تشغيل للنسخة v5.0
-    purgeLegacyStorage();
+    // Legacy data is retained for explicit migration; never purge it automatically.
     let raw = null;
     try { raw = localStorage.getItem(STORAGE_KEY); } catch { return defaults; }
     if (!raw || !raw.trim()) {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(defaults)); } catch {}
+
       return defaults;
     }
     try {
       parsed = JSON.parse(raw);
     } catch {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(defaults)); } catch {}
+
       return defaults;
     }
   }
@@ -362,23 +352,9 @@ function activeItems(arr) {
   return (Array.isArray(arr) ? arr : []).filter(x => x && !x.deleted);
 }
 
+// Business records live in memory only. The cloud adapter owns persistence.
 function saveState(triggerCloud = true) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch (err) {
-    if (typeof showToast === 'function') {
-      const isQuota = err && (err.name === 'QuotaExceededError' || err.code === 22 || err.code === 1014);
-      showToast(isQuota
-        ? '⚠️ ذاكرة المتصفح ممتلئة! صدّر نسخة JSON.'
-        : '⚠️ تعذر الحفظ في ذاكرة المتصفح (تحقق من وضع التصفح الخاص).');
-    }
-    return false;
-  }
   if (typeof renderQuotaMonitor === 'function') renderQuotaMonitor();
-  if (typeof refreshSyncIndicator === 'function') refreshSyncIndicator();
-  if (triggerCloud && state.sheetConfig?.autoSync && state.sheetConfig?.url && typeof cloudPush === 'function') {
-    clearTimeout(autoSyncTimer);
-    autoSyncTimer = setTimeout(() => cloudPush(true), 2500);
-  }
+  if (typeof queueBusinessSave === 'function') queueBusinessSave();
   return true;
 }
