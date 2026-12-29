@@ -346,7 +346,7 @@ function buildSanitizedSyncPayload() {
 }
 
 let state = migrateState();
-let activeTab = 'roadmap';
+let activeTab = 'workspace';
 let activeDayFilter = 'all';
 let activeOrdFilter = 'الكل';
 let activeOrdMonth = 'all';
