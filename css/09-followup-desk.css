@@ -1,0 +1,11 @@
+/* Personal follow-up desk; independent of store synchronization. */
+.fd-filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px;align-items:end}
+.fd-filters label{display:grid;gap:5px;min-width:0}
+.fd-filters input,.fd-filters select{width:100%;min-width:0;box-sizing:border-box;min-height:42px}
+#followDesk .work-task{border-inline-start:3px solid var(--border,gray)}
+#followDesk .fd-due{border-inline-start-color:var(--orange,#d99028)}
+#followDesk .fd-late{border-inline-start-color:var(--danger,#d44)}
+#followDesk .work-meta{overflow-wrap:anywhere}
+#fdHistoryList .work-task{white-space:pre-wrap}
+@media(max-width:700px){.fd-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.fd-filters label:first-child{grid-column:1/-1}}
+@media print{#followDesk,#fdDialog,#fdHistoryDialog{display:none!important}}
