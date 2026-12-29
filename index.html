@@ -123,7 +123,7 @@
         <div id="fdList" class="work-list"></div><p id="fdMessage" role="status" class="work-meta"></p>
         <div class="work-actions"><button type="button" class="btn btn-soft" id="fdBackup">تصدير سجل المتابعات</button><button type="button" class="btn btn-soft" id="fdRestore">استعادة السجل</button><input id="fdFile" type="file" accept=".json,application/json" hidden></div>
       </div>
-      <div class="card stack-sm"><h3>البيانات الشخصية</h3><p>تُحفظ على هذا المتصفح فقط ولا تدخل في مزامنة المتجر أو نسخه الاحتياطية. ليست مشفّرة؛ من يستخدم المتصفح نفسه قد يطلع عليها. مسح بيانات المتصفح قد يحذفها.</p><div class="work-actions"><button class="btn btn-soft" id="workBackup">تصدير نسخة شخصية</button><button class="btn btn-soft" id="workRestore">استعادة نسخة شخصية</button><input id="workFile" type="file" accept=".json,application/json" hidden></div><p id="workStorageStatus" role="status"></p></div>
+      <div class="card stack-sm"><h3>البيانات الشخصية</h3><p>تُحفظ في ملف Google Sheets الشخصي المنفصل، ولا تدخل في مزامنة المتجر. استخدم حساباً خاصاً ولا تشارك رابط الربط أو المفتاح.</p><div class="work-actions"><button class="btn btn-soft" id="workBackup">تصدير نسخة شخصية</button><button class="btn btn-soft" id="workRestore">استعادة نسخة شخصية</button><input id="workFile" type="file" accept=".json,application/json" hidden></div><p id="workStorageStatus" role="status"></p></div>
     </section>
     <dialog id="workDialog" class="work-dialog" aria-labelledby="workDialogTitle">
       <form id="workForm" class="stack-md"><h2 id="workDialogTitle">مهمة جديدة</h2>
@@ -1088,31 +1088,49 @@
     <div id="undoBar" class="undo-bar"></div>
   </div>
 
+  <div style="position:fixed;bottom:0;left:0;right:0;z-index:9000;background:#172033;color:white;padding:5px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:12px;direction:rtl">
+    <span id="cloudFirstStatus" role="status">جارٍ إعداد الاتصال</span><button id="cloudReload" type="button" style="color:white;background:#35415a;border:0;border-radius:5px;padding:5px 9px">إعادة التحميل / الإعداد</button>
+  </div>
+  <div id="cloudSetup" style="position:fixed;inset:0;z-index:99999;background:#111827;color:#fff;overflow:auto;padding:24px;direction:rtl" hidden>
+    <div style="max-width:580px;margin:auto;display:grid;gap:12px">
+      <h2>ربط التخزين السحابي</h2><p>يلزم ربط ملف المتجر وملفك الشخصي المنفصل. لا تُحفظ السجلات الجديدة في المتصفح.</p>
+      <label>رابط Web App للمتجر<input id="businessUrl" type="password" dir="ltr" autocomplete="off"></label>
+      <label>مفتاح المتجر<input id="businessKey" type="password" dir="ltr" autocomplete="off"></label>
+      <label>رابط Web App الشخصي<input id="personalUrl" type="password" dir="ltr" autocomplete="off"></label>
+      <label>المفتاح الشخصي<input id="personalKey" type="password" dir="ltr" autocomplete="off"></label>
+      <label><input id="cloudImportLegacy" type="checkbox"> استيراد بيانات المتصفح القديمة إذا كان الملف السحابي فارغاً</label>
+      <p>إذا كانت السحابة تحتوي بيانات فلن تُستبدل بالنسخة القديمة. صدّر نسخة احتياطية قبل الانتقال. تُحفظ إعدادات الاتصال فقط في هذا المتصفح.</p>
+      <button id="cloudConnect" class="btn btn-primary">اتصال وتحميل</button><p id="cloudSetupMessage" role="status"></p>
+    </div>
+  </div>
+  <div id="personalSaving" style="position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,.65);text-align:center;padding:20vh 20px;color:white" hidden>جارٍ الحفظ الشخصي…</div>
+  <style>[hidden]{display:none!important} #cloudSetup input:not([type=checkbox]){display:block;width:100%;padding:10px;background:white;color:#111;border:1px solid #aaa;border-radius:6px}</style>
   <!-- 1. البيانات الثابتة -->
   <script defer src="js/data/constants.js?v=5.1.0"></script>
-  <script defer src="js/data/gas-template.js?v=5.1.0"></script>
+  <script defer src="js/data/gas-template.js?v=6.0.0"></script>
   <script defer src="js/data/roadmap-data.js?v=5.1.0"></script>
 
   <!-- 2. البنية الأساسية -->
   <script defer src="js/core/effects.js?v=5.1.0"></script>
   <script defer src="js/core/utils.js?v=5.1.0"></script>
-  <script defer src="js/core/state.js?v=5.1.0"></script>
-  <script defer src="js/core/sync-timers.js?v=5.1.0"></script>
+  <script defer src="js/core/state.js?v=6.0.0"></script>
+  <script defer src="js/core/sync-timers.js?v=6.0.0"></script>
+  <script defer src="js/core/cloud-first.js?v=6.0.0"></script>
 
   <!-- 3. الميزات -->
   <script defer src="js/features/navigation.js?v=5.1.0"></script>
   <script defer src="js/features/roadmap.js?v=5.1.0"></script>
   <script defer src="js/features/orders.js?v=5.1.0"></script>
   <script defer src="js/features/leads.js?v=5.1.0"></script>
-  <script defer src="js/features/wallet.js?v=5.1.0"></script>
+  <script defer src="js/features/wallet.js?v=6.0.0"></script>
   <script defer src="js/features/catalog-invoices.js?v=5.1.0"></script>
   <script defer src="js/features/crm-profit.js?v=5.1.0"></script>
 
   <!-- 4. الربط والتشغيل -->
-  <script defer src="js/events.js?v=5.1.0"></script>
+  <script defer src="js/events.js?v=6.0.0"></script>
   <script defer src="js/main.js?v=5.1.0"></script>
   <script defer src="js/features/command-center.js?v=5.2.0"></script>
-  <script defer src="js/features/workspace.js?v=5.3.0"></script>
-  <script defer src="js/features/followup-desk.js?v=5.4.0"></script>
+  <script defer src="js/features/workspace.js?v=6.0.0"></script>
+  <script defer src="js/features/followup-desk.js?v=6.0.0"></script>
 </body>
 </html>
