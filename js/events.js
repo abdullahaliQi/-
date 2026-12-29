@@ -618,10 +618,10 @@ document.addEventListener('click', e => {
       if (s) { s.deleted = true; s.updatedAt = Date.now(); if (state.activeStoreId === id) state.activeStoreId = 'all'; saveState(); runDeferredRenderAll(); renderStoresModalList(); showToast('تم حذف المتجر'); }
       break;
     }
-    case 'confirm-reset': openConfirm('إعادة ضبط المصنع', 'هل أنت متأكد من مسح جميع بياناتك المحلية واستعادة الإعدادات الافتراضية؟', () => {
+    case 'confirm-reset': openConfirm('إعادة ضبط المصنع', 'سيتم استبدال بيانات المتجر السحابية بالإعدادات الافتراضية عند الحفظ. صدّر نسخة احتياطية أولاً. هل تريد المتابعة؟', () => {
       if (pendingStockSideTimer) { clearTimeout(pendingStockSideTimer); pendingStockSideTimer = null; }
       if (pendingSaveTimer) { clearTimeout(pendingSaveTimer); pendingSaveTimer = null; pendingSaveSync = false; }
-      state = getDefaultState(); saveState(false); runDeferredRenderAll(); showToast('تمت إعادة الضبط');
+      const cfg = {...state.sheetConfig}; state = getDefaultState(); state.sheetConfig = cfg; saveState(false); runDeferredRenderAll(); showToast('تمت إعادة الضبط');
     }); break;
   }
 });
@@ -738,16 +738,9 @@ document.getElementById('ordAltPhone')?.addEventListener('input', scheduleFraudC
 document.getElementById('exchangeRateInput')?.addEventListener('change', e => { state.exchangeRate = Math.max(1, parseInt(e.target.value, 10) || 1500); state.settingsUpdatedAt = Date.now(); saveState(); renderWallet(); });
 document.getElementById('hapticsCheck')?.addEventListener('change', e => { state.hapticsEnabled = e.target.checked; scheduleSave(false, 120); if (state.hapticsEnabled) triggerHaptic(20); });
 
-['gasUrlInput', 'gasSecretInput', 'gasSheetLinkInput', 'gasAutoSyncCheck'].forEach(id => {
-  document.getElementById(id)?.addEventListener('change', () => {
-    state.sheetConfig.url = document.getElementById('gasUrlInput').value.trim();
-    state.sheetConfig.secret = document.getElementById('gasSecretInput').value.trim();
-    state.sheetConfig.sheetLink = document.getElementById('gasSheetLinkInput').value.trim();
-    state.sheetConfig.autoSync = document.getElementById('gasAutoSyncCheck').checked;
-    setCloudUiStatus('', '');
-    saveState(false);
-    scheduleTabRender('wallet', 'wallet');
-  });
+// Connections are configured only on the startup connection screen.
+document.getElementById('gasSheetLinkInput')?.addEventListener('change', e => {
+  state.sheetConfig.sheetLink=e.target.value.trim();
 });
 
 document.getElementById('confirmOkBtn')?.addEventListener('click', () => { const cb = confirmCallback; confirmCallback = null; closeModal('confirmModal'); if (cb) cb(); });
