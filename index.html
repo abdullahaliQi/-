@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="css/05-print-a11y.css?v=5.1.0" />
   <link rel="stylesheet" href="css/06-ux-refinements.css?v=5.1.1" />
   <link rel="stylesheet" href="css/07-operations.css?v=5.2.0" />
+  <link rel="stylesheet" href="css/08-workspace.css?v=5.3.0" />
 </head>
 <body>
 
@@ -38,7 +39,7 @@
         <div>
           <div class="flex-row" style="gap:6px">
             <h1>لوحة تحكم إدارة الصفحات والمبيعات</h1>
-            <span class="badge-v" id="appVersionBadge">v5.0.3</span>
+            <span class="badge-v" id="appVersionBadge">v5.3.0</span>
           </div>
           <div class="brand-sub">إنجاز الخطة: <strong id="headerPlanPct" style="color:var(--cyan)">0%</strong> • كتالوج ومخزون + عمولات تلقائية + دفعات وفواتير</div>
         </div>
@@ -103,6 +104,30 @@
       <div class="ops-actions"><button type="button" class="btn btn-primary-soft" id="opsOrdersBtn">عرض الطلبات</button><button type="button" class="btn btn-soft" data-action="fab-quick-order">طلب سريع</button><button type="button" class="btn btn-soft" data-action="quick-jump-due-leads">متابعات مستحقة (<span id="opsDue">0</span>)</button><button type="button" class="btn btn-soft" data-action="export-json">نسخة احتياطية</button></div>
     </section>
     <dialog id="opsSearchDialog" class="ops-dialog" aria-labelledby="opsSearchTitle"><div class="ops-heading"><h2 id="opsSearchTitle">البحث الشامل</h2><button type="button" class="btn btn-soft" id="opsSearchClose">إغلاق</button></div><input id="opsSearchInput" type="search" placeholder="اسم، هاتف، منتج أو رقم تتبع" aria-label="البحث في البيانات" autocomplete="off"><div id="opsSearchResults" class="ops-results" aria-live="polite"></div></dialog>
+
+    <section id="tab-workspace" class="tab-panel stack-lg hidden" aria-label="مساحة عملي">
+      <div class="card work-head">
+        <div><h2>مساحة عملي</h2><p>مهامك اليومية وملاحظاتك على هذا المتصفح، منفصلة عن مزامنة المتجر.</p></div>
+        <div class="work-actions"><button class="btn btn-primary" id="workAdd">+ مهمة جديدة</button><button class="btn btn-soft" id="workReport">معاينة تقرير</button></div>
+      </div>
+      <div class="work-metrics" id="workMetrics" aria-live="polite"></div>
+      <div class="card stack-md">
+        <div class="work-toolbar"><h3>قائمة العمل</h3><select id="workFilter" aria-label="تصفية المهام"><option value="open">المفتوحة</option><option value="due">المستحقة والمتأخرة</option><option value="waiting">بانتظار صاحب المتجر</option><option value="done">المكتملة</option><option value="all">الكل</option></select></div>
+        <div id="workList" class="work-list"></div>
+      </div>
+      <div class="card stack-sm"><h3>البيانات الشخصية</h3><p>تُحفظ على هذا المتصفح فقط ولا تدخل في مزامنة المتجر أو نسخه الاحتياطية. ليست مشفّرة؛ من يستخدم المتصفح نفسه قد يطلع عليها. مسح بيانات المتصفح قد يحذفها.</p><div class="work-actions"><button class="btn btn-soft" id="workBackup">تصدير نسخة شخصية</button><button class="btn btn-soft" id="workRestore">استعادة نسخة شخصية</button><input id="workFile" type="file" accept=".json,application/json" hidden></div><p id="workStorageStatus" role="status"></p></div>
+    </section>
+    <dialog id="workDialog" class="work-dialog" aria-labelledby="workDialogTitle">
+      <form id="workForm" class="stack-md"><h2 id="workDialogTitle">مهمة جديدة</h2>
+        <label>عنوان المهمة<input id="workTitle" required maxlength="160" placeholder="مثال: متابعة طلب معلق"></label>
+        <div class="work-fields"><label>الأولوية<select id="workPriority"><option value="normal">عادية</option><option value="high">عالية</option><option value="low">منخفضة</option></select></label><label>الحالة<select id="workStatus"><option value="open">مفتوحة</option><option value="waiting">بانتظار صاحب المتجر</option><option value="done">مكتملة</option></select></label></div>
+        <div class="work-fields"><label>تاريخ الاستحقاق<input type="date" id="workDue"></label><label>الوقت (اختياري)<input type="time" id="workTime"></label></div>
+        <label>ملاحظات شخصية<textarea id="workNote" rows="3" maxlength="4000"></textarea></label>
+        <label>النتيجة المراد مشاركتها (اختياري)<textarea id="workShare" rows="3" maxlength="2000" placeholder="لا تظهر الملاحظات الشخصية في التقرير"></textarea></label>
+        <div class="work-actions"><button type="submit" class="btn btn-primary">حفظ</button><button type="button" class="btn btn-soft" id="workCancel">إلغاء</button></div>
+      </form>
+    </dialog>
+    <dialog id="workReportDialog" class="work-dialog" aria-labelledby="workReportTitle"><div class="stack-md"><h2 id="workReportTitle">معاينة تقرير المشاركة</h2><p>يتضمن النتائج التي كتبتها للمشاركة فقط، دون الملاحظات الشخصية. راجع النص قبل إرساله.</p><label>الفترة<select id="workPeriod"><option value="today">اليوم</option><option value="week">آخر 7 أيام</option><option value="all">كل الفترات</option></select></label><textarea id="workReportText" rows="10" aria-label="نص التقرير القابل للتعديل"></textarea><div class="work-actions"><button class="btn btn-primary" id="workCopy">نسخ التقرير</button><button class="btn btn-soft" id="workReportClose">إغلاق</button></div><p id="workCopyStatus" role="status"></p></div></dialog>
 
     <!-- ==================== TAB 1: خارطة الـ 10 أيام والأدلة ==================== -->
     <section id="tab-roadmap" class="tab-panel stack-lg">
@@ -1066,5 +1091,6 @@
   <script defer src="js/events.js?v=5.1.0"></script>
   <script defer src="js/main.js?v=5.1.0"></script>
   <script defer src="js/features/command-center.js?v=5.2.0"></script>
+  <script defer src="js/features/workspace.js?v=5.3.0"></script>
 </body>
 </html>
