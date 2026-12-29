@@ -1,6 +1,6 @@
 /* Cloud-first persistence. Only connection settings are stored in this browser. */
 const CLOUD_CONFIG_KEY = 'dashboard_cloud_connections_v1';
-let cloudReady=false, businessRevision=null, personalRevision=null, personalData={tasks:[],records:[]};
+let cloudReady=false, businessRevision=null, personalRevision=null, personalData={tasks:[],records:[],jobs:[]};
 let businessDirty=false, businessBusy=false, businessConflict=false, businessTimer=null, businessGeneration=0, personalBusy=false;
 const cloudEl=id=>document.getElementById(id);
 function cloudStatus(text,status=''){setCloudUiStatus(status,text);}
@@ -80,7 +80,7 @@ async function startCloud(){
     localStorage.setItem(CLOUD_CONFIG_KEY,JSON.stringify({business,personal}));
     state=migrateState(bs);state.sheetConfig={...business,lastSyncAt:Date.now()};
     businessRevision=b.revision;personalRevision=p.revision;personalData=ps;
-    workspaceCloud.load(ps.tasks);followupCloud.load(ps.records);
+    workspaceCloud.load(ps.tasks);followupCloud.load(ps.records);jobsCloud.load(ps.jobs||[]);
     cloudReady=true;businessDirty=false;businessConflict=false;
     cloudEl('cloudSetup').hidden=true;cloudStatus('محفوظ في السحابة','connected');renderAll();
   }catch(e){message.textContent='تعذر الاتصال: '+e.message+' — لم تُستبدل البيانات السحابية الموجودة.';}
