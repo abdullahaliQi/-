@@ -14,11 +14,11 @@
   <link rel="stylesheet" href="css/02-layout-nav.css?v=5.1.2" />
   <link rel="stylesheet" href="css/03-components.css?v=5.5.0" />
   <link rel="stylesheet" href="css/04-modals-features.css?v=5.5.0" />
-  <link rel="stylesheet" href="css/05-print-a11y.css?v=5.1.2" />
+  <link rel="stylesheet" href="css/05-print-a11y.css?v=5.2.0" />
   <link rel="stylesheet" href="css/06-ux-refinements.css?v=5.1.1" />
   <link rel="stylesheet" href="css/07-operations.css?v=5.6.0" />
   <link rel="stylesheet" href="css/08-workspace.css?v=5.6.0" />
-  <link rel="stylesheet" href="css/09-followup-desk.css?v=5.6.0" />
+  <link rel="stylesheet" href="css/09-followup-desk.css?v=5.7.0" />
 </head>
 <body>
 
@@ -151,7 +151,7 @@
         <div class="work-actions"><button type="submit" class="btn btn-primary">حفظ</button><button type="button" class="btn btn-soft" id="workCancel">إلغاء</button></div>
       </form>
     </dialog>
-    <dialog id="workReportDialog" class="work-dialog" aria-labelledby="workReportTitle"><div class="stack-md"><h2 id="workReportTitle">معاينة تقرير المشاركة</h2><p>يتضمن النتائج التي كتبتها للمشاركة فقط، دون الملاحظات الشخصية. راجع النص قبل إرساله.</p><label>الفترة<select id="workPeriod"><option value="today">اليوم</option><option value="week">آخر 7 أيام</option><option value="all">كل الفترات</option></select></label><textarea id="workReportText" rows="10" aria-label="نص التقرير القابل للتعديل"></textarea><div class="work-actions"><button class="btn btn-primary" id="workCopy">نسخ التقرير</button><button class="btn btn-soft" id="workReportClose">إغلاق</button></div><p id="workCopyStatus" role="status"></p></div></dialog>
+    <dialog id="workReportDialog" class="work-dialog" aria-labelledby="workReportTitle"><div class="stack-md"><h2 id="workReportTitle">معاينة تقرير المشاركة</h2><p>يتضمن النتائج التي كتبتها للمشاركة فقط، دون الملاحظات الشخصية. راجع النص قبل إرساله.</p><label>الفترة<select id="workPeriod"><option value="today">اليوم</option><option value="week">آخر 7 أيام</option><option value="all">كل الفترات</option></select></label><textarea id="workReportText" rows="10" aria-label="نص التقرير القابل للتعديل"></textarea><div class="work-actions"><button class="btn btn-primary" id="workCopy">نسخ التقرير</button><button type="button" class="btn btn-soft" id="workPrint">طباعة / PDF</button><button class="btn btn-soft" id="workReportClose">إغلاق</button></div><p id="workCopyStatus" role="status"></p></div></dialog>
 
     <dialog id="fdDialog" class="work-dialog" aria-labelledby="fdTitle"><form id="fdForm" class="stack-md">
       <h2 id="fdTitle">تسجيل متابعة</h2>
@@ -1093,6 +1093,7 @@
 
   <!-- Dedicated Print Container (direct child of body for @media print) -->
   <div id="printInvoiceContainer" aria-hidden="true"></div>
+  <div id="printWorkReport" aria-hidden="true"><h1>تقرير العمل</h1><div class="report-body"></div></div>
 
   <!-- Toasts -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
@@ -1127,7 +1128,7 @@
   <script defer src="js/data/roadmap-data.js?v=5.1.0"></script>
 
   <!-- 2. البنية الأساسية -->
-  <script defer src="js/core/effects.js?v=5.1.0"></script>
+  <script defer src="js/core/effects.js?v=5.7.0"></script>
   <script defer src="js/core/utils.js?v=5.1.0"></script>
   <script defer src="js/core/state.js?v=6.0.0"></script>
   <script defer src="js/core/sync-timers.js?v=6.0.0"></script>
@@ -1146,7 +1147,7 @@
   <script defer src="js/events.js?v=6.0.0"></script>
   <script defer src="js/main.js?v=5.1.0"></script>
   <script defer src="js/features/command-center.js?v=5.2.0"></script>
-  <script defer src="js/features/workspace.js?v=6.0.0"></script>
+  <script defer src="js/features/workspace.js?v=6.0.1"></script>
   <script defer src="js/features/followup-desk.js?v=6.0.0"></script>
   <script defer src="js/features/job-opportunities.js?v=1.0.0"></script>
 </body>
