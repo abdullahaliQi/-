@@ -15,6 +15,8 @@
   <link rel="stylesheet" href="css/03-components.css?v=5.1.0" />
   <link rel="stylesheet" href="css/04-modals-features.css?v=5.1.0" />
   <link rel="stylesheet" href="css/05-print-a11y.css?v=5.1.0" />
+  <link rel="stylesheet" href="css/06-ux-refinements.css?v=5.1.1" />
+  <link rel="stylesheet" href="css/07-operations.css?v=5.2.0" />
 </head>
 <body>
 
@@ -88,6 +90,19 @@
 
   <!-- Main Content -->
   <main class="container">
+
+    <!-- Operational overview: scoped to the selected store -->
+    <section class="ops-overview card" aria-label="ملخص العمليات">
+      <div class="ops-heading"><div><h2>مركز العمليات</h2><p>نظرة سريعة على المتجر المحدد</p></div><button type="button" class="btn btn-soft" id="opsSearchOpen">بحث شامل <span class="ops-key">Ctrl K</span></button></div>
+      <div class="ops-grid">
+        <div class="ops-metric"><span>طلبات اليوم</span><strong id="opsToday">0</strong></div>
+        <div class="ops-metric"><span>قيمة طلبات اليوم الموصلة (د.ع)</span><strong id="opsRevenue">0</strong></div>
+        <button type="button" class="ops-metric" id="opsPendingBtn"><span>بانتظار التأكيد</span><strong id="opsPending">0</strong></button>
+        <button type="button" class="ops-metric" data-action="open-products-manager"><span>منتجات عند حد المخزون</span><strong id="opsStock">0</strong></button>
+      </div>
+      <div class="ops-actions"><button type="button" class="btn btn-primary-soft" id="opsOrdersBtn">عرض الطلبات</button><button type="button" class="btn btn-soft" data-action="fab-quick-order">طلب سريع</button><button type="button" class="btn btn-soft" data-action="quick-jump-due-leads">متابعات مستحقة (<span id="opsDue">0</span>)</button><button type="button" class="btn btn-soft" data-action="export-json">نسخة احتياطية</button></div>
+    </section>
+    <dialog id="opsSearchDialog" class="ops-dialog" aria-labelledby="opsSearchTitle"><div class="ops-heading"><h2 id="opsSearchTitle">البحث الشامل</h2><button type="button" class="btn btn-soft" id="opsSearchClose">إغلاق</button></div><input id="opsSearchInput" type="search" placeholder="اسم، هاتف، منتج أو رقم تتبع" aria-label="البحث في البيانات" autocomplete="off"><div id="opsSearchResults" class="ops-results" aria-live="polite"></div></dialog>
 
     <!-- ==================== TAB 1: خارطة الـ 10 أيام والأدلة ==================== -->
     <section id="tab-roadmap" class="tab-panel stack-lg">
@@ -1050,5 +1065,6 @@
   <!-- 4. الربط والتشغيل -->
   <script defer src="js/events.js?v=5.1.0"></script>
   <script defer src="js/main.js?v=5.1.0"></script>
+  <script defer src="js/features/command-center.js?v=5.2.0"></script>
 </body>
 </html>
