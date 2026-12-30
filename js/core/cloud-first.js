@@ -156,7 +156,7 @@ async function startCloud() {
     try {
         const [b, p] = await Promise.all([cloudRequest(business), cloudRequest(personal)]);
         const importLegacy = cloudEl('cloudImportLegacy').checked;
-        const legacyBusiness = state, legacyTasks = workspaceCloud.snapshot(), legacyRecords = followupCloud.snapshot();
+        const legacyBusiness = state, legacyTasks = workspaceCloud.snapshot(), legacyRecords = followupCloud.snapshot(), legacyJobs = jobsCloud.snapshot();
         let bs = b.state, ps = p.state;
         if (bs !== null && (!bs || typeof bs !== 'object' || Array.isArray(bs)))
             throw Error('بيانات المتجر غير صالحة');
@@ -179,7 +179,7 @@ async function startCloud() {
             b.revision = r.revision;
         }
         if (ps === null) {
-            ps = { tasks: importLegacy ? legacyTasks : [], records: importLegacy ? legacyRecords : [], jobs: [] };
+            ps = { tasks: importLegacy ? legacyTasks : [], records: importLegacy ? legacyRecords : [], jobs: importLegacy ? legacyJobs : [] };
             const r = await cloudRequest(personal, 'POST', { state: ps, revision: p.revision });
             p.revision = r.revision;
         }

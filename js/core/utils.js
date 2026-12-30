@@ -130,9 +130,10 @@ function softDeleteRecord(collectionKey, id, label, afterRenderFn) {
     restoreFn: () => {
       const liveItem = (state[collectionKey] || []).find(x => x && x.id === id);
       if (!liveItem) return false;
+      if (wasStockDeducted && orderNeedsStock(liveItem.status) && !checkOrderStockChanges([{ order: liveItem, deduct: true }])) return false;
       liveItem.deleted = false;
       liveItem.updatedAt = Date.now();
-      if (wasStockDeducted && liveItem.status !== 'راجع' && typeof syncOrderStockState === 'function') {
+      if (wasStockDeducted && orderNeedsStock(liveItem.status) && typeof syncOrderStockState === 'function') {
         syncOrderStockState(liveItem, true);
       }
       saveState();
