@@ -67,6 +67,37 @@ function restoreDeductedStock(order) {
   delete order.stockDeductedForQty;
 }
 
+// Validate before mutating any order or inventory. A shared ledger also checks
+// multiple orders against the same stock during a bulk status change.
+function orderNeedsStock(status) { return status !== 'راجع' && status !== 'ملغي'; }
+function validateOrderStockChanges(changes) {
+  const stock = new Map();
+  const products = new Map(activeItems(state.products || []).map(p => [p.id, p]));
+  const available = id => stock.has(id) ? stock.get(id) : getSafeStockQty(products.get(id));
+  for (const { order, deduct } of changes) {
+    if (!order) continue;
+    if (order.stockDeducted) {
+      const id = order.stockDeductedProductId || order.productId;
+      if (products.has(id)) {
+        const tracked = order.stockDeductedQty !== undefined && Number.isFinite(Number(order.stockDeductedQty));
+        stock.set(id, available(id) + (tracked ? Math.max(0, Number(order.stockDeductedQty)) : getSafeOrderQty(order)));
+      }
+    }
+    if (!deduct || !order.productId) continue; // manually entered products have no inventory link
+    const prod = products.get(order.productId);
+    if (!prod) return 'المنتج المرتبط غير موجود؛ اختر منتجاً صالحاً أولاً.';
+    const qty = getSafeOrderQty(order), remaining = available(prod.id);
+    if (remaining < qty) return `المخزون غير كافٍ للمنتج ${prod.name}: المتاح ${remaining} والمطلوب ${qty}.`;
+    stock.set(prod.id, remaining - qty);
+  }
+  return '';
+}
+function checkOrderStockChanges(changes) {
+  const error = validateOrderStockChanges(changes);
+  if (error) { showToast(error); return false; }
+  return true;
+}
+
 function syncOrderStockState(order, shouldBeDeducted) {
   if (!order) return;
 
@@ -75,6 +106,7 @@ function syncOrderStockState(order, shouldBeDeducted) {
     return;
   }
 
+  if (!checkOrderStockChanges([{ order, deduct: true }])) return false;
   const qty = getSafeOrderQty(order);
   if (order.stockDeducted) {
     const prodChanged = !!(order.stockDeductedProductId && order.stockDeductedProductId !== order.productId);
@@ -86,7 +118,9 @@ function syncOrderStockState(order, shouldBeDeducted) {
   const prod = getProductById(order.productId);
   if (!prod) return;
   const currentStock = getSafeStockQty(prod);
-  const actualDeducted = Math.min(currentStock, qty);
+  // Defensive guard: never record a partial deduction as a complete one.
+  if (currentStock < qty) return false;
+  const actualDeducted = qty;
   prod.stock = currentStock - actualDeducted;
   prod.updatedAt = Date.now();
   order.stockDeducted = true;
@@ -384,6 +418,8 @@ function applyBulkOrderStatus() {
   const targetStatus = document.getElementById('bulkStatusSelect')?.value;
   if (!targetStatus) { showToast('اختر الحالة المطلوبة أولاً'); return; }
   const shouldDeduct = targetStatus !== 'راجع' && targetStatus !== 'ملغي';
+  const targets = activeItems(state.orders).filter(o => selectedOrderIds.has(o.id));
+  if (!checkOrderStockChanges(targets.map(order => ({ order, deduct: shouldDeduct })))) return;
   let changed = 0;
   activeItems(state.orders).forEach(o => {
     if (!selectedOrderIds.has(o.id)) return;
