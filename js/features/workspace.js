@@ -94,11 +94,19 @@
     function open(t) {
         editId = t?.id || null;
         editStore = t?.store || scope();
+        const storeSelect = $('workStore');
+        storeSelect.replaceChildren();
+        const addStore = (id, name) => { const o = document.createElement('option'); o.value = id; o.textContent = name; storeSelect.append(o); };
+        addStore('all', 'عام — جميع المتاجر');
+        for (const store of activeItems(state.stores)) addStore(store.id, store.name);
+        if (![...storeSelect.options].some(o => o.value === editStore)) addStore(editStore, 'متجر غير متاح');
+        storeSelect.value = editStore;
+        $('workNotesDetails').open = Boolean(t && (t.note || t.share));
         $('workDialogTitle').textContent = t ? 'تعديل المهمة' : 'مهمة جديدة';
         $('workTitle').value = t?.title || '';
         $('workPriority').value = t?.priority || 'normal';
         $('workStatus').value = t?.status || 'open';
-        $('workDue').value = t?.due || date();
+        $('workDue').value = t ? (t.due || '') : date();
         $('workTime').value = t?.time || '';
         $('workNote').value = t?.note || '';
         $('workShare').value = t?.share || '';
@@ -116,7 +124,7 @@
         }
         const old = tasks.find(t => t.id === editId);
         const st = $('workStatus').value;
-        const task = clean({ id: editId || uid(), store: editStore, title, priority: $('workPriority').value, status: st, due: $('workDue').value, time: $('workTime').value, note: $('workNote').value, share: $('workShare').value, created: old?.created || date(), completed: st === 'done' ? (old?.completed || date()) : '' });
+        const task = clean({ id: editId || uid(), store: $('workStore').value || editStore, title, priority: $('workPriority').value, status: st, due: $('workDue').value, time: $('workTime').value, note: $('workNote').value, share: $('workShare').value, created: old?.created || date(), completed: st === 'done' ? (old?.completed || date()) : '' });
         if (await save(editId ? tasks.map(t => t.id === editId ? task : t) : [...tasks, task])) {
             $('workDialog').close();
             render();

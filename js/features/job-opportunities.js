@@ -68,7 +68,7 @@
         busy = false;
         $('jobSave').disabled = false;
     } }
-    function open(r) { $('jobDialogStatus').textContent = ''; edit = r?.id || null; $('jobTitle').textContent = r ? 'تعديل الفرصة والتفاوض' : 'فرصة عمل جديدة'; for (const k of fields)
+    function open(r) { $('jobContactDetails').open = Boolean(r && (r.category || r.link || r.contact)); $('jobOfferDetails').open = Boolean(r && (r.pay !== 'unknown' || r.terms || r.hours || r.responsibility)); $('jobNotesDetails').open = Boolean(r && r.notes); $('jobDialogStatus').textContent = ''; edit = r?.id || null; $('jobTitle').textContent = r ? 'تعديل الفرصة والتفاوض' : 'فرصة عمل جديدة'; for (const k of fields)
         $('job_' + k).value = r?.[k] || ({ stage: 'new', pay: 'unknown' }[k] || ''); $('jobLog').value = ''; $('jobDialog').showModal(); $('job_name').focus(); }
     function history(r) { $('jobHistoryTitle').textContent = 'سجل التواصل: ' + r.name; const host = $('jobHistoryList'); host.replaceChildren(); for (const x of [...r.history].reverse())
         host.append(el('p', new Date(x.at).toLocaleString('ar-IQ') + ' · ' + x.action, 'work-task')); if (!r.history.length)
