@@ -30,8 +30,21 @@
     if (q.length < 2) { results.textContent = 'اكتب حرفين على الأقل للبحث في الطلبات والمنتجات والمتابعات.'; return; }
     const groups = [
       ['طلب', scoped(state.orders), o => [o.customer, o.phone, o.altPhone, o.item, o.trackingNo, o.gov, o.area, o.notes], o => ({ title: o.customer || 'طلب', sub: [o.item, o.status, o.date].filter(Boolean).join(' · '), run: () => goOrders('الكل', o.phone || o.customer || o.item || '') })],
-      ['منتج', scoped(state.products), p => [p.name, p.variants], p => ({ title: p.name, sub: 'المخزون: ' + num(p.stock), run: () => document.querySelector('[data-action="open-products-manager"]').click() })],
-      ['متابعة', scoped(state.followUps), l => [l.name, l.phone, l.product, l.notes], l => ({ title: l.name || 'متابعة', sub: l.product || '', run: () => { switchTab('leads'); if (typeof renderFollowupQueue === 'function') renderFollowupQueue(); } })]
+      ['منتج', scoped(state.products), p => [p.name, p.variants], p => ({ title: p.name, sub: 'المخزون: ' + num(p.stock), run: () => {
+        const trigger = document.querySelector('[data-action="open-products-manager"]');
+        if (!trigger) return;
+        trigger.click();
+        const filter = $('prodFilterStore');
+        if (filter) { filter.value = p.storeId || 'all'; renderProductsModalList(); }
+        const card = Array.from($('productsModalList')?.querySelectorAll('[data-action="edit-prod"]') || []).find(b => b.dataset.id === String(p.id))?.closest('.card-soft');
+        if (card) card.scrollIntoView({ block: 'nearest' });
+      } })],
+      ['متابعة', scoped(state.followUps), l => [l.name, l.phone, l.product, l.notes], l => ({ title: l.name || 'متابعة', sub: l.product || '', run: () => {
+        showDueOnly = false;
+        switchTab('leads'); renderFollowupQueue();
+        const card = Array.from($('followupQueueList')?.querySelectorAll('[data-swipe-kind="lead"]') || []).find(el => el.dataset.id === String(l.id));
+        if (card) card.scrollIntoView({ block: 'center' });
+      } })]
     ];
     let count = 0;
     for (const [kind, items, fields, format] of groups) {

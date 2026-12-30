@@ -279,7 +279,7 @@ function _salesRenderPendingLeadBanner() {
     return;
   }
   const wrap = document.getElementById('fraudAlertsWrap');
-  const form = document.getElementById('ordForm');
+  const form = document.getElementById('orderForm');
   const anchorParent = (wrap && wrap.parentNode) ? wrap.parentNode : form;
   if (!anchorParent) return;
 
@@ -303,7 +303,7 @@ function _salesRenderPendingLeadBanner() {
   }
 }
 
-function _salesTryFinalizePendingLead() {
+function _salesTryFinalizePendingLead(savedOrderId) {
   if (typeof _salesPendingLeadConv === 'undefined' || !_salesPendingLeadConv) return;
   const pending = _salesPendingLeadConv;
   const stillExists = activeItems(state.followUps).some(x => String(x.id) === pending.leadId);
@@ -311,7 +311,8 @@ function _salesTryFinalizePendingLead() {
     _salesClearPendingLead();
     return;
   }
-  const newOrders = activeItems(state.orders).filter(o => !pending.snapshotIds.has(String(o.id)));
+  if (!savedOrderId) return;
+  const newOrders = activeItems(state.orders).filter(o => String(o.id) === String(savedOrderId) && !pending.snapshotIds.has(String(o.id)) && (!pending.storeId || o.storeId === pending.storeId));
   if (!newOrders.length) {
     _salesRenderPendingLeadBanner();
     return;
@@ -751,8 +752,6 @@ function buildOrdersEmptyState(total, q) {
 }
 
 function renderOrders() {
-  // إتمام نقل المتردد المعلّق فور حفظ طلب جديد مطابق له داخل state.orders
-  _salesTryFinalizePendingLead();
 
   const allActive = activeItems(state.orders);
   const months = Array.from(new Set(allActive.map(o => (o.date || '').slice(0, 7)).filter(Boolean))).sort().reverse();
