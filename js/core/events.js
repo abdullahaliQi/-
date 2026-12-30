@@ -627,6 +627,7 @@ document.addEventListener('click', e => {
 });
 
 function resetOrderForm() {
+  if (typeof _salesClearPendingLead === 'function') _salesClearPendingLead();
   document.getElementById('orderForm').reset();
   document.getElementById('editOrdId').value = '';
   document.getElementById('ordProductId').value = '';
@@ -833,6 +834,7 @@ document.getElementById('orderForm')?.addEventListener('submit', e => {
 
   if (editId) { const idx = state.orders.findIndex(x => x.id === editId); if (idx !== -1) state.orders[idx] = obj; }
   else state.orders.unshift(obj);
+  if (!editId) _salesTryFinalizePendingLead(obj.id);
 
   document.getElementById('parserInput').value = ''; document.getElementById('parserFeedback').textContent = '';
   resetOrderForm(); saveState();
