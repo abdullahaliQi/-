@@ -651,8 +651,9 @@ document.addEventListener('change', e => {
   } else if (el.dataset.action === 'change-ord-status') {
     const o = activeItems(state.orders).find(x => x.id === el.dataset.id);
     if (o) {
+      if (!checkOrderStockChanges([{ order: o, deduct: orderNeedsStock(el.value) }])) { renderOrders(); return; }
       o.status = el.value; o.updatedAt = Date.now();
-      syncOrderStockState(o, o.status !== 'راجع');
+      syncOrderStockState(o, orderNeedsStock(o.status));
       if (o.status === 'تم التوصيل') { playSound('chime'); launchConfetti(); }
       saveState();
       renderOrders();
@@ -802,9 +803,6 @@ document.getElementById('orderForm')?.addEventListener('submit', e => {
   const delivery = Math.max(0, parseFloat(document.getElementById('ordDelivery').value) || 0);
   const total = Math.max(0, (price * qty) - discount) + delivery;
   const existing = editId ? state.orders.find(x => x.id === editId) : null;
-  if (existing && existing.stockDeducted) {
-    syncOrderStockState(existing, false);
-  }
   const status = document.getElementById('ordStatus').value;
   const obj = {
     id: editId || 'o_' + Date.now(),
@@ -826,7 +824,12 @@ document.getElementById('orderForm')?.addEventListener('submit', e => {
     updatedAt: Date.now(),
     deleted: false
   };
-  syncOrderStockState(obj, status !== 'راجع');
+  // Validate the replacement against stock after releasing the old reservation,
+  // without changing the original order if validation fails.
+  const changes = existing ? [{ order: existing, deduct: false }, { order: obj, deduct: orderNeedsStock(status) }] : [{ order: obj, deduct: orderNeedsStock(status) }];
+  if (!checkOrderStockChanges(changes)) return;
+  if (existing && existing.stockDeducted) syncOrderStockState(existing, false);
+  syncOrderStockState(obj, orderNeedsStock(status));
 
   if (editId) { const idx = state.orders.findIndex(x => x.id === editId); if (idx !== -1) state.orders[idx] = obj; }
   else state.orders.unshift(obj);
