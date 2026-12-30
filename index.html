@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="css/08-workspace.css?v=5.6.0" />
   <link rel="stylesheet" href="css/09-followup-desk.css?v=5.7.0" />
   <link rel="stylesheet" href="css/10-theme-consistency.css?v=1.0.0" />
+  <link rel="stylesheet" href="css/11-personal-hub.css?v=1.0.0" />
 </head>
 <body>
 
@@ -107,7 +108,7 @@
     </section>
     <dialog id="opsSearchDialog" class="ops-dialog" aria-labelledby="opsSearchTitle"><div class="ops-heading"><h2 id="opsSearchTitle">البحث الشامل</h2><button type="button" class="btn btn-soft" id="opsSearchClose">إغلاق</button></div><input id="opsSearchInput" type="search" placeholder="اسم، هاتف، منتج أو رقم تتبع" aria-label="البحث في البيانات" autocomplete="off"><div id="opsSearchResults" class="ops-results" aria-live="polite"></div></dialog>
 
-    <section id="tab-jobs" class="tab-panel stack-lg hidden" aria-label="فرص العمل والتفاوض">
+    <section id="tab-jobs" class="tab-panel stack-lg hidden personal-hub" aria-label="فرص العمل والتفاوض">
       <div class="card work-head"><div><h2>فرص العمل والتفاوض</h2><p>سجل شخصي للصفحات التي تتواصل معها قبل التعاقد. يُحفظ في ملفك الشخصي السحابي.</p></div><button type="button" class="btn btn-primary" id="jobAdd">+ فرصة جديدة</button></div>
       <div id="jobMetrics" class="work-metrics" aria-live="polite"></div>
       <div class="card stack-md"><div class="fd-filters"><label>بحث<input id="jobSearch" type="search" placeholder="اسم الصفحة أو المنصة"></label><label>الحالة<select id="jobFilter"><option value="active">النشطة</option><option value="due">المتابعات المستحقة</option><option value="new">جديدة</option><option value="contacted">تم التواصل</option><option value="waiting">بانتظار الرد</option><option value="negotiating">تفاوض</option><option value="offer">عرض مستلم</option><option value="accepted">تم الاتفاق</option><option value="closed">مغلقة</option><option value="all">الكل</option></select></label></div><div id="jobList" class="work-list"></div><div class="work-actions"><button type="button" class="btn btn-soft" id="jobBackup">تصدير نسخة الفرص</button><button type="button" class="btn btn-soft" id="jobRestore">استعادة فرص غير موجودة</button><input type="file" id="jobFile" accept=".json,application/json" hidden></div><p id="jobStatus" role="status" class="work-meta"></p></div>
@@ -119,11 +120,11 @@
       <div class="work-fields"><label>مرحلة الفرصة<select id="job_stage"><option value="new">جديدة</option><option value="contacted">تم التواصل</option><option value="waiting">بانتظار الرد</option><option value="negotiating">تفاوض</option><option value="offer">عرض مستلم</option><option value="accepted">تم الاتفاق</option><option value="closed">مغلقة</option></select></label><label>نوع الأجر<select id="job_pay"><option value="unknown">غير محدد</option><option value="salary">راتب ثابت</option><option value="commission">عمولة</option><option value="both">راتب وعمولة</option></select></label></div>
       <label>تفاصيل العرض وشروط الأجر<textarea id="job_terms" maxlength="2000" rows="3" placeholder="المبلغ، العمولة، متى تُحتسب، موعد الدفع"></textarea></label><label>ساعات العمل<input id="job_hours" maxlength="300"></label><label>المسؤوليات<textarea id="job_responsibility" maxlength="1500" rows="2" placeholder="الرد، تسجيل الطلبات، الشحن، المرتجعات…"></textarea></label>
       <label>الخطوة التالية<input id="job_next" maxlength="500"></label><label>موعد المتابعة<input type="date" id="job_due"></label><label>ملاحظات<textarea id="job_notes" maxlength="3000" rows="2"></textarea></label><label>تسجيل آخر تواصل (اختياري)<textarea id="jobLog" maxlength="450" rows="2" placeholder="ما الذي حدث في التواصل؟"></textarea></label>
-      <div class="work-actions"><button type="submit" class="btn btn-primary" id="jobSave">حفظ</button><button type="button" class="btn btn-soft" id="jobCancel">إلغاء</button></div>
+      <p id="jobDialogStatus" role="status"></p><div class="work-actions"><button type="submit" class="btn btn-primary" id="jobSave">حفظ</button><button type="button" class="btn btn-soft" id="jobCancel">إلغاء</button></div>
     </form></dialog>
     <dialog id="jobHistoryDialog" class="work-dialog" aria-labelledby="jobHistoryTitle"><div class="stack-md"><h2 id="jobHistoryTitle">سجل التواصل</h2><div id="jobHistoryList" class="work-list"></div><button type="button" class="btn btn-soft" id="jobHistoryClose">إغلاق</button></div></dialog>
 
-    <section id="tab-workspace" class="tab-panel stack-lg hidden" aria-label="مساحة عملي">
+    <section id="tab-workspace" class="tab-panel stack-lg hidden personal-hub" aria-label="مساحة عملي">
       <div class="card work-head">
         <div><h2>مساحة عملي</h2><p>مهامك اليومية وملاحظاتك على هذا المتصفح، منفصلة عن مزامنة المتجر.</p></div>
         <div class="work-actions"><button class="btn btn-primary" id="workAdd">+ مهمة جديدة</button><button class="btn btn-soft" id="workReport">معاينة تقرير</button></div>
@@ -131,6 +132,7 @@
       <div class="work-metrics" id="workMetrics" aria-live="polite"></div>
       <div class="card stack-md">
         <div class="work-toolbar"><h3>قائمة العمل</h3><select id="workFilter" aria-label="تصفية المهام"><option value="open">المفتوحة</option><option value="due">المستحقة والمتأخرة</option><option value="waiting">بانتظار صاحب المتجر</option><option value="done">المكتملة</option><option value="all">الكل</option></select></div>
+        <label class="hub-search">بحث في المهام<input id="workSearch" type="search" placeholder="العنوان، الملاحظات أو الأولوية"></label>
         <div id="workList" class="work-list"></div>
       </div>
       <div class="card stack-md" id="followDesk">
@@ -1148,8 +1150,8 @@
   <script defer src="js/events.js?v=6.1.0"></script>
   <script defer src="js/main.js?v=5.1.0"></script>
   <script defer src="js/features/command-center.js?v=6.1.0"></script>
-  <script defer src="js/features/workspace.js?v=6.0.1"></script>
+  <script defer src="js/features/workspace.js?v=6.0.2"></script>
   <script defer src="js/features/followup-desk.js?v=6.0.0"></script>
-  <script defer src="js/features/job-opportunities.js?v=1.0.0"></script>
+  <script defer src="js/features/job-opportunities.js?v=1.1.0"></script>
 </body>
 </html>
