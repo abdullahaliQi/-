@@ -38,7 +38,7 @@ const TABS = [
 const NAV_THEME_COLORS = {
   luxury: '#030712',
   daylight: '#f1f5f9',
-  lite: '#070d19'
+  lite: '#f4f6f9'
 };
 
 const navCache = {
