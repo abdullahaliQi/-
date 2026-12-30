@@ -1,0 +1,12 @@
+/* Personal entry forms: shared, theme-aware controls. */
+.entry-dialog { min-width: 0; }
+.entry-dialog .entry-hint { margin: 0; color: var(--text-2); line-height: 1.6; }
+.entry-dialog label { min-width: 0; }
+.entry-dialog :is(input, select, textarea) { box-sizing: border-box; width: 100%; min-width: 0; }
+.entry-dialog .entry-details { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-2); }
+.entry-dialog .entry-details summary { cursor: pointer; padding: 12px; font-weight: 600; }
+.entry-dialog .entry-body { display: grid; gap: 12px; padding: 0 12px 12px; }
+.entry-dialog .entry-shortcuts { display: flex; flex-wrap: wrap; gap: 6px; }
+.entry-dialog .entry-shortcuts button { font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; cursor: pointer; min-height: 36px; }
+.entry-dialog .entry-shortcuts button[aria-pressed="true"] { border-color: var(--primary); color: var(--primary); }
+@media (max-width: 600px) { .entry-dialog .entry-shortcuts button { min-height: 44px; } }
