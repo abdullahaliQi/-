@@ -55,7 +55,8 @@
         const all = visible(), filter = $('workFilter').value;
         const metrics = [['مفتوحة', all.filter(t => t.status === 'open').length], ['مستحقة اليوم أو قبل', all.filter(due).length], ['بانتظار صاحب المتجر', all.filter(t => t.status === 'waiting').length], ['مكتملة اليوم', all.filter(t => t.status === 'done' && t.completed === date()).length]];
         $('workMetrics').replaceChildren(...metrics.map(([name, n]) => { const c = el('div', undefined, 'card work-metric'); c.append(el('span', name), el('strong', String(n))); return c; }));
-        const list = all.filter(t => filter === 'all' || (filter === 'open' ? t.status !== 'done' : filter === 'due' ? due(t) : t.status === filter));
+        const query = $('workSearch').value.trim().toLocaleLowerCase('ar');
+        const list = all.filter(t => (filter === 'all' || (filter === 'open' ? t.status !== 'done' : filter === 'due' ? due(t) : t.status === filter)) && (!query || [t.title, t.note, t.share, priorities[t.priority]].join(' ').toLocaleLowerCase('ar').includes(query)));
         list.sort((a, b) => (a.status === 'done') - (b.status === 'done') || (a.due || '9999').localeCompare(b.due || '9999') || (a.time || '99').localeCompare(b.time || '99') || rank[a.priority] - rank[b.priority]);
         const host = $('workList');
         host.replaceChildren();
@@ -65,6 +66,8 @@
         }
         for (const t of list) {
             const card = el('article', undefined, 'work-task');
+            card.dataset.status = t.status;
+            card.dataset.priority = t.priority;
             const head = el('div', undefined, 'work-toolbar');
             head.append(el('strong', t.title), el('span', labels[t.status], 'work-tag'));
             card.append(head);
@@ -83,6 +86,7 @@
                 if (await save(tasks.filter(x => x.id !== t.id)))
                     render();
             } }));
+            actions.lastElementChild.classList.add('hub-delete');
             card.append(actions);
             host.append(card);
         }
@@ -119,6 +123,7 @@
         }
     });
     $('workFilter').addEventListener('change', render);
+    $('workSearch').addEventListener('input', render);
     $('globalStoreSelect').addEventListener('change', () => setTimeout(render, 0));
     function report() {
         const period = $('workPeriod').value;

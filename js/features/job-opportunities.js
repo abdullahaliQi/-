@@ -30,6 +30,7 @@
         }
         for (const r of list) {
             const c = el('article', undefined, 'work-task');
+            c.dataset.stage = r.stage;
             const h = el('div', undefined, 'work-toolbar');
             h.append(el('strong', r.name), el('span', stages[r.stage], 'work-tag'));
             c.append(h, el('p', [r.platform, r.category, pay[r.pay], r.due ? 'متابعة: ' + r.due : '', due(r) ? 'مستحقة' : ''].filter(Boolean).join(' · '), 'work-meta'));
@@ -45,6 +46,7 @@
                 a.append(button('تسجيل متابعة', () => { open(r); $('jobLog').focus(); }));
             a.append(button('حذف', async () => { if (confirm('حذف هذه الفرصة وسجلها نهائياً؟'))
                 await save(rows.filter(x => x.id !== r.id)); }));
+            a.lastElementChild.classList.add('hub-delete');
             c.append(a);
             host.append(c);
         }
@@ -59,13 +61,14 @@
     }
     catch (e) {
         status('لم يتم الحفظ: ' + e.message);
+        $('jobDialogStatus').textContent = 'لم يتم الحفظ: ' + e.message;
         return false;
     }
     finally {
         busy = false;
         $('jobSave').disabled = false;
     } }
-    function open(r) { edit = r?.id || null; $('jobTitle').textContent = r ? 'تعديل الفرصة والتفاوض' : 'فرصة عمل جديدة'; for (const k of fields)
+    function open(r) { $('jobDialogStatus').textContent = ''; edit = r?.id || null; $('jobTitle').textContent = r ? 'تعديل الفرصة والتفاوض' : 'فرصة عمل جديدة'; for (const k of fields)
         $('job_' + k).value = r?.[k] || ({ stage: 'new', pay: 'unknown' }[k] || ''); $('jobLog').value = ''; $('jobDialog').showModal(); $('job_name').focus(); }
     function history(r) { $('jobHistoryTitle').textContent = 'سجل التواصل: ' + r.name; const host = $('jobHistoryList'); host.replaceChildren(); for (const x of [...r.history].reverse())
         host.append(el('p', new Date(x.at).toLocaleString('ar-IQ') + ' · ' + x.action, 'work-task')); if (!r.history.length)
