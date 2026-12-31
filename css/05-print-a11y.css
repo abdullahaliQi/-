@@ -281,3 +281,15 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   .invoice-sheet.thermal .invoice-table :is(th, td) { overflow-wrap: anywhere; }
   .invoice-sheet .flex-between { gap: 2mm; }
 }
+
+/* Explain an otherwise blank page when nothing was opened for printing. */
+@media print {
+  body:not([data-print-report]):has(#printInvoiceContainer:empty)::after {
+    content: "لا يوجد ما يُطبع. افتح فاتورة أو تقرير العمل ثم اضغط طباعة.";
+    display: block;
+    direction: rtl;
+    text-align: center;
+    padding: 20mm 6mm;
+    font-size: 14pt;
+  }
+}
