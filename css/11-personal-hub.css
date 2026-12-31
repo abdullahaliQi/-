@@ -1,42 +1,165 @@
-/* Personal sections: shared layout, using the dashboard's theme tokens. */
+/* Personal sections (#tab-jobs, #tab-workspace): shared hub layout using theme tokens. */
+
 @media screen {
-  .personal-hub .work-head { align-items: center; padding: clamp(16px, 2.5vw, 24px); }
-  .personal-hub .work-head h2 { font-size: clamp(1.25rem, 2.4vw, 1.65rem); line-height: 1.4; }
-  .personal-hub .work-head p { max-width: 65ch; margin-block: 5px 0; }
-  .personal-hub .work-metrics { gap: 12px; }
-  .personal-hub .work-metric { position: relative; padding: 14px; border: 1px solid var(--border); background: var(--surface-2); border-radius: var(--radius-md); }
-  .personal-hub .work-metric strong { font-size: clamp(1.35rem, 2.4vw, 1.8rem); }
-  .personal-hub .work-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); align-items: stretch; }
-  .personal-hub .work-task { display: flex; flex-direction: column; align-items: stretch; padding: 16px; border: 1px solid var(--border); border-inline-start: 3px solid var(--primary); border-radius: var(--radius-md); background: var(--surface-2); }
-  .personal-hub .work-task .work-actions { margin-block-start: auto; padding-block-start: 12px; gap: 8px; }
-  .personal-hub .work-task .work-actions .btn { min-height: var(--tap-min); }
-  .personal-hub .work-task .hub-delete { color: var(--danger); }
-  .personal-hub .work-task .work-toolbar { align-items: flex-start; }
-  .personal-hub .work-task .work-toolbar strong { font-size: 1.05rem; }
-  .personal-hub .work-tag { font-weight: 600; white-space: normal; }
-  .personal-hub .work-task:is([data-status="done"],[data-stage="accepted"]) { border-inline-start-color: var(--success); }
-  .personal-hub .work-task:is([data-status="waiting"],[data-stage="waiting"],[data-stage="negotiating"]) { border-inline-start-color: var(--warning); }
-  .personal-hub .work-task[data-priority="high"] { border-inline-start-color: var(--danger); }
-  .personal-hub .work-task[data-stage="closed"] { border-inline-start-color: var(--muted); }
-  .personal-hub .hub-search { display: grid; gap: 6px; color: var(--text-2); }
-  .personal-hub .hub-search input { width: 100%; min-width: 0; box-sizing: border-box; }
-  .personal-hub .work-toolbar > select { min-width: min(180px, 100%); }
-  .personal-hub .work-list > p { grid-column: 1 / -1; color: var(--text-3); padding: 18px; border: 1px dashed var(--border); border-radius: var(--radius-md); text-align: center; }
-  :is(#jobDialog,#jobHistoryDialog,#workDialog,#workReportDialog,#fdDialog) { box-sizing: border-box; width: min(620px, 94vw); }
-  :is(#jobDialog,#jobHistoryDialog,#workDialog,#workReportDialog,#fdDialog) .work-actions { gap: 8px; }
-  :is(#jobDialog,#workDialog) .work-actions { border-block-start: 1px solid var(--border); padding-block-start: 12px; }
-  #jobDialogStatus:empty { display: none; }
-  #jobDialogStatus { color: var(--danger); }
+  .personal-hub .work-head {
+    align-items: center;
+    padding: clamp(16px, 2.5vw, 24px);
+  }
+
+  .personal-hub .work-head h2 {
+    font-size: clamp(1.25rem, 2.4vw, 1.65rem);
+    line-height: 1.4;
+  }
+
+  .personal-hub .work-head p {
+    max-width: 65ch;
+    margin-block: 5px 0;
+  }
+
+  .personal-hub .work-metric {
+    position: relative;
+    padding: 14px;
+  }
+
+  .personal-hub .work-metric strong {
+    font-size: clamp(1.35rem, 2.4vw, 1.8rem);
+  }
+
+  /* auto-fill prevents a single card from stretching across the entire viewport. */
+  .personal-hub .work-list {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+    align-items: stretch;
+  }
+
+  .personal-hub .work-task {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 16px;
+    border-inline-start: 3px solid var(--primary);
+  }
+
+  .personal-hub .work-task .work-actions {
+    margin-block-start: auto;
+    padding-block-start: 12px;
+    gap: 8px;
+  }
+
+  .personal-hub .work-task .work-actions .btn {
+    min-height: var(--tap-min);
+  }
+
+  .personal-hub .work-task .hub-delete {
+    color: var(--danger);
+  }
+
+  .personal-hub .work-task .hub-delete:focus-visible {
+    background: var(--danger-soft);
+    border-color: var(--danger);
+  }
+
+  @media (hover: hover) {
+    .personal-hub .work-task .hub-delete:hover {
+      background: var(--danger-soft);
+      border-color: var(--danger);
+    }
+  }
+
+  .personal-hub .work-task .work-toolbar strong {
+    font-size: 1.05rem;
+  }
+
+  .personal-hub .work-tag {
+    font-weight: 600;
+  }
+
+  /* State border priority order: waiting -> high (only active) -> done/accepted -> closed. */
+  .personal-hub .work-task:is([data-status="waiting"], [data-stage="waiting"], [data-stage="negotiating"]) {
+    border-inline-start-color: var(--warning);
+  }
+
+  .personal-hub .work-task[data-priority="high"]:not([data-status="done"]):not([data-stage="accepted"]):not([data-stage="closed"]) {
+    border-inline-start-color: var(--danger);
+  }
+
+  .personal-hub .work-task:is([data-status="done"], [data-stage="accepted"]) {
+    border-inline-start-color: var(--success);
+  }
+
+  .personal-hub .work-task[data-stage="closed"] {
+    border-inline-start-color: var(--muted);
+  }
+
+  .personal-hub .hub-search {
+    display: grid;
+    gap: 6px;
+    color: var(--text-2);
+  }
+
+  .personal-hub .hub-search input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .personal-hub .work-toolbar > select {
+    min-width: min(180px, 100%);
+  }
+
+  .personal-hub .work-list > p {
+    grid-column: 1 / -1;
+    color: var(--text-3);
+    padding: 18px;
+    border: 1px dashed var(--border);
+    border-radius: var(--radius-md);
+    text-align: center;
+  }
+
+  /* Footer divider unified across all three personal entry dialogs (including #fdDialog). */
+  :is(#jobDialog, #workDialog, #fdDialog) .work-actions {
+    border-block-start: 1px solid var(--border);
+    padding-block-start: 12px;
+  }
+
+  #jobDialogStatus {
+    margin: 0;
+    color: var(--danger);
+    font-weight: 600;
+  }
+
+  #jobDialogStatus:empty {
+    display: none;
+  }
+
   @media (max-width: 700px) {
-    .personal-hub .work-metrics { gap: 8px; }
-    .personal-hub .work-metric { padding: 10px; }
-    .personal-hub .work-task { padding: 12px; }
+    .personal-hub .work-metric {
+      padding: 10px;
+    }
+
+    .personal-hub .work-task {
+      padding: 12px;
+    }
   }
+
   @media (max-width: 480px) {
-    .personal-hub .work-head .work-actions, .personal-hub .work-head > .btn { width: 100%; }
-    .personal-hub .work-head .work-actions .btn { flex: 1 1 auto; }
-    .personal-hub .work-task .work-actions .btn { flex: 1 1 42%; }
-    .personal-hub .work-toolbar > select { width: 100%; }
+    .personal-hub .work-head .work-actions,
+    .personal-hub .work-head > .btn {
+      width: 100%;
+    }
+
+    .personal-hub .work-head .work-actions .btn {
+      flex: 1 1 auto;
+    }
+
+    .personal-hub .work-task .work-actions .btn {
+      flex: 1 1 42%;
+    }
+
+    .personal-hub .work-toolbar > select {
+      width: 100%;
+    }
   }
-  html[data-theme="lite"] .personal-hub .work-task { box-shadow: none; }
+
+  html[data-theme="lite"] .personal-hub .work-task {
+    box-shadow: none;
+  }
 }

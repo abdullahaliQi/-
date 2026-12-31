@@ -1,51 +1,175 @@
-/* UI consistency: loaded last; keep print styles and invoice paper independent. */
+/* Theme consistency, graphics/charts polish, lite-mode & reduced-motion guards.
+   Loaded before 11-personal-hub.css and 12-personal-entry.css; keeps print invoice white. */
+
+/* Extra theme tokens used by dialogs and charts (may be moved to 01-themes-base.css). */
+:root {
+  --backdrop-dim: rgba(2, 6, 23, 0.58);
+  --chart-grid: rgba(148, 163, 184, 0.2);
+}
+
+html[data-theme="daylight"],
+html[data-theme="lite"] {
+  --backdrop-dim: rgba(15, 23, 42, 0.38);
+  --chart-grid: rgba(71, 85, 105, 0.16);
+}
+
 @media screen {
-  /* Theme-specific surfaces: native dialogs must not inherit a translucent backdrop. */
-  .work-dialog, .ops-dialog, #fdDialog, #fdHistoryDialog {
-    background-color: var(--surface-solid);
-    color: var(--text);
-    border-color: var(--border-strong);
+  /* Unified focus-visible ring across operational, workspace, filter and entry controls. */
+  :is(
+    .ops-overview button,
+    .ops-dialog button,
+    .ops-dialog input,
+    .ops-result,
+    .work-dialog :is(input, select, textarea, button),
+    .fd-filters :is(input, select),
+    .entry-shortcuts button,
+    .entry-chips button,
+    .entry-details summary
+  ):focus-visible {
+    outline: 2px solid var(--cyan);
+    outline-offset: 2px;
   }
-  .work-dialog::backdrop, .ops-dialog::backdrop,
-  #fdDialog::backdrop, #fdHistoryDialog::backdrop {
-    background: rgba(2, 6, 23, .58);
+
+  /* Graphics, SVG rings & interactive chart containers. */
+  .ring-pct,
+  #planPctBig,
+  #todayGoalPct {
+    font-variant-numeric: tabular-nums;
   }
-  .work-task, .work-metric, .ops-metric { min-width: 0; overflow-wrap: anywhere; }
-  .work-task { background-color: var(--surface-2); }
-  .work-metric { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px; }
-  .work-tag { color: var(--text-2); background: var(--surface-3); }
-  .work-fields > *, .fd-filters > *, .ops-grid > * { min-width: 0; }
-  .work-dialog label, .fd-filters label { color: var(--text-2); }
-  .work-dialog :is(input, select, textarea), .fd-filters :is(input, select) {
-    background-color: var(--surface-solid); color: var(--text);
+
+  /* Overrides fixed stroke="#38bdf8" so the ring follows daylight/lite contrast tokens. */
+  #compassRingProg {
+    stroke: var(--cyan);
   }
-  .work-dialog :is(input, select, textarea):focus-visible,
-  .fd-filters :is(input, select):focus-visible {
-    outline: 2px solid var(--cyan); outline-offset: 2px;
+
+  /* Responsive chart heights (remove inline height:135px from index.html for full effect). */
+  #salesSparklineWrap,
+  #govBarChartWrap {
+    width: 100%;
+    min-width: 0;
+    height: clamp(140px, 22vw, 190px);
+    position: relative;
   }
-  /* Preserve a readable foreground on the intentionally white invoice sheet. */
-  .invoice-sheet, .invoice-sheet :is(h1,h2,h3,h4,p,span,td,th,strong) { color: #0f172a; }
-  .invoice-sheet { background: #fff; }
-  .invoice-sheet .invoice-table th { background: #e2e8f0; }
-  .invoice-sheet .invoice-table td { background: #fff; }
-  .invoice-sheet .invoice-table tbody tr:nth-child(even) td { background: #f8fafc; }
-  html[data-theme="lite"] .mobile-nav-btn.active { color: var(--primary-text); }
-  html[data-theme="lite"] :is(.card, .card-soft, .modal-dialog, .work-dialog, .ops-dialog, .topbar, .desktop-nav-wrap, .mobile-nav) {
-    backdrop-filter: none; -webkit-backdrop-filter: none;
+
+  #salesSparklineWrap > svg,
+  #govBarChartWrap > svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    direction: ltr;
+    font-variant-numeric: tabular-nums;
   }
-  html[data-theme="lite"] :is(.brand-icon, .fab-btn, .nav-pill, .mobile-nav-btn, .sub-tab-btn, .btn) {
+
+  #salesSparklineWrap svg text,
+  #govBarChartWrap svg text {
+    fill: var(--text-3);
+  }
+
+  /* Preserve readable foreground and borders on the intentionally white invoice sheet. */
+  .invoice-sheet,
+  .invoice-sheet :is(h1, h2, h3, h4, p, span, td, th, strong, a) {
+    color: #0f172a;
+  }
+
+  .invoice-sheet {
+    background: #fff;
+  }
+
+  .invoice-sheet .invoice-table :is(th, td) {
+    border-color: #cbd5e1;
+  }
+
+  .invoice-sheet .invoice-table th {
+    background: #e2e8f0;
+  }
+
+  .invoice-sheet .invoice-table td {
+    background: #fff;
+  }
+
+  .invoice-sheet .invoice-table tbody tr:nth-child(even) td {
+    background: #f8fafc;
+  }
+
+  /* Lite theme: remove heavy blur, glows, ambient orbs and animations. */
+  html[data-theme="lite"] .ambient-bg {
+    display: none;
+  }
+
+  html[data-theme="lite"] .mobile-nav-btn.active {
+    color: var(--primary-text);
+  }
+
+  html[data-theme="lite"] :is(
+    .card,
+    .card-soft,
+    .modal-dialog,
+    .work-dialog,
+    .ops-dialog,
+    .topbar,
+    .desktop-nav-wrap,
+    .mobile-nav,
+    .fab-menu,
+    .toast,
+    .undo-toast,
+    .backup-banner
+  ) {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  html[data-theme="lite"] :is(
+    .brand-icon,
+    .fab-btn,
+    .nav-pill,
+    .mobile-nav-btn,
+    .sub-tab-btn,
+    .btn,
+    button.ops-metric
+  ) {
     transition: none;
   }
-  html[data-theme="lite"] :is(.progress-fill, .goal-mini-fill, .ring-prog, .spark-line-anim, .cloud-dot.syncing) {
-    animation: none; filter: none;
+
+  html[data-theme="lite"] :is(
+    .progress-fill,
+    .goal-mini-fill,
+    .ring-prog,
+    .spark-line-anim,
+    .cloud-dot.syncing
+  ) {
+    animation: none;
+    transition: none;
+    filter: none;
   }
-  html[data-theme="lite"] .cloud-dot.syncing { opacity: 1; }
-  @media (max-width: 640px) {
-    .work-fields { grid-template-columns: minmax(0, 1fr); }
-    .work-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .work-dialog, .ops-dialog, #fdDialog, #fdHistoryDialog { max-width: 94vw; max-height: 88vh; max-height: 88dvh; }
+
+  html[data-theme="lite"] .cloud-dot.syncing {
+    opacity: 1;
   }
+
   @media (prefers-reduced-motion: reduce) {
-    .cloud-dot.syncing { animation: none; }
+    .glow-orb,
+    .progress-fill,
+    .goal-mini-fill,
+    .ring-prog,
+    .spark-line-anim,
+    .cloud-dot.syncing {
+      animation: none !important;
+      transition: none !important;
+    }
+
+    .cloud-dot.syncing {
+      opacity: 1;
+    }
+
+    #confettiCanvas {
+      display: none !important;
+    }
+  }
+}
+
+@media print {
+  .ambient-bg,
+  #confettiCanvas {
+    display: none !important;
   }
 }

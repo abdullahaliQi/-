@@ -1,19 +1,94 @@
-/* Phase 5: consolidated follow-up desk rules. */
-.fd-filters { display:grid; grid-template-columns:2fr 1fr 1fr; gap:12px; align-items:end; }
-.fd-filters label { display:grid; gap:5px; min-width:0; color:var(--text-2); }
-.fd-filters input,.fd-filters select { width:100%; min-width:0; box-sizing:border-box; min-height:42px; }
-#followDesk .work-task { border-inline-start:4px solid var(--border,gray); }
-#followDesk .fd-due { border-inline-start-color:var(--warning); }
-#followDesk .fd-late { border-inline-start-color:var(--danger); }
-#followDesk .work-meta { overflow-wrap:anywhere; }
-#followDesk .work-tag { white-space:normal; }
-#fdHistoryList .work-task { white-space:pre-wrap; background:var(--surface-2); }
-@media(max-width:700px) {
-  .fd-filters { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
-  .fd-filters label:first-child { grid-column:1/-1; }
+/* Follow-up desk & shared filter bar rules.
+   Supports both 3-field (#followDesk) and 2-field (#tab-jobs) filter rows. */
+
+.fd-filters {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 12px;
+  align-items: end;
 }
-@media(max-width:420px) {
-  .fd-filters { grid-template-columns:1fr; }
-  .fd-filters label:first-child { grid-column:auto; }
+
+/* Collapse empty 3rd column when only two controls exist (e.g. #tab-jobs). */
+.fd-filters:not(:has(> :nth-child(3))),
+.fd-filters.fd-filters--2 {
+  grid-template-columns: 2fr 1fr;
 }
-@media print { #followDesk,#fdDialog,#fdHistoryDialog { display:none!important; } }
+
+.fd-filters > * {
+  min-width: 0;
+}
+
+.fd-filters label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  color: var(--text-2);
+}
+
+.fd-filters :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--tap-min);
+  font-size: 16px;
+  color: var(--text);
+  background-color: var(--surface-solid);
+}
+
+/* Unified 3px accent edge; closed/done records never stay amber or red. */
+#followDesk .work-task {
+  border-inline-start: 3px solid var(--border);
+}
+
+#followDesk .work-task[data-status="waiting"]:not(.fd-late) {
+  border-inline-start-color: var(--warning);
+}
+
+#followDesk .work-task.fd-due:not([data-status="done"]) {
+  border-inline-start-color: var(--warning);
+}
+
+#followDesk .work-task.fd-late:not([data-status="done"]) {
+  border-inline-start-color: var(--danger);
+}
+
+#followDesk .work-task[data-status="done"] {
+  border-inline-start-color: var(--success);
+}
+
+#fdHistoryList .work-task {
+  white-space: pre-wrap;
+}
+
+@media (max-width: 700px) {
+  .fd-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  /* Only span the search input full-width when a 3rd filter field is present. */
+  .fd-filters:has(> :nth-child(3)) > label:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 420px) {
+  .fd-filters,
+  .fd-filters:not(:has(> :nth-child(3))),
+  .fd-filters.fd-filters--2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .fd-filters:has(> :nth-child(3)) > label:first-child,
+  .fd-filters > label:first-child {
+    grid-column: auto;
+  }
+}
+
+@media print {
+  #followDesk,
+  #fdDialog,
+  #fdHistoryDialog,
+  #fdCopyDialog {
+    display: none !important;
+  }
+}

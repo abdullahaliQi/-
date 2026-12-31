@@ -1,87 +1,234 @@
-/* UX refinements: responsive controls, tablet layout and accessible interaction.
-   Loaded after the existing styles; no data or business logic changes. */
+/* UX refinements: responsive shell, controls, tablet layout & accessible interaction.
+   Loaded after 01–05; preserves business logic and keeps section-specific rules intact. */
 
-/* Keep controls inside their grid/flex cells, including native date/number inputs. */
-.form-grid > *, .form-grid .pwd-wrap, .modal-body > *,
-.topbar-inner > *, .topbar-actions > *, .store-switcher > * {
+/* Keep controls inside grid/flex cells, including native date/time/number inputs. */
+.form-grid > *,
+.form-grid .pwd-wrap,
+.form-grid .pwd-wrap input,
+.modal-body > *,
+.topbar-inner > *,
+.topbar-actions > *,
+.store-switcher > * {
   min-width: 0;
 }
+
+.topbar-actions .store-switcher {
+  max-width: 100%;
+}
+
 .form-grid :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]), select, textarea) {
-  box-sizing: border-box;
   width: 100%;
   max-width: 100%;
   min-width: 0;
 }
-.form-grid :is(input[type="number"], input[type="tel"], input[type="date"]) {
+
+.form-grid :is(input[type="number"], input[type="tel"], input[type="date"], input[type="time"]) {
   font-variant-numeric: tabular-nums;
 }
-.form-grid label.field-label { line-height: 1.5; }
-.form-grid > div { align-self: end; }
-.form-grid > input[type="hidden"] { display: none; }
 
-/* Avoid a three-column span creating implicit columns inside a narrow dialog. */
-.modal-dialog .form-grid > [style*="grid-column: span"],
-.modal-dialog .form-grid > [style*="grid-column:span"] {
-  grid-column: 1 / -1 !important;
-}
-.modal-body { scrollbar-gutter: stable; }
-.modal-footer { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
-.modal-header, .modal-footer { flex-shrink: 0; }
-
-/* Search controls can shrink in toolbars without pushing actions off-screen. */
-#ordSearch, #crmSearch, #planSearch { min-width: 0 !important; max-width: 100% !important; }
-#parserInput { width: 100%; min-width: 0; box-sizing: border-box; }
-#parserFeedback { overflow-wrap: anywhere; }
-.profit-table-wrap { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
-
-/* Comfortable touch controls on tablets, without enlarging checkboxes. */
-@media (pointer: coarse) {
-  .btn, .nav-pill, .mobile-nav-btn, .sub-tab-btn { min-height: 44px; }
-  .form-grid :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]), select, textarea) {
-    min-height: 48px;
-    font-size: 16px;
-  }
-  .form-grid textarea { min-height: 88px; }
-}
-/* Landscape tablets: keep the header compact and give content more room. */
-@media (min-width: 768px) and (max-width: 1366px) and (orientation: landscape) {
-  .topbar-inner { gap: 10px; padding-block: 8px; }
-  .brand-sub { line-height: 1.45; }
-  .topbar-actions, .store-switcher { gap: 6px; }
-  .desktop-nav { gap: 6px; }
-  .desktop-nav .nav-pill { padding-inline: 10px; }
-  .form-grid { gap: 12px; }
-}
-/* In short landscape viewports, prioritize the dialog content over decoration. */
-@media (max-height: 600px) and (orientation: landscape) {
-  .modal-backdrop { padding: 8px; align-items: center; }
-  .modal-dialog { max-height: calc(100dvh - 16px); border-radius: 16px; }
-  .modal-header, .modal-footer { padding-block: 8px; }
-  .modal-body { padding-block: 10px; }
-}
-@media (max-width: 639.98px) {
-  .form-grid > [class*="span-"] { grid-column: 1 / -1; }
-  .modal-body { scrollbar-gutter: auto; }
-}
-@media print {
-  .modal-body { scrollbar-gutter: auto; }
+.form-grid label.field-label {
+  line-height: 1.5;
 }
 
-/* Phase 1: responsive shell and form sizing. Keep section-specific rules intact. */
-.form-grid > *, .form-grid .pwd-wrap { min-width: 0; }
-.form-grid :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]), select, textarea) {
-  box-sizing: border-box;
+/* Keep field bottoms aligned when a sibling label wraps onto two lines,
+   without turning horizontal .flex-row action containers into columns. */
+.form-grid > div:not(.flex-row) {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-self: stretch;
+}
+
+.form-grid > label.flex-row {
+  align-self: end;
+  min-height: 40px;
+}
+
+.form-grid > input[type="hidden"] {
+  display: none;
+}
+
+/* Modal scrolling & safe-area polish. */
+.modal-body {
+  scrollbar-gutter: stable;
+}
+
+.modal-header,
+.modal-footer {
+  flex-shrink: 0;
+}
+
+.modal-footer {
+  padding-block-end: max(12px, env(safe-area-inset-bottom));
+}
+
+/* Search & parser controls shrink safely inside toolbars.
+   (!important stays until inline widths on #ordSearch/#crmSearch are removed from index.html.) */
+#planSearch {
+  flex: 1 1 200px;
+  min-width: 0;
   max-width: 100%;
 }
-.form-grid .pwd-wrap input { min-width: 0; }
-.topbar-actions .store-switcher { max-width: 100%; }
-@media (min-width: 768px) and (max-width: 1366px) and (orientation: landscape) {
-  .container { padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
-  .topbar-inner { padding-block: max(8px, env(safe-area-inset-top)) 8px; }
-  .desktop-nav .nav-pill { min-height: 44px; }
-  main { padding-top: 16px; }
+
+#ordSearch,
+#crmSearch {
+  min-width: 0 !important;
+  max-width: 100% !important;
 }
+
+#parserInput {
+  width: 100%;
+  min-width: 0;
+}
+
+#parserFeedback {
+  overflow-wrap: anywhere;
+}
+
+.profit-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+
+/* Comfortable touch targets across forms, toolbars, dialogs and tablets. */
+@media (pointer: coarse) {
+  .btn,
+  .nav-pill,
+  .mobile-nav-btn,
+  .sub-tab-btn,
+  .ops-actions button,
+  .work-actions .btn,
+  .entry-shortcuts button,
+  .entry-chips button,
+  .quick-add input,
+  .fd-filters :is(input, select),
+  .ops-dialog input,
+  .work-dialog :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]), select, textarea),
+  .form-grid :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]), select, textarea),
+  #ordSearch,
+  #crmSearch,
+  #planSearch,
+  #todayGoalInput,
+  #exchangeRateInput {
+    min-height: var(--tap-min);
+  }
+
+  .form-grid :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]), select, textarea),
+  .work-dialog :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]), select, textarea),
+  .fd-filters :is(input, select),
+  .ops-dialog input,
+  #ordSearch,
+  #planSearch,
+  #todayGoalInput,
+  #exchangeRateInput {
+    font-size: 16px;
+  }
+
+  /* Overrides inline font-size:12px on #crmSearch to prevent iOS auto-zoom. */
+  #crmSearch {
+    font-size: 16px !important;
+  }
+
+  .form-grid textarea,
+  .work-dialog textarea {
+    min-height: 88px;
+  }
+}
+
+/* Landscape tablets: compact header, explicit physical safe-area insets for RTL accuracy. */
+@media (min-width: 768px) and (max-width: 1366px) and (orientation: landscape) {
+  .container {
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+  }
+
+  .topbar-inner {
+    gap: 10px;
+    padding-block: max(8px, env(safe-area-inset-top)) 8px;
+  }
+
+  .brand-sub {
+    line-height: 1.45;
+  }
+
+  .topbar-actions,
+  .store-switcher {
+    gap: 6px;
+  }
+
+  .desktop-nav {
+    gap: 6px;
+  }
+
+  .desktop-nav .nav-pill {
+    min-height: var(--tap-min);
+    padding-inline: 10px;
+  }
+
+  .form-grid {
+    gap: 12px;
+  }
+
+  main {
+    padding-block-start: var(--space-4);
+  }
+}
+
+/* Short landscape viewports: prioritize content in both custom modals and native dialogs. */
+@media (max-height: 600px) and (orientation: landscape) {
+  .modal-backdrop {
+    padding: 8px;
+    align-items: center;
+  }
+
+  .modal-dialog {
+    max-height: calc(100dvh - 16px);
+    border-radius: 16px;
+  }
+
+  .modal-header,
+  .modal-footer {
+    padding-block: 8px;
+  }
+
+  .modal-body {
+    padding-block: 10px;
+  }
+
+  .work-dialog,
+  .ops-dialog {
+    max-height: calc(100dvh - 16px);
+    padding: 12px;
+    border-radius: var(--radius-md);
+  }
+}
+
+@media (max-width: 639.98px) {
+  .form-grid > [class*="span-"] {
+    grid-column: 1 / -1;
+  }
+
+  .modal-body {
+    scrollbar-gutter: auto;
+  }
+}
+
+@media print {
+  .modal-body {
+    scrollbar-gutter: auto;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .tab-panel { animation: none; }
-  .brand-icon, .nav-pill, .mobile-nav-btn, .card { transition: none; }
+  .tab-panel {
+    animation: none;
+  }
+
+  .brand-icon,
+  .nav-pill,
+  .mobile-nav-btn,
+  .card {
+    transition: none;
+  }
 }

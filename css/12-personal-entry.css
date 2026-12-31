@@ -1,21 +1,140 @@
-/* Personal entry forms: shared, theme-aware controls. */
-.entry-dialog { min-width: 0; }
-.entry-dialog .entry-hint { margin: 0; color: var(--text-2); line-height: 1.6; }
-.entry-dialog label { min-width: 0; }
-.entry-dialog :is(input, select, textarea) { box-sizing: border-box; width: 100%; min-width: 0; }
-.entry-dialog .entry-details { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-2); }
-.entry-dialog .entry-details summary { cursor: pointer; padding: 12px; font-weight: 600; }
-.entry-dialog .entry-body { display: grid; gap: 12px; padding: 0 12px 12px; }
-.entry-dialog .entry-shortcuts { display: flex; flex-wrap: wrap; gap: 6px; }
-.entry-dialog .entry-shortcuts button { font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; cursor: pointer; min-height: 36px; }
-.entry-dialog .entry-shortcuts button[aria-pressed="true"] { border-color: var(--primary); color: var(--primary); }
-@media (max-width: 600px) { .entry-dialog .entry-shortcuts button { min-height: 44px; } }
-.quick-add { display: flex; gap: 8px; }
-.quick-add input { flex: 1; min-width: 0; font-size: 16px; }
-.entry-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.entry-chips button { min-height: 34px; padding: 4px 12px; border: 1px dashed var(--border-strong); border-radius: 999px; background: transparent; color: var(--text-2); font: inherit; font-size: .85rem; cursor: pointer; }
-.entry-chips button:hover { background: var(--primary-soft); }
-.entry-dialog :is(input, select, textarea) { font-size: 16px; }
-.entry-error { margin: 0; color: var(--danger); font-weight: 600; }
-.entry-error:empty { display: none; }
-.entry-draft { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--primary-soft); }
+/* Personal entry forms: shared, theme-aware controls, chips and shortcuts.
+   Works whether .entry-dialog is placed on <dialog> (#jobDialog) or <form> (#workDialog, #fdDialog). */
+
+.entry-dialog {
+  min-width: 0;
+}
+
+.entry-dialog .entry-hint {
+  margin: 0;
+  color: var(--text-2);
+  line-height: 1.6;
+}
+
+.entry-dialog label {
+  min-width: 0;
+}
+
+.entry-dialog :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]), select, textarea) {
+  width: 100%;
+  min-width: 0;
+  font-size: 16px;
+}
+
+.entry-dialog .entry-details {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.entry-dialog .entry-details summary {
+  cursor: pointer;
+  padding: 12px;
+  font-weight: 600;
+}
+
+.entry-dialog .entry-details[open] > summary {
+  border-block-end: 1px solid var(--border);
+  margin-block-end: 12px;
+}
+
+.entry-dialog .entry-body {
+  display: grid;
+  gap: 12px;
+  padding: 0 12px 12px;
+}
+
+.entry-dialog .entry-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.entry-dialog .entry-shortcuts button {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.entry-dialog .entry-shortcuts button[aria-pressed="true"] {
+  border-color: var(--border-strong);
+  background: var(--primary-soft);
+  color: var(--primary-text);
+  font-weight: 600;
+}
+
+.quick-add {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.quick-add input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--tap-min);
+  font-size: 16px;
+}
+
+.entry-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.entry-chips button {
+  min-height: 34px;
+  padding: 4px 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.entry-chips button:active,
+.entry-dialog .entry-shortcuts button:active {
+  background: var(--primary-soft);
+}
+
+@media (hover: hover) {
+  .entry-chips button:hover,
+  .entry-dialog .entry-shortcuts button:hover {
+    background: var(--primary-soft);
+  }
+}
+
+@media (max-width: 600px), (pointer: coarse) {
+  .entry-dialog .entry-shortcuts button,
+  .entry-chips button {
+    min-height: var(--tap-min);
+  }
+}
+
+.entry-error {
+  margin: 0;
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.entry-error:empty {
+  display: none;
+}
+
+.entry-draft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--primary-soft);
+}

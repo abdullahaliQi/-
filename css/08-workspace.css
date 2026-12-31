@@ -1,137 +1,214 @@
-.work-head,.work-toolbar,.work-actions {
+/* Shared workspace, jobs and follow-up components.
+   Consolidated base and theme rules; single source of truth for .work-* tokens. */
+
+.work-head,
+.work-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
 }
-.work-head p,.work-meta {
+
+.work-head {
+  gap: 14px;
+}
+
+.work-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.work-actions .btn {
+  min-height: var(--tap-min);
+}
+
+.work-head h2,
+.work-toolbar h3 {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.work-head p,
+.work-meta {
   color: var(--text-3);
   margin: 4px 0;
+  line-height: 1.65;
 }
-.work-head h2,.work-toolbar h3 {
-  margin: 0;
-}
-.work-actions {
-  justify-content: flex-start;
-}
-.work-metrics {
-  display: grid;
-  grid-template-columns: repeat(4,minmax(0,1fr));
-  gap: 10px;
-}
-.work-metric {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-}
-.work-metric span,.work-meta {
-  font-size: .85rem;
-}
-.work-metric strong {
-  font-size: 1.6rem;
-  font-variant-numeric: tabular-nums;
-}
-.work-list {
-  display: grid;
-  gap: 10px;
-}
-.work-task {
-  border: 1px solid var(--border,rgba(128,128,128,.35));
-  border-radius: 12px;
-  padding: 12px;
-  display: grid;
-  gap: 8px;
+
+.work-meta {
+  font-size: 0.85rem;
   overflow-wrap: anywhere;
 }
-.work-tag {
-  font-size: .8rem;
-  border: 1px solid var(--border,gray);
-  border-radius: 20px;
-  padding: 3px 9px;
+
+.work-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
 }
+
+.work-metric {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  padding: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+}
+
+.work-metric span {
+  font-size: 0.85rem;
+  color: var(--text-3);
+  line-height: 1.5;
+}
+
+.work-metric strong {
+  font-size: 1.6rem;
+  color: var(--text);
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.work-list {
+  display: grid;
+  gap: 12px;
+}
+
+.work-task {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px;
+  background-color: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+}
+
+.work-task .work-toolbar {
+  align-items: flex-start;
+}
+
+.work-task .work-toolbar strong {
+  min-width: 0;
+  line-height: 1.55;
+}
+
+.work-task .work-actions {
+  border-block-start: 1px solid var(--border);
+  padding-block-start: 10px;
+}
+
+.work-tag {
+  font-size: 0.8rem;
+  color: var(--text-2);
+  background: var(--surface-3);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px 9px;
+  line-height: 1.5;
+  white-space: normal;
+}
+
 .work-note {
+  margin: 0;
   white-space: pre-wrap;
+  color: var(--text-2);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.work-toolbar select {
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  min-height: var(--tap-min);
+}
+
+/* Native dialogs (covers #jobDialog, #jobHistoryDialog, #workDialog, #workReportDialog, #fdDialog, #fdHistoryDialog, #fdCopyDialog). */
+.work-dialog {
+  width: min(620px, 94vw);
+  max-height: 88vh;
+  max-height: 88dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 18px;
+  color: var(--text);
+  background-color: var(--surface-solid);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+}
+
+.work-dialog::backdrop {
+  background: var(--backdrop-dim, rgba(2, 6, 23, 0.58));
+}
+
+.work-dialog h2,
+.work-dialog p {
   margin: 0;
 }
-.work-dialog {
-  color: var(--text);
-  background: var(--surface,#172033);
-  border: 1px solid var(--border,gray);
-  border-radius: 16px;
-  width: min(560px,94vw);
-  max-height: 88vh;
-  overflow: auto;
-  padding: 18px;
-}
-.work-dialog::backdrop {
-  background: rgba(0,0,0,.55);
-}
+
 .work-dialog label {
   display: grid;
   gap: 5px;
   min-width: 0;
+  color: var(--text-2);
 }
-.work-dialog input,.work-dialog select,.work-dialog textarea,.work-toolbar select {
-  box-sizing: border-box;
+
+.work-dialog :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]), select, textarea) {
   width: 100%;
   min-width: 0;
-  min-height: 42px;
+  min-height: var(--tap-min);
+  font-size: 16px;
+  color: var(--text);
+  background-color: var(--surface-solid);
 }
+
 .work-dialog textarea {
   resize: vertical;
 }
+
+.work-dialog .work-actions {
+  gap: 8px;
+}
+
 .work-fields {
   display: grid;
-  grid-template-columns: repeat(2,minmax(0,1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
-.work-toolbar select {
-  width: auto;
-  max-width: 100%;
+
+.work-fields > * {
+  min-width: 0;
 }
-.work-actions .btn {
-  min-height: 42px;
-}
-.work-dialog h2 {
-  margin: 0;
-}
-.work-dialog p {
-  margin: 0;
-}
-@media(max-width:700px) {
+
+@media (max-width: 700px) {
   .work-metrics {
-    grid-template-columns: repeat(2,minmax(0,1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
-}
-@media(max-width:420px) {
-  .work-fields {
-    grid-template-columns: 1fr;
-  }
-}
-@media print {
-  #tab-workspace,.work-dialog {
-    display: none!important;
+
+  .work-task {
+    padding: 11px;
   }
 }
 
-/* Phase 3: shared workspace, jobs and follow-up components. */
-.work-head { gap: 14px; }
-.work-head h2,.work-toolbar h3 { line-height: 1.45; }
-.work-head p,.work-meta { line-height: 1.65; }
-.work-metrics { gap: 12px; }
-.work-metric { gap: 7px; }
-.work-metric span { color: var(--text-3); line-height: 1.5; }
-.work-metric strong { color: var(--text); line-height: 1.25; }
-.work-list { gap: 12px; }
-.work-task { background: var(--surface-2); color: var(--text); border-color: var(--border); padding: 14px; gap: 10px; border-radius: var(--radius-md, 15px); }
-.work-task .work-toolbar { align-items: flex-start; }
-.work-task .work-toolbar strong { min-width: 0; line-height: 1.55; }
-.work-tag { color: var(--primary-text); background: var(--primary-soft); border-color: var(--border); line-height: 1.5; }
-.work-note { color: var(--text-2); line-height: 1.7; overflow-wrap: anywhere; }
-.work-task .work-actions { border-block-start: 1px solid var(--border); padding-block-start: 10px; }
-.work-dialog { background: var(--surface-solid); color: var(--text); box-sizing: border-box; }
-.work-dialog .work-actions { gap: 8px; }
-.work-dialog :is(input,select,textarea) { color: var(--text); }
-@media(max-width:700px) { .work-metrics { gap: 8px; } .work-task { padding: 11px; } }
-@media(max-width:420px) { .work-task .work-actions .btn { flex: 1 1 45%; } }
+@media (max-width: 640px) {
+  .work-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media print {
+  #tab-workspace,
+  #tab-jobs,
+  .work-dialog {
+    display: none !important;
+  }
+}
