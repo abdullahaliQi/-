@@ -21,7 +21,7 @@
   <link rel="stylesheet" href="css/09-followup-desk.css?v=5.7.0" />
   <link rel="stylesheet" href="css/10-theme-consistency.css?v=1.0.0" />
   <link rel="stylesheet" href="css/11-personal-hub.css?v=1.0.0" />
-  <link rel="stylesheet" href="css/12-personal-entry.css?v=3">
+  <link rel="stylesheet" href="css/12-personal-entry.css?v=20261231">
 </head>
 <body>
 
@@ -111,39 +111,56 @@
 
     <section id="tab-jobs" class="tab-panel stack-lg hidden personal-hub" aria-label="فرص العمل والتفاوض">
       <div class="card work-head"><div><h2>فرص العمل والتفاوض</h2><p>سجل شخصي للصفحات التي تتواصل معها قبل التعاقد. يُحفظ في ملفك الشخصي السحابي.</p></div><button type="button" class="btn btn-primary" id="jobAdd">+ فرصة جديدة</button></div>
-    <div id="jobDialog" class="card personal-entry hidden" aria-labelledby="jobTitle"><form id="jobForm" class="form-grid cols-4 entry-dialog">
+      <div id="jobMetrics" class="work-metrics" aria-live="polite"></div>
+      <div class="card stack-md"><div class="fd-filters"><label>بحث<input id="jobSearch" type="search" placeholder="اسم الصفحة أو المنصة"></label><label>الحالة<select id="jobFilter"><option value="active">النشطة</option><option value="due">المتابعات المستحقة</option><option value="new">جديدة</option><option value="contacted">تم التواصل</option><option value="waiting">بانتظار الرد</option><option value="negotiating">تفاوض</option><option value="offer">عرض مستلم</option><option value="accepted">تم الاتفاق</option><option value="closed">مغلقة</option><option value="all">الكل</option></select></label></div><form id="jobQuick" class="quick-add"><input id="jobQuickName" maxlength="160" aria-label="اسم صفحة جديدة" placeholder="إضافة سريعة: اسم الصفحة ثم Enter" autocomplete="off" enterkeyhint="done"><button type="submit" class="btn btn-primary-soft">إضافة</button></form><div id="jobList" class="work-list"></div><div class="work-actions"><button type="button" class="btn btn-soft" id="jobBackup">تصدير نسخة الفرص</button><button type="button" class="btn btn-soft" id="jobRestore">استعادة فرص غير موجودة</button><input type="file" id="jobFile" accept=".json,application/json" hidden></div><p id="jobStatus" role="status" class="work-meta"></p></div>
+    </section>
+    <dialog id="jobDialog" class="work-dialog entry-dialog" aria-labelledby="jobTitle"><form id="jobForm" class="stack-md">
       <h2 id="jobTitle">فرصة عمل جديدة</h2><p class="entry-hint">ابدأ بالاسم والمرحلة، وأضف تفاصيل التواصل أو العرض عند توفرها.</p>
-      <label>اسم الصفحة أو المتجر<input id="job_name" required maxlength="160" placeholder="مثال: متجر الملابس" autocomplete="off"></label>
-      <div class="work-fields"><label>مرحلة الفرصة<select id="job_stage"><option value="new">جديدة</option><option value="contacted">تم التواصل</option><option value="waiting">بانتظار الرد</option><option value="negotiating">تفاوض</option><option value="offer">عرض مستلم</option><option value="accepted">تم الاتفاق</option><option value="closed">مغلقة</option></select></label><label>المنصة<input id="job_platform" list="jobPlatforms" maxlength="80" placeholder="اختر أو اكتب"><datalist id="jobPlatforms"><option value="إنستغرام"><option value="فيسبوك"><option value="واتساب"><option value="تيليغرام"><option value="مباشر"></datalist></label></div>
-      <label>الخطوة التالية<input id="job_next" maxlength="500" placeholder="مثال: إرسال عرض العمل"></label>
+      <label>اسم الصفحة أو المتجر<input id="job_name" type="text" required maxlength="160" placeholder="مثال: متجر الملابس" autocomplete="off"></label>
+      <div class="work-fields"><label>مرحلة الفرصة<select id="job_stage"><option value="new">جديدة</option><option value="contacted">تم التواصل</option><option value="waiting">بانتظار الرد</option><option value="negotiating">تفاوض</option><option value="offer">عرض مستلم</option><option value="accepted">تم الاتفاق</option><option value="closed">مغلقة</option></select></label><label>المنصة<input id="job_platform" type="text" list="jobPlatforms" maxlength="80" placeholder="اختر أو اكتب"><datalist id="jobPlatforms"><option value="إنستغرام"><option value="فيسبوك"><option value="واتساب"><option value="تيليغرام"><option value="مباشر"></datalist></label></div>
+      <label>الخطوة التالية<input id="job_next" type="text" maxlength="500" placeholder="مثال: إرسال عرض العمل"></label>
+      <div class="entry-chips" data-fill="job_next" role="group" aria-label="خطوات جاهزة"><button type="button">إرسال عرض العمل</button><button type="button">متابعة الرسالة</button><button type="button">مكالمة تعريفية</button><button type="button">الاتفاق على الأجر</button><button type="button">بدء التجربة</button></div>
       <label>موعد المتابعة<input type="date" id="job_due"></label>
       <div class="entry-shortcuts" data-date-target="job_due"><button type="button" data-days="0">اليوم</button><button type="button" data-days="1">غداً</button><button type="button" data-days="7">بعد أسبوع</button><button type="button" data-days="">بلا موعد</button></div>
       <details class="entry-details" id="jobContactDetails"><summary>بيانات التواصل والتصنيف</summary><div class="entry-body">
-        <label>نوع المنتجات<input id="job_category" maxlength="160" placeholder="مثال: ملابس"></label>
-        <label>رابط الصفحة<input id="job_link" maxlength="1000" placeholder="https://" inputmode="url"></label><label>وسيلة التواصل / المسؤول<input id="job_contact" maxlength="300" placeholder="اسم المسؤول أو وسيلة التواصل"></label>
+        <label>نوع المنتجات<input id="job_category" type="text" maxlength="160" placeholder="مثال: ملابس"></label>
+        <label>رابط الصفحة<input id="job_link" type="text" maxlength="1000" placeholder="https://" inputmode="url"></label><label>وسيلة التواصل / المسؤول<input id="job_contact" type="text" maxlength="300" placeholder="اسم المسؤول أو وسيلة التواصل"></label>
       </div></details>
       <details class="entry-details" id="jobOfferDetails"><summary>الأجر وشروط التفاوض</summary><div class="entry-body">
         <label>نوع الأجر<select id="job_pay"><option value="unknown">غير محدد</option><option value="salary">راتب ثابت</option><option value="commission">عمولة</option><option value="both">راتب وعمولة</option></select></label>
-        <label>تفاصيل العرض وشروط الأجر<textarea id="job_terms" maxlength="2000" rows="3" placeholder="المبلغ، العمولة، موعد الدفع"></textarea></label><label>ساعات العمل<input id="job_hours" maxlength="300"></label><label>المسؤوليات<textarea id="job_responsibility" maxlength="1500" rows="2" placeholder="الرد، تسجيل الطلبات، الشحن…"></textarea></label>
+        <label>تفاصيل العرض وشروط الأجر<textarea id="job_terms" maxlength="2000" rows="3" placeholder="المبلغ، العمولة، موعد الدفع"></textarea></label><label>ساعات العمل<input id="job_hours" type="text" maxlength="300"></label><label>المسؤوليات<textarea id="job_responsibility" maxlength="1500" rows="2" placeholder="الرد، تسجيل الطلبات، الشحن…"></textarea></label>
       </div></details>
       <details class="entry-details" id="jobNotesDetails"><summary>الملاحظات</summary><div class="entry-body"><label>ملاحظات<textarea id="job_notes" maxlength="3000" rows="3"></textarea></label></div></details>
       <label>تسجيل آخر تواصل (اختياري)<textarea id="jobLog" maxlength="450" rows="2" placeholder="ما الذي حدث في التواصل؟"></textarea></label>
       <p id="jobDialogStatus" role="status"></p><div class="work-actions"><button type="submit" class="btn btn-primary" id="jobSave">حفظ</button><button type="button" class="btn btn-soft" id="jobCancel">إلغاء</button></div>
-    </form></div>
-      <div id="jobMetrics" class="work-metrics" aria-live="polite"></div>
-      <div class="card stack-md"><div class="fd-filters"><label>بحث<input id="jobSearch" type="search" placeholder="اسم الصفحة أو المنصة"></label><label>الحالة<select id="jobFilter"><option value="active">النشطة</option><option value="due">المتابعات المستحقة</option><option value="new">جديدة</option><option value="contacted">تم التواصل</option><option value="waiting">بانتظار الرد</option><option value="negotiating">تفاوض</option><option value="offer">عرض مستلم</option><option value="accepted">تم الاتفاق</option><option value="closed">مغلقة</option><option value="all">الكل</option></select></label></div><div id="jobList" class="work-list"></div><div class="work-actions"><button type="button" class="btn btn-soft" id="jobBackup">تصدير نسخة الفرص</button><button type="button" class="btn btn-soft" id="jobRestore">استعادة فرص غير موجودة</button><input type="file" id="jobFile" accept=".json,application/json" hidden></div><p id="jobStatus" role="status" class="work-meta"></p></div>
-    </section>
-
+    </form></dialog>
     <dialog id="jobHistoryDialog" class="work-dialog" aria-labelledby="jobHistoryTitle"><div class="stack-md"><h2 id="jobHistoryTitle">سجل التواصل</h2><div id="jobHistoryList" class="work-list"></div><button type="button" class="btn btn-soft" id="jobHistoryClose">إغلاق</button></div></dialog>
 
     <section id="tab-workspace" class="tab-panel stack-lg hidden personal-hub" aria-label="مساحة عملي">
       <div class="card work-head">
-        <div><h2>مساحة عملي</h2><p>مهامك اليومية وملاحظاتك على هذا المتصفح، منفصلة عن مزامنة المتجر.</p></div>
+        <div><h2>مساحة عملي</h2><p>مهامك اليومية وملاحظاتك، تُحفظ في ملفك الشخصي السحابي ومنفصلة عن مزامنة المتجر.</p></div>
         <div class="work-actions"><button class="btn btn-primary" id="workAdd">+ مهمة جديدة</button><button class="btn btn-soft" id="workReport">معاينة تقرير</button></div>
       </div>
-    <div id="workDialog" class="card personal-entry hidden" aria-labelledby="workDialogTitle">
-      <form id="workForm" class="form-grid cols-4 entry-dialog"><h2 id="workDialogTitle">مهمة جديدة</h2><p class="entry-hint">أدخل عنوان المهمة وحدد المتجر والموعد عند الحاجة.</p>
+      <div class="work-metrics" id="workMetrics" aria-live="polite"></div>
+      <div class="card stack-md">
+        <div class="work-toolbar"><h3>قائمة العمل</h3><select id="workFilter" aria-label="تصفية المهام"><option value="open">المفتوحة</option><option value="due">المستحقة والمتأخرة</option><option value="waiting">بانتظار صاحب المتجر</option><option value="done">المكتملة</option><option value="all">الكل</option></select></div>
+        <label class="hub-search">بحث في المهام<input id="workSearch" type="search" placeholder="العنوان، الملاحظات أو الأولوية"></label>
+        <form id="workQuick" class="quick-add"><input id="workQuickTitle" maxlength="160" aria-label="عنوان مهمة سريعة" placeholder="مهمة سريعة لليوم… اكتب ثم Enter" autocomplete="off" enterkeyhint="done"><button type="submit" class="btn btn-primary-soft">إضافة</button></form>
+        <div id="workList" class="work-list"></div>
+      </div>
+      <div class="card stack-md" id="followDesk">
+        <div class="work-toolbar"><div><h3>سجل المتابعات والقرارات</h3><p class="work-meta">سجل شخصي سحابي مرتبط بالطلبات أو المترددين أو بمرجع عام.</p></div><button type="button" class="btn btn-primary" id="fdAdd">+ تسجيل متابعة</button></div>
+        <div class="work-metrics" id="fdMetrics" aria-live="polite"></div>
+        <div class="fd-filters"><label>بحث<input id="fdSearch" type="search" placeholder="المرجع أو النتيجة أو القرار"></label><label>النوع<select id="fdTypeFilter"><option value="all">الكل</option><option value="follow">متابعة</option><option value="decision">قرار</option></select></label><label>الحالة<select id="fdStatusFilter"><option value="active">النشطة</option><option value="due">المستحقة</option><option value="waiting">بانتظار القرار</option><option value="done">المغلقة</option><option value="all">الكل</option></select></label></div>
+        <div id="fdList" class="work-list"></div><p id="fdMessage" role="status" class="work-meta"></p>
+        <div class="work-actions"><button type="button" class="btn btn-soft" id="fdBackup">تصدير سجل المتابعات</button><button type="button" class="btn btn-soft" id="fdRestore">استعادة السجل</button><input id="fdFile" type="file" accept=".json,application/json" hidden></div>
+      </div>
+      <div class="card stack-sm"><h3>البيانات الشخصية</h3><p>تُحفظ في ملف Google Sheets الشخصي المنفصل، ولا تدخل في مزامنة المتجر. استخدم حساباً خاصاً ولا تشارك رابط الربط أو المفتاح.</p><div class="work-actions"><button class="btn btn-soft" id="workBackup">تصدير نسخة شخصية</button><button class="btn btn-soft" id="workRestore">استعادة نسخة شخصية</button><input id="workFile" type="file" accept=".json,application/json" hidden></div><p id="workStorageStatus" role="status"></p></div>
+    </section>
+    <dialog id="workDialog" class="work-dialog" aria-labelledby="workDialogTitle">
+      <form id="workForm" class="stack-md entry-dialog"><h2 id="workDialogTitle">مهمة جديدة</h2><p class="entry-hint">أدخل عنوان المهمة وحدد المتجر والموعد عند الحاجة.</p>
         <label>عنوان المهمة<input id="workTitle" required maxlength="160" placeholder="مثال: متابعة طلب معلق" autocomplete="off"></label>
+        <div class="entry-chips" data-fill="workTitle" role="group" aria-label="عناوين جاهزة"><button type="button">متابعة طلب معلق</button><button type="button">الرد على الرسائل</button><button type="button">تأكيد توفر المنتج</button><button type="button">إرسال كشف التوصيل</button><button type="button">تحديث المخزون</button></div>
         <label>المتجر<select id="workStore"></select></label>
         <div class="work-fields"><label>الأولوية<select id="workPriority"><option value="normal">عادية</option><option value="high">عالية</option><option value="low">منخفضة</option></select></label><label>الحالة<select id="workStatus"><option value="open">مفتوحة</option><option value="waiting">بانتظار صاحب المتجر</option><option value="done">مكتملة</option></select></label></div>
         <div class="work-fields"><label>تاريخ الاستحقاق<input type="date" id="workDue"></label><label>الوقت (اختياري)<input type="time" id="workTime"></label></div>
@@ -153,32 +170,18 @@
         <label>النتيجة المراد مشاركتها (اختياري)<textarea id="workShare" rows="3" maxlength="2000" placeholder="لا تظهر الملاحظات الشخصية في التقرير"></textarea></label></div></details>
         <div class="work-actions"><button type="submit" class="btn btn-primary">حفظ</button><button type="button" class="btn btn-soft" id="workCancel">إلغاء</button></div>
       </form>
-    </div>
-      <div class="work-metrics" id="workMetrics" aria-live="polite"></div>
-      <div class="card stack-md">
-        <div class="work-toolbar"><h3>قائمة العمل</h3><select id="workFilter" aria-label="تصفية المهام"><option value="open">المفتوحة</option><option value="due">المستحقة والمتأخرة</option><option value="waiting">بانتظار صاحب المتجر</option><option value="done">المكتملة</option><option value="all">الكل</option></select></div>
-        <label class="hub-search">بحث في المهام<input id="workSearch" type="search" placeholder="العنوان، الملاحظات أو الأولوية"></label>
-        <div id="workList" class="work-list"></div>
-      </div>
-      <div class="card stack-md" id="followDesk">
-        <div class="work-toolbar"><div><h3>سجل المتابعات والقرارات</h3><p class="work-meta">سجل شخصي محلي مرتبط بالطلبات أو المترددين أو بمرجع عام.</p></div><button type="button" class="btn btn-primary" id="fdAdd">+ تسجيل متابعة</button></div>
-        <div class="work-metrics" id="fdMetrics" aria-live="polite"></div>
-        <div class="fd-filters"><label>بحث<input id="fdSearch" type="search" placeholder="المرجع أو النتيجة أو القرار"></label><label>النوع<select id="fdTypeFilter"><option value="all">الكل</option><option value="follow">متابعة</option><option value="decision">قرار</option></select></label><label>الحالة<select id="fdStatusFilter"><option value="active">النشطة</option><option value="due">المستحقة</option><option value="waiting">بانتظار القرار</option><option value="done">المغلقة</option><option value="all">الكل</option></select></label></div>
-        <div id="fdList" class="work-list"></div><p id="fdMessage" role="status" class="work-meta"></p>
-        <div class="work-actions"><button type="button" class="btn btn-soft" id="fdBackup">تصدير سجل المتابعات</button><button type="button" class="btn btn-soft" id="fdRestore">استعادة السجل</button><input id="fdFile" type="file" accept=".json,application/json" hidden></div>
-      </div>
-      <div class="card stack-sm"><h3>البيانات الشخصية</h3><p>تُحفظ في ملف Google Sheets الشخصي المنفصل، ولا تدخل في مزامنة المتجر. استخدم حساباً خاصاً ولا تشارك رابط الربط أو المفتاح.</p><div class="work-actions"><button class="btn btn-soft" id="workBackup">تصدير نسخة شخصية</button><button class="btn btn-soft" id="workRestore">استعادة نسخة شخصية</button><input id="workFile" type="file" accept=".json,application/json" hidden></div><p id="workStorageStatus" role="status"></p></div>
-    </section>
-
+    </dialog>
     <dialog id="workReportDialog" class="work-dialog" aria-labelledby="workReportTitle"><div class="stack-md"><h2 id="workReportTitle">معاينة تقرير المشاركة</h2><p>يتضمن النتائج التي كتبتها للمشاركة فقط، دون الملاحظات الشخصية. راجع النص قبل إرساله.</p><label>الفترة<select id="workPeriod"><option value="today">اليوم</option><option value="week">آخر 7 أيام</option><option value="all">كل الفترات</option></select></label><textarea id="workReportText" rows="10" aria-label="نص التقرير القابل للتعديل"></textarea><div class="work-actions"><button class="btn btn-primary" id="workCopy">نسخ التقرير</button><button type="button" class="btn btn-soft" id="workPrint">طباعة / PDF</button><button class="btn btn-soft" id="workReportClose">إغلاق</button></div><p id="workCopyStatus" role="status"></p></div></dialog>
 
-    <dialog id="fdDialog" class="work-dialog" aria-labelledby="fdTitle"><form id="fdForm" class="stack-md">
+    <dialog id="fdDialog" class="work-dialog" aria-labelledby="fdTitle"><form id="fdForm" class="stack-md entry-dialog">
       <h2 id="fdTitle">تسجيل متابعة</h2>
       <div class="work-fields"><label>النوع<select id="fdKind"><option value="follow">متابعة</option><option value="decision">قرار من صاحب المتجر</option></select></label><label>الحالة<select id="fdStatus"><option value="open">مفتوحة</option><option value="waiting">بانتظار القرار</option><option value="done">مغلقة</option></select></label></div>
       <label>المرجع<select id="fdRef"><option value="">مرجع عام</option></select></label>
       <label>عنوان المتابعة أو القرار<input id="fdSubject" required maxlength="160" placeholder="مثال: تأكيد توفر المنتج"></label>
+      <div class="entry-chips" data-fill="fdSubject" role="group" aria-label="عناوين جاهزة"><button type="button">تأكيد توفر المنتج</button><button type="button">متابعة زبون</button><button type="button">قرار السعر أو الخصم</button><button type="button">مشكلة توصيل</button><button type="button">طلب راجع</button></div>
       <label>آخر إجراء أو نتيجة / القرار المطلوب<textarea id="fdNote" rows="3" maxlength="3000" placeholder="ما الذي حدث؟ وما الخطوة التالية؟"></textarea></label>
       <div class="work-fields"><label>موعد المتابعة<input id="fdDue" type="date"></label><label>الوقت (اختياري)<input id="fdTime" type="time"></label></div>
+      <div class="entry-shortcuts" data-date-target="fdDue"><button type="button" data-days="0">اليوم</button><button type="button" data-days="1">غداً</button><button type="button" data-days="7">بعد أسبوع</button><button type="button" data-days="">بلا موعد</button></div>
       <label>نتيجة للمشاركة (اختياري)<textarea id="fdShare" rows="2" maxlength="2000" placeholder="لن تُرسل تلقائياً"></textarea></label>
       <div class="work-actions"><button type="submit" class="btn btn-primary">حفظ</button><button type="button" class="btn btn-soft" id="fdCancel">إلغاء</button></div>
     </form></dialog>
@@ -1148,10 +1151,10 @@
 
   <!-- 2. البنية الأساسية -->
   <script defer src="js/core/effects.js?v=5.7.0"></script>
-  <script defer src="js/core/utils.js?v=6.0.1"></script>
+  <script defer src="js/core/utils.js?v=20261231"></script>
   <script defer src="js/core/state.js?v=6.0.1"></script>
   <script defer src="js/core/sync-timers.js?v=6.0.0"></script>
-  <script defer src="js/core/cloud-first.js?v=6.0.2"></script>
+  <script defer src="js/core/cloud-first.js?v=20261231"></script>
 
   <!-- 3. الميزات -->
   <script defer src="js/features/navigation.js?v=5.1.4"></script>
@@ -1166,9 +1169,9 @@
   <script defer src="js/events.js?v=6.1.2"></script>
   <script defer src="js/main.js?v=5.1.0"></script>
   <script defer src="js/features/command-center.js?v=6.1.0"></script>
-  <script defer src="js/features/workspace.js?v=6.0.3-inline"></script>
-  <script defer src="js/features/followup-desk.js?v=6.0.0"></script>
-  <script defer src="js/features/job-opportunities.js?v=1.2.0-inline"></script>
-  <script defer src="js/features/personal-entry.js?v=3"></script>
+  <script defer src="js/features/workspace.js?v=20261231"></script>
+  <script defer src="js/features/followup-desk.js?v=20261231"></script>
+  <script defer src="js/features/job-opportunities.js?v=20261231"></script>
+  <script defer src="js/features/personal-entry.js?v=20261231"></script>
 </body>
 </html>
