@@ -61,9 +61,22 @@ async function saveBusinessNow(silent = false) {
         cloudStatus(r.warning || (businessDirty ? 'تغييرات بانتظار الحفظ' : 'محفوظ في السحابة'), businessDirty ? 'pending' : 'connected');
         if (!silent && typeof showToast === 'function')
             showToast(r.warning || 'تم الحفظ في Google Sheets');
+        // Reports are separate from the critical save; older deployments still save normally.
+        if (r.reportsPending) queueCloudReports(cfg, r.revision);
         return true;
     }
     catch (e) {
+        // A timed-out POST may already have committed. Verify before retrying.
+        try {
+            const remote = await cloudRequest(cfg);
+            if (remote.state && JSON.stringify(remote.state) === JSON.stringify(snapshot)) {
+                businessRevision = remote.revision;
+                if (generation === businessGeneration) businessDirty = false;
+                cloudStatus(businessDirty ? 'تغييرات بانتظار الحفظ' : 'محفوظ في السحابة', businessDirty ? 'pending' : 'connected');
+                return true;
+            }
+            if (remote.revision !== businessRevision) e.conflict = true;
+        } catch (verificationError) { /* Keep local changes pending. */ }
         businessConflict = !!e.conflict;
         cloudStatus(businessConflict ? 'تعارض: صدّر نسخة ثم أعد التحميل' : 'فشل الحفظ: ' + e.message, 'error');
         if (!silent)
@@ -120,9 +133,6 @@ async function savePersonalPart(key, value) {
     const next = { ...personalData, [key]: value };
     const overlay = cloudEl('personalSaving');
     overlay.hidden = false;
-    const notify = detail => document.dispatchEvent(new CustomEvent('personal-save', { detail }));
-    notify({ busy: true });
-    let failure = '';
     try {
         const r = await cloudRequest(connectionConfig().personal, 'POST', { state: next, revision: personalRevision });
         personalRevision = r.revision;
@@ -130,13 +140,11 @@ async function savePersonalPart(key, value) {
         return true;
     }
     catch (e) {
-        failure = e.conflict ? 'تغير السجل في جهاز آخر؛ صدّر نسخة ثم أعد تحميل الصفحة' : e.message;
-        throw Error(failure);
+        throw Error(e.conflict ? 'تغير السجل في جهاز آخر؛ صدّر نسخة ثم أعد تحميل الصفحة' : e.message);
     }
     finally {
         personalBusy = false;
         overlay.hidden = true;
-        notify({ busy: false, error: failure });
     }
 }
 window.addEventListener('beforeunload', e => { if (businessDirty || businessBusy || personalBusy) {
@@ -225,3 +233,14 @@ document.addEventListener('DOMContentLoaded', () => {
         e.disabled = true; });
     cloudEl('cloudSetup').hidden = false;
 });
+
+// Reporting is best effort; it must never block or invalidate a saved snapshot.
+let reportTimer = null;
+function queueCloudReports(cfg, revision) {
+    clearTimeout(reportTimer);
+    reportTimer = setTimeout(async () => {
+        if (businessBusy || businessDirty || revision !== businessRevision) return;
+        try { await cloudRequest(cfg, 'POST', { action: 'reports', revision }); }
+        catch (e) { console.warn('Report refresh failed', e.message); }
+    }, 1500);
+}

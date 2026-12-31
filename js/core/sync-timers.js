@@ -1,7 +1,7 @@
 /* =========================================================
    10. CLOUD SYNC (Google Sheets Web App v5.0)
    ========================================================= */
-const CLOUD_TIMEOUT_MS = 20000;
+const CLOUD_TIMEOUT_MS = 120000;
 
 // Cloud transport and revision-aware synchronization are in cloud-first.js.
 let cloudSyncInFlight = false;
