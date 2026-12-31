@@ -101,7 +101,7 @@
         for (const store of activeItems(state.stores)) addStore(store.id, store.name);
         if (![...storeSelect.options].some(o => o.value === editStore)) addStore(editStore, 'متجر غير متاح');
         storeSelect.value = editStore;
-        $('workNotesDetails').open = Boolean(t && (t.note || t.share));
+        $('workNotesDetails').open = true;
         $('workDialogTitle').textContent = t ? 'تعديل المهمة' : 'مهمة جديدة';
         $('workTitle').value = t?.title || '';
         $('workPriority').value = t?.priority || 'normal';
@@ -110,7 +110,7 @@
         $('workTime').value = t?.time || '';
         $('workNote').value = t?.note || '';
         $('workShare').value = t?.share || '';
-        $('workDialog').showModal();
+        $('workDialog').classList.remove('hidden'); $('workDialog').scrollIntoView({ behavior: 'smooth', block: 'start' });
         $('workTitle').focus();
     }
     $('workAdd').addEventListener('click', () => open(null));
@@ -126,7 +126,7 @@
         const st = $('workStatus').value;
         const task = clean({ id: editId || uid(), store: $('workStore').value || editStore, title, priority: $('workPriority').value, status: st, due: $('workDue').value, time: $('workTime').value, note: $('workNote').value, share: $('workShare').value, created: old?.created || date(), completed: st === 'done' ? (old?.completed || date()) : '' });
         if (await save(editId ? tasks.map(t => t.id === editId ? task : t) : [...tasks, task])) {
-            $('workDialog').close();
+            $('workDialog').classList.add('hidden');
             render();
         }
     });

@@ -68,8 +68,8 @@
         busy = false;
         $('jobSave').disabled = false;
     } }
-    function open(r) { $('jobContactDetails').open = Boolean(r && (r.category || r.link || r.contact)); $('jobOfferDetails').open = Boolean(r && (r.pay !== 'unknown' || r.terms || r.hours || r.responsibility)); $('jobNotesDetails').open = Boolean(r && r.notes); $('jobDialogStatus').textContent = ''; edit = r?.id || null; $('jobTitle').textContent = r ? 'تعديل الفرصة والتفاوض' : 'فرصة عمل جديدة'; for (const k of fields)
-        $('job_' + k).value = r?.[k] || ({ stage: 'new', pay: 'unknown' }[k] || ''); $('jobLog').value = ''; $('jobDialog').showModal(); $('job_name').focus(); }
+    function open(r) { $('jobContactDetails').open = true; $('jobOfferDetails').open = true; $('jobNotesDetails').open = true; $('jobDialogStatus').textContent = ''; edit = r?.id || null; $('jobTitle').textContent = r ? 'تعديل الفرصة والتفاوض' : 'فرصة عمل جديدة'; for (const k of fields)
+        $('job_' + k).value = r?.[k] || ({ stage: 'new', pay: 'unknown' }[k] || ''); $('jobLog').value = ''; $('jobDialog').classList.remove('hidden'); $('jobDialog').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('job_name').focus(); }
     function history(r) { $('jobHistoryTitle').textContent = 'سجل التواصل: ' + r.name; const host = $('jobHistoryList'); host.replaceChildren(); for (const x of [...r.history].reverse())
         host.append(el('p', new Date(x.at).toLocaleString('ar-IQ') + ' · ' + x.action, 'work-task')); if (!r.history.length)
         host.append(el('p', 'لا يوجد سجل بعد.')); $('jobHistoryDialog').showModal(); }
@@ -80,7 +80,7 @@
     $('jobForm').addEventListener('submit', async (e) => { e.preventDefault(); const data = {}; for (const k of fields)
         data[k] = $('job_' + k).value.trim(); if (!data.name)
         return; const old = rows.find(r => r.id === edit), now = new Date().toISOString(), log = $('jobLog').value.trim(); const r = clean({ ...old, ...data, id: edit || uid(), updated: now, history: [...(old?.history || []), { at: now, action: (old ? 'تحديث' : 'إنشاء') + ' · ' + stages[data.stage] + (log ? ' · ' + log : '') }] }); if (await save(old ? rows.map(x => x.id === edit ? r : x) : [...rows, r]))
-        $('jobDialog').close(); });
+        $('jobDialog').classList.add('hidden'); });
     $('jobBackup').addEventListener('click', () => { const blob = new Blob([JSON.stringify({ format: 'job-opportunities-v1', jobs: rows }, null, 2)], { type: 'application/json' }); const url = URL.createObjectURL(blob), a = el('a'); a.href = url; a.download = 'job-opportunities-' + getLocalDateStr() + '.json'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); });
     $('jobRestore').addEventListener('click', () => $('jobFile').click());
     $('jobFile').addEventListener('change', async (e) => { const file = e.target.files[0]; e.target.value = ''; if (!file)

@@ -17,9 +17,9 @@
             input.dispatchEvent(new Event('input', { bubbles: true }));
         }));
         input.addEventListener('input', sync);
-        group.closest('dialog').addEventListener('toggle', sync);
+        
         // Refresh selection on every opening, including values assigned by the editor.
-        new MutationObserver(sync).observe(group.closest('dialog'), { attributes: true, attributeFilter: ['open'] });
+        new MutationObserver(sync).observe(group.closest('.personal-entry'), { attributes: true, attributeFilter: ['class'] });
         sync();
     });
 })();
