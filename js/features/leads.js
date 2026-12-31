@@ -86,7 +86,13 @@ function convertLeadToOrder(id) {
   showToast('📋 تم تعبئة نموذج الطلب — سيبقى المتردد في الطابور حتى تحفظ الطلب!');
 }
 
+// The reminder timing only applies when a lead is first added.
+function setLeadTimingVisible(visible) {
+  document.getElementById('leadTiming')?.parentElement.classList.toggle('hidden', !visible);
+}
+
 function resetLeadForm() {
+  setLeadTimingVisible(true);
   const form = document.getElementById('leadForm');
   const editEl = document.getElementById('editLeadId');
   const saveBtn = document.getElementById('saveLeadBtn');

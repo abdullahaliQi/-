@@ -430,6 +430,7 @@ document.addEventListener('touchend', () => {
         showToast(`ℹ️ الطلب بحالة «${o.status}» لا يُرقّى بالسحب`);
         return;
       }
+      if (!checkOrderStockChanges([{ order: o, deduct: true }])) return;
       o.status = nextStatus;
       o.updatedAt = Date.now();
       syncOrderStockState(o, true);
@@ -442,6 +443,9 @@ document.addEventListener('touchend', () => {
       showToast(`✅ تم تحديث حالة الطلب إلى: ${o.status}`);
     } else if (dx < -75) {
       const now = Date.now();
+      const queued = activeItems(state.followUps).some(l => l.storeId === o.storeId && l.product === o.item &&
+        (o.phone ? sanitizePhone(l.phone) === sanitizePhone(o.phone) : l.name === o.customer));
+      if (queued) { showToast('ℹ️ الزبون موجود في طابور المتابعة'); return; }
       state.followUps.unshift({
         id: 'fq_' + now + '_' + Math.random().toString(36).slice(2, 6),
         name: o.customer,

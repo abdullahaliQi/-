@@ -51,6 +51,14 @@ function getProductById(id) {
   return (state.products || []).find(p => p.id === id && !p.deleted) || null;
 }
 
+// Linked product by id, otherwise by name within the same store.
+function findOrderProduct(order) {
+  if (order.productId) return (state.products || []).find(p => p.id === order.productId) || null;
+  const name = String(order.item || '').trim().toLowerCase();
+  if (!name) return null;
+  return getActiveProducts().find(p => p.storeId === order.storeId && String(p.name || '').trim().toLowerCase() === name) || null;
+}
+
 function restoreDeductedStock(order) {
   if (!order || !order.stockDeducted) return;
   const targetProdId = order.stockDeductedProductId || order.productId;
@@ -85,7 +93,11 @@ function validateOrderStockChanges(changes) {
     }
     if (!deduct || !order.productId) continue; // manually entered products have no inventory link
     const prod = products.get(order.productId);
-    if (!prod) return 'المنتج المرتبط غير موجود؛ اختر منتجاً صالحاً أولاً.';
+    if (!prod) {
+      // A deleted product no longer tracks stock, so it must not block its old orders.
+      if ((state.products || []).some(p => p.id === order.productId && p.deleted)) continue;
+      return 'المنتج المرتبط غير موجود؛ اختر منتجاً صالحاً أولاً.';
+    }
     const qty = getSafeOrderQty(order), remaining = available(prod.id);
     if (remaining < qty) return `المخزون غير كافٍ للمنتج ${prod.name}: المتاح ${remaining} والمطلوب ${qty}.`;
     stock.set(prod.id, remaining - qty);
@@ -186,6 +198,8 @@ function renderProductsModalList() {
     prodStore.innerHTML = stOpts;
     if (prev && getStoreById(prev)) prodStore.value = prev;
     else if (state.activeStoreId !== 'all' && getStoreById(state.activeStoreId)) prodStore.value = state.activeStoreId;
+    const editing = (state.products || []).find(p => p.id === document.getElementById('editProdId')?.value);
+    if (editing) setStoreSelectValue('prodStore', editing.storeId, prev);
   }
   const fSel = document.getElementById('prodFilterStore');
   const prevF = fSel?.value || 'all';
@@ -229,6 +243,7 @@ function renderProductsModalList() {
 }
 
 function resetProductForm() {
+  document.querySelectorAll('#prodStore option[data-deleted-store]').forEach(option => option.remove());
   document.getElementById('productForm')?.reset();
   const editEl = document.getElementById('editProdId'); if (editEl) editEl.value = '';
   const stockEl = document.getElementById('prodStock'); if (stockEl) stockEl.value = 10;
@@ -241,15 +256,21 @@ function detectCatalogAndNumbersFromText(normalizedText) {
   const cleanText = normalizeDigitsForMatch(normalizedText);
   let detectedQty = 1, detectedPrice = null, matchedProd = null;
 
-  if (/قطعتين|حبتين|عدد\s*2|زوجين|x\s*2/i.test(cleanText) || /(?:^|[\s،,()\-/])2\s*(?:قطع|قطعة|حبة|حبات|علب|عبوات)(?=$|[\s،,()\-/])/i.test(cleanText)) detectedQty = 2;
-  else if (/ثلاث\s*(?:قطع|حبات)|عدد\s*3|x\s*3/i.test(cleanText) || /(?:^|[\s،,()\-/])3\s*(?:قطع|قطعة|حبة|حبات|علب|عبوات)(?=$|[\s،,()\-/])/i.test(cleanText)) detectedQty = 3;
+  if (/قطعتين|حبتين|عدد\s*2(?!\d)|زوجين|x\s*2(?!\d)/i.test(cleanText) || /(?:^|[\s،,()\-/])2\s*(?:قطع|قطعة|حبة|حبات|علب|عبوات)(?=$|[\s،,()\-/])/i.test(cleanText)) detectedQty = 2;
+  else if (/ثلاث\s*(?:قطع|حبات)|عدد\s*3(?!\d)|x\s*3(?!\d)/i.test(cleanText) || /(?:^|[\s،,()\-/])3\s*(?:قطع|قطعة|حبة|حبات|علب|عبوات)(?=$|[\s،,()\-/])/i.test(cleanText)) detectedQty = 3;
   else {
-    const qm = cleanText.match(/(?:عدد|كمية|x)\s*(\d{1,3})(?=$|[\s،,()\-/])|(?:^|[\s،,()\-/])(\d{1,3})\s*(?:قطع|قطعة|حبة|حبات|علب|عبوات)(?=$|[\s،,()\-/])/i);
+    const qm = cleanText.match(/(?:(?:عدد|كمية)\s*|x\s*(?=\d{1,2}(?!\d)))(\d{1,3})(?=$|[\s،,()\-/])|(?:^|[\s،,()\-/])(\d{1,3})\s*(?:قطع|قطعة|حبة|حبات|علب|عبوات)(?=$|[\s،,()\-/])/i);
     if (qm) detectedQty = Math.max(1, parseInt(qm[1] || qm[2], 10) || 1);
   }
 
-  const pmThousand = cleanText.match(/(?:^|[\s،,()\-/])(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:ألف|الف|الاف|آلاف)(?=$|[\s،,()\-/])/);
-  if (pmThousand) detectedPrice = Math.round(parseFloat(pmThousand[1].replace(',', '.')) * 1000);
+  const priceText = cleanText.replace(/(\d)[,٬](?=\d{3}(?!\d))/g, '$1')
+    .replace(/(?:ال)?توصيل\s*[:：\-]?\s*\d+(?:\.\d+)?(?:\s*(?:ألف|الف|الاف|آلاف))?/g, ' ');
+  const pmLabel = priceText.match(/(?:^|[\s،,|()\/])(?:ب|ال)?سعر\s*[:：\-]?\s*(\d+(?:\.\d+)?)(\s*(?:ألف|الف|الاف|آلاف))?/);
+  const pmThousand = priceText.match(/(?:^|[\s،,()\-/])(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:ألف|الف|الاف|آلاف)(?=$|[\s،,()\-/])/);
+  const labelled = pmLabel ? Math.round(parseFloat(pmLabel[1]) * (pmLabel[2] ? 1000 : 1)) : 0;
+  // Values under 250 IQD without «ألف» are ambiguous, so they are not filled in.
+  if (labelled >= 250) detectedPrice = labelled;
+  else if (pmThousand) detectedPrice = Math.round(parseFloat(pmThousand[1].replace(',', '.')) * 1000);
 
   const storeId = document.getElementById('ordStore')?.value || 'all';
   const storeProds = getActiveProducts(storeId);

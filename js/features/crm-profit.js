@@ -326,7 +326,7 @@ function renderProfitabilityAndExpenses() {
     const prod = (o.productId && prodById.get(o.productId))
       || (itemNameNorm ? prodByStoreAndName.get(`${o.storeId || ''}|${itemNameNorm}`) : null)
       || null;
-    const unitCost = prod ? Math.max(0, Number(prod.cost) || 0) : 0;
+    const unitCost = Number(o.unitCost) > 0 ? Number(o.unitCost) : (prod ? Math.max(0, Number(prod.cost) || 0) : 0);
     const hasCost = unitCost > 0;
     const key = prod ? prod.id : ('name:' + (itemNameNorm || 'غير محدد'));
     if (!prodStats.has(key)) {

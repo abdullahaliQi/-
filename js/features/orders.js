@@ -169,6 +169,13 @@ function _salesMaskRanges(text, ranges, replacement) {
   return out;
 }
 
+// Governorate names and their capitals outrank districts and towns.
+const _SALES_PRIMARY_GOVS = new Set(['بصره', 'بغداد', 'ذي قار', 'ناصريه', 'ميسان', 'عماره', 'بابل', 'حله', 'نينوي', 'موصل',
+  'واسط', 'كوت', 'مثني', 'سماوه', 'ديالي', 'بعقوبه', 'انبار', 'رمادي', 'صلاح الدين', 'تكريت', 'قادسيه', 'ديوانيه',
+  'كربلاء', 'كربلا', 'نجف', 'كركوك', 'اربيل', 'هولير', 'سليمانيه', 'دهوك']);
+// A place name right after one of these words is a landmark, e.g. «حي القاسم» or «شارع بغداد».
+const _SALES_LANDMARK_BEFORE = /(?:^|[^\u0621-\u064A])(?:حي|شارع|جامع|مدرسة|مدرسه|مستشفى|مستشفي|ساحة|ساحه|فلكة|فلكه|محلة|محله|مجمع|مول|جسر|تقاطع)\s+(?:ال)?$/;
+
 function _salesDetectGov(normalized) {
   const govList = (typeof IRAQ_GOVS !== 'undefined' && Array.isArray(IRAQ_GOVS)) ? IRAQ_GOVS : [];
   let best = null;
@@ -197,7 +204,10 @@ function _salesDetectGov(normalized) {
             hasPrefixBoundary = true;
           }
         }
-        const score = (hasBoundary ? 1000 : (hasPrefixBoundary ? 800 : 0)) + alias.length;
+        const isPrimary = _SALES_PRIMARY_GOVS.has(_salesNormArabicForMatch(alias).replace(/^ال/, ''));
+        const isLandmark = _SALES_LANDMARK_BEFORE.test(normalized.slice(0, m.index));
+        const score = (hasBoundary ? 10000 : (hasPrefixBoundary ? 9800 : 0))
+          + (isLandmark ? 0 : 2000) + (isPrimary ? 1000 : 0) + alias.length;
         if (score > bestScore) {
           bestScore = score;
           best = { name: g.name, alias, matchedText: m[0], index: m.index, len: alias.length };
@@ -263,6 +273,28 @@ function _salesClassifyLabel(seg) {
 function _salesSplitInlineLabels(text) {
   const inlineRe = /[ \t]+(?=(?:رقم[ \t]+(?:الهاتف|الموبايل|التلفون|البديل|بديل|التواصل)|الرقم[ \t]+البديل|اسم[ \t]+الزبون|اسم[ \t]+المستلم|الاسم[ \t]+الكامل|[أا]قرب[ \t]+نقط[ةه][ \t]+دال[ةه]|نقط[ةه][ \t]+دال[ةه]|عنوان[ \t]+التوصيل|وقت[ \t]+التوصيل|الاسم|[أا]لاسم|الزبون|الهاتف|الموبايل|التلفون|الرقم|العنوان|المحافظ[ةه]|المنطق[ةه]|المنتج|المنتجات|الصنف|الطلبي[ةه]|الطلب|ملاحظات|ملاحظ[ةه]|السعر|الكمي[ةه]|العدد|الخصم|name|phone|address|product|notes?)[ \t]*[:：])/gi;
   return String(text || '').replace(inlineRe, '\n');
+}
+
+// Price and delivery amounts are read separately; keep them out of text fields.
+function _salesStripAmounts(text) {
+  return String(text || '')
+    .replace(/(^|\s)(?:ال)?توصيل\s*[:：\-]?\s*\d+(?:\.\d+)?(?:\s*(?:ألف|الف|الاف|آلاف))?/g, '$1')
+    .replace(/(^|\s)(?:ب|ال)?سعر\s*[:：\-]?\s*\d+(?:\.\d+)?(?:\s*(?:ألف|الف|الاف|آلاف))?(?:\s*(?:دينار|د\.ع))?/g, '$1')
+    .replace(/(^|\s)(?:ب\s*)?\d+(?:\.\d+)?\s*(?:ألف|الف|الاف|آلاف)(?=\s|$)(?:\s*دينار)?/g, '$1');
+}
+
+// Index where the product begins: a quantity word or a catalog product name.
+function _salesProductStart(seg) {
+  const qty = seg.match(/\s(?:قطعتين|قطعتان|حبتين|زوجين|\d{1,3}\s*(?:قطع|حبات)|(?:قطعة|قطعه|حبة|حبه)(?=\s+[^\d\s])|عدد\s*\d{1,3})(?=\s|$)/);
+  if (qty) return qty.index + 1;
+  const storeId = document.getElementById('ordStore')?.value || 'all';
+  for (const p of (typeof getActiveProducts === 'function' ? getActiveProducts(storeId) : [])) {
+    const name = String(p.name || '').trim();
+    if (name.length < 2) continue;
+    const at = seg.indexOf(' ' + name);
+    if (at > 0) return at + 1;
+  }
+  return -1;
 }
 
 /* ---------- تنبيه/إتمام تحويل المتردد إلى طلب بعد الحفظ الفعلي ---------- */
@@ -356,6 +388,8 @@ function renderStoreSelects() {
   }
 
   const opts = stores.map(s => `<option value="${escapeHTML(s.id)}">${escapeHTML(s.name)}</option>`).join('');
+  const ordPrev = document.getElementById('ordStore')?.value;
+  const leadPrev = document.getElementById('leadStore')?.value;
   ['leadStore', 'ordStore'].forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
@@ -364,6 +398,10 @@ function renderStoreSelects() {
     if (state.activeStoreId !== 'all' && getStoreById(state.activeStoreId)) el.value = state.activeStoreId;
     else if (prevVal && getStoreById(prevVal)) el.value = prevVal;
   });
+  const editing = state.orders.find(x => x.id === document.getElementById('editOrdId')?.value);
+  if (editing) setStoreSelectValue('ordStore', editing.storeId, ordPrev);
+  const editingLead = state.followUps.find(x => x.id === document.getElementById('editLeadId')?.value);
+  if (editingLead) setStoreSelectValue('leadStore', editingLead.storeId, leadPrev);
   const expSt = document.getElementById('expStore');
   if (expSt) {
     const prevExp = expSt.value;
@@ -371,6 +409,20 @@ function renderStoreSelects() {
     if (state.activeStoreId !== 'all' && getStoreById(state.activeStoreId)) expSt.value = state.activeStoreId;
     else if (prevExp && (prevExp === 'all' || getStoreById(prevExp))) expSt.value = prevExp;
   }
+}
+
+// Select a store in a form, adding a deleted store so an edit never moves the order.
+function setStoreSelectValue(selectId, storeId, preferred) {
+  const el = document.getElementById(selectId);
+  if (!el || !storeId) return;
+  if (!getStoreById(storeId) && ![...el.options].some(opt => opt.value === storeId)) {
+    const name = (state.stores || []).find(s => s.id === storeId)?.name || 'متجر';
+    const option = new Option(name + ' (محذوف)', storeId);
+    option.dataset.deletedStore = '1';
+    el.add(option);
+  }
+  const keep = preferred && [...el.options].some(opt => opt.value === preferred);
+  el.value = keep ? preferred : storeId;
 }
 
 function applyAutoDeliveryFee() {
@@ -428,7 +480,7 @@ function checkFraudAndDuplicate() {
   }
 
   const now = Date.now();
-  const activeStatuses = new Set(['بانتظار التوصيل', 'تم التثبيت', 'قيد التوصيل']);
+  const activeStatuses = new Set(['بانتظار التأكيد', 'تم التثبيت', 'قيد التوصيل']);
   let retCount = 0, delivCount = 0, delivSpent = 0;
   const dupRecent = [];
   const openOld = [];
@@ -517,7 +569,8 @@ function parseSmartOrder() {
   const raw = (inputEl?.value || '').trim();
   if (!raw) { showToast('ألصق رسالة الزبون أولاً'); return; }
 
-  const normalized = _salesCleanInputText(raw);
+  // Join thousands separators so «25,000» is not split at the comma.
+  const normalized = _salesCleanInputText(raw).replace(/(\d)[,٬](?=\d{3}(?!\d))/g, '$1');
   const { matches: phoneMatches, uniquePhones } = _salesExtractPhones(normalized);
   const govMatch = _salesDetectGov(normalized);
   const detectedGov = govMatch.name;
@@ -536,7 +589,7 @@ function parseSmartOrder() {
 
   const consumeSegment = (rawSeg, allowInlineSplit) => {
     const { matches: segPhones } = _salesExtractPhones(rawSeg);
-    let seg = segPhones.length ? _salesMaskRanges(rawSeg, segPhones, ' | ') : rawSeg;
+    let seg = _salesStripAmounts(segPhones.length ? _salesMaskRanges(rawSeg, segPhones, ' | ') : rawSeg);
 
     // إذا كان السطر الواحد يحتوي فواصل واضحة، قسّمه أولاً قبل قراءة التسميات
     if (allowInlineSplit && /[|،,\/]|[ \t]+[\-–—][ \t]+/.test(seg)) {
@@ -587,7 +640,7 @@ function parseSmartOrder() {
       const gSingle = _salesDetectGov(onlyLine);
       if (gSingle.index !== -1) {
         const before = _salesCleanSegment(onlyLine.slice(0, gSingle.index));
-        const after = _salesCleanSegment(onlyLine.slice(gSingle.index));
+        const after = _salesCleanSegment(_salesStripAmounts(onlyLine.slice(gSingle.index)));
         if (before && !_salesIsGreeting(before) && !_salesIsPriceOrQtyOnly(before)) customer = before;
         if (after) addressParts.push(after);
       } else {
@@ -638,6 +691,14 @@ function parseSmartOrder() {
     if (!gLbl.name || _salesNormArabicForMatch(govLabelText) !== _salesNormArabicForMatch(gLbl.matchedText)) {
       addressParts.push(govLabelText);
     }
+  }
+
+  // Move a product that shares a segment with the address into the product field.
+  for (let i = 0; i < addressParts.length; i++) {
+    const at = _salesProductStart(addressParts[i]);
+    if (at <= 0) continue;
+    productParts.push(_salesCleanSegment(addressParts[i].slice(at)));
+    addressParts[i] = _salesCleanSegment(addressParts[i].slice(0, at));
   }
 
   const address = addressParts.filter(Boolean).join(' - ');
