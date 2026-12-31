@@ -1,5 +1,5 @@
 /* =========================================================
-   لوحة تحكم إدارة الصفحات والمبيعات — الإصدار v4.5 (01-themes-base.css)
+   لوحة تحكم إدارة الصفحات والمبيعات — الإصدار v5.3.0 (01-themes-base.css)
    1. DESIGN TOKENS, ARABIC TYPOGRAPHY & 3-MODE THEME SYSTEM
    ========================================================= */
 :root {
@@ -18,10 +18,12 @@
   --table-head-bg: #13254b;
   --topbar-bg: rgba(7, 15, 36, 0.84);
 
-  /* Borders & Lighting */
+  /* Borders, Lighting, Backdrop & Charts */
   --border: rgba(96, 165, 250, 0.24);
   --border-strong: rgba(56, 189, 248, 0.50);
   --specular: inset 0 1px 0 rgba(186, 230, 253, 0.20);
+  --backdrop-dim: rgba(2, 6, 23, 0.58);
+  --chart-grid: rgba(148, 163, 184, 0.20);
 
   /* Typography & Contrast-Tuned Neutral Hierarchy (WCAG AA+) */
   --text: #f0f9ff;
@@ -113,6 +115,8 @@ html[data-theme="daylight"] {
   --border: rgba(100, 116, 139, 0.34);
   --border-strong: rgba(29, 78, 216, 0.44);
   --specular: inset 0 1px 0 rgba(255, 255, 255, 1);
+  --backdrop-dim: rgba(15, 23, 42, 0.38);
+  --chart-grid: rgba(71, 85, 105, 0.16);
 
   --text: #0f172a;
   --text-2: #243247;
@@ -166,35 +170,45 @@ html[data-theme="lite"] {
   --border: #d3dbe6;
   --border-strong: #9aacc4;
   --specular: 0 0 0 transparent;
+  --backdrop-dim: rgba(15, 23, 42, 0.38);
+  --chart-grid: rgba(71, 85, 105, 0.16);
+
   --text: #17243a;
   --text-2: #293b52;
   --text-3: #45566e;
   --muted: #52647a;
+
   --primary: #2458a6;
   --primary-hover: #1c4383;
   --cyan: #09658a;
   --primary-soft: #eaf1fc;
   --primary-text: #204b91;
+
   --success: #08764f;
   --success-solid: #08764f;
   --success-soft: #e9f8f0;
+
   --warning: #94520b;
   --warning-soft: #fff5e4;
+
   --danger: #b42340;
   --danger-soft: #fff0f2;
+
   --orange: #b94b13;
   --orange-solid: #b94b13;
   --orange-soft: #fff3e9;
+
   --indigo: #4c48a5;
   --indigo-soft: #f0efff;
-  --glow-card: 0 1px 3px rgba(26,43,68,.06);
-  --glow-card-hover: 0 2px 5px rgba(26,43,68,.09);
-  --glow-focus: 0 0 0 3px rgba(36,88,166,.25);
+
+  --glow-card: 0 1px 3px rgba(26, 43, 68, 0.06);
+  --glow-card-hover: 0 2px 5px rgba(26, 43, 68, 0.09);
+  --glow-focus: 0 0 0 3px rgba(36, 88, 166, 0.25);
   --blur: none;
   --blur-modal: none;
 }
 
-/* Luxury uses the original dark root palette; daylight remains the full light theme. */
+/* Luxury uses the dark root palette; daylight is the full light theme; lite is flat & low-cost. */
 /* Layout baseline: dimensions include padding and borders. */
 *, *::before, *::after { box-sizing: border-box; }
 html { min-width: 0; }
