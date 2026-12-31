@@ -152,6 +152,7 @@ function writeStyledSheet(ss, name, headers, rows, opts) {
   const all = [headers].concat(rows.map(r => r.map(sanitizeFormulaCell)));
   const numRows = all.length;
   const numCols = headers.length;
+  if (sh.getMaxRows() < numRows) sh.insertRowsAfter(sh.getMaxRows(), numRows - sh.getMaxRows());
   const fullRange = sh.getRange(1, 1, numRows, numCols);
   if (numRows > 1 && opts.textCols) {
     opts.textCols.forEach(c => {
@@ -238,15 +239,15 @@ function buildExecutiveDashboard(ss, state) {
   sh.getRange("A3:B3").merge().setValue("📦 مؤشرات أداء الطلبات (معادلات حية)")
     .setBackground("#0f172a").setFontColor("#38bdf8").setFontWeight("bold");
   const orderKpis = [
-    ["إجمالي الطلبات المسجلة", "=COUNTA('الطلبات'!D2:D2000)"],
-    ["بانتظار التأكيد", "=COUNTIF('الطلبات'!O2:O2000,\"بانتظار التأكيد\")"],
-    ["تم التثبيت + قيد التوصيل", "=COUNTIF('الطلبات'!O2:O2000,\"تم التثبيت\")+COUNTIF('الطلبات'!O2:O2000,\"قيد التوصيل\")"],
-    ["الطلبات الواصلة (تم التوصيل)", "=COUNTIF('الطلبات'!O2:O2000,\"تم التوصيل\")"],
-    ["الطلبات الراجعة", "=COUNTIF('الطلبات'!O2:O2000,\"راجع\")"],
+    ["إجمالي الطلبات المسجلة", "=COUNTA('الطلبات'!D2:D)"],
+    ["بانتظار التأكيد", "=COUNTIF('الطلبات'!O2:O,\"بانتظار التأكيد\")"],
+    ["تم التثبيت + قيد التوصيل", "=COUNTIF('الطلبات'!O2:O,\"تم التثبيت\")+COUNTIF('الطلبات'!O2:O,\"قيد التوصيل\")"],
+    ["الطلبات الواصلة (تم التوصيل)", "=COUNTIF('الطلبات'!O2:O,\"تم التوصيل\")"],
+    ["الطلبات الراجعة", "=COUNTIF('الطلبات'!O2:O,\"راجع\")"],
     ["نسبة الراجع %", "=IFERROR(B8/B4,0)"],
-    ["إجمالي قيمة المبيعات (د.ع)", "=SUM('الطلبات'!N2:N2000)"],
-    ["صافي المبيعات الواصلة (د.ع)", "=SUMIF('الطلبات'!O2:O2000,\"تم التوصيل\",'الطلبات'!N2:N2000)"],
-    ["إجمالي المصروفات والإعلانات (د.ع)", "=SUM('المصروفات_والإعلانات'!F2:F2000)"]
+    ["إجمالي قيمة المبيعات (د.ع)", "=SUM('الطلبات'!N2:N)"],
+    ["صافي المبيعات الواصلة (د.ع)", "=SUMIF('الطلبات'!O2:O,\"تم التوصيل\",'الطلبات'!N2:N)"],
+    ["إجمالي المصروفات والإعلانات (د.ع)", "=SUM('المصروفات_والإعلانات'!F2:F)"]
   ];
   sh.getRange(4, 1, orderKpis.length, 2).setValues(orderKpis)
     .setBorder(true, true, true, true, true, true, "#cbd5e1", SpreadsheetApp.BorderStyle.SOLID);
@@ -261,15 +262,15 @@ function buildExecutiveDashboard(ss, state) {
   sh.getRange("D3:E3").merge().setValue("💻 المحفظة المالية والمخزون")
     .setBackground("#0f172a").setFontColor("#34d399").setFontWeight("bold");
   const finKpis = [
-    ["إجمالي الدخل الموحد ($)", "=SUM('المالية'!F2:F2000)"],
+    ["إجمالي الدخل الموحد ($)", "=SUM('المالية'!F2:F)"],
     ["ادخار اللابتوب (60%)", "=E4*0.6"],
     ["مصاريف شخصية (30%)", "=E4*0.3"],
     ["صندوق الطوارئ (10%)", "=E4*0.1"],
     ["هدف اللابتوب المستهدف ($)", goalUsd],
     ["نسبة إنجاز اللابتوب %", "=IFERROR(E5/E8,0)"],
     ["المتبقي للوصول للهدف ($)", "=MAX(0,E8-E5)"],
-    ["مترددون بانتظار المتابعة (24س)", "=COUNTIF('المترددين_24س'!F2:F2000,\"مستحق المتابعة الآن\")"],
-    ["منتجات منخفضة/نافذة المخزون", "=COUNTIF('المنتجات_والمخزون'!H2:H2000,\"منخفض\")+COUNTIF('المنتجات_والمخزون'!H2:H2000,\"نفذ المخزون\")"]
+    ["مترددون بانتظار المتابعة (24س)", "=COUNTIF('المترددين_24س'!F2:F,\"مستحق المتابعة الآن\")"],
+    ["منتجات منخفضة/نافذة المخزون", "=COUNTIF('المنتجات_والمخزون'!H2:H,\"منخفض\")+COUNTIF('المنتجات_والمخزون'!H2:H,\"نفذ المخزون\")"]
   ];
   sh.getRange(4, 4, finKpis.length, 2).setValues(finKpis)
     .setBorder(true, true, true, true, true, true, "#cbd5e1", SpreadsheetApp.BorderStyle.SOLID);
@@ -288,11 +289,11 @@ function buildExecutiveDashboard(ss, state) {
     const r = 16 + idx;
     return [
       gov,
-      `=COUNTIF('الطلبات'!G2:G2000,A${r})`,
-      `=COUNTIFS('الطلبات'!G2:G2000,A${r},'الطلبات'!O2:O2000,"تم التوصيل")`,
-      `=COUNTIFS('الطلبات'!G2:G2000,A${r},'الطلبات'!O2:O2000,"راجع")`,
+      `=COUNTIF('الطلبات'!G2:G,A${r})`,
+      `=COUNTIFS('الطلبات'!G2:G,A${r},'الطلبات'!O2:O,"تم التوصيل")`,
+      `=COUNTIFS('الطلبات'!G2:G,A${r},'الطلبات'!O2:O,"راجع")`,
       `=IFERROR(D${r}/B${r},0)`,
-      `=SUMIF('الطلبات'!G2:G2000,A${r},'الطلبات'!N2:N2000)`
+      `=SUMIF('الطلبات'!G2:G,A${r},'الطلبات'!N2:N)`
     ];
   });
   sh.getRange(16, 1, govRows.length, 6).setValues(govRows)
