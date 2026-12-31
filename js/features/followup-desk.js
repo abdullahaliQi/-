@@ -51,7 +51,7 @@
     } }
     const isDue = r => r.status !== 'done' && r.due && r.due <= today();
     const late = r => r.status !== 'done' && r.due && r.due < today();
-    const norm = s => String(s || '').toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/[\u064b-\u065f]/g, '');
+    const norm = s => normalizeSearchText(s || '');
     function event(r, action, note = '') { return { ...r, updated: stamp(), history: [...r.history, { at: stamp(), action, note }].slice(-500) }; }
     async function change(r, patch, action, note = '') { const next = event({ ...r, ...patch }, action, note); if (await save(records.map(x => x.id === r.id ? next : x)))
         render(); }

@@ -15,9 +15,18 @@
     const button = (txt, fn) => { const b = el('button', txt, 'btn btn-soft'); b.type = 'button'; b.addEventListener('click', fn); return b; };
     const active = r => !['accepted', 'closed'].includes(r.stage);
     const due = r => active(r) && r.due && r.due <= getLocalDateStr();
-    const norm = s => String(s || '').toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي');
+    const norm = s => normalizeSearchText(s || '');
     const fields = ['name', 'platform', 'link', 'contact', 'category', 'stage', 'pay', 'terms', 'hours', 'responsibility', 'next', 'due', 'notes'];
     const status = s => { $('jobStatus').textContent = s; };
+    // Only web addresses become links; a bare domain gets https.
+    function webUrl(value) {
+        const text = String(value || '').trim();
+        if (!text || /\s/.test(text))
+            return '';
+        if (/^https?:\/\//i.test(text))
+            return text;
+        return /^[\w-]+(\.[\w-]+)+(\/.*)?$/.test(text) ? 'https://' + text : '';
+    }
     function render() {
         const q = norm($('jobSearch').value.trim()), f = $('jobFilter').value;
         $('jobMetrics').replaceChildren(...[['نشطة', rows.filter(active).length], ['بانتظار الرد', rows.filter(r => r.stage === 'waiting').length], ['قيد التفاوض', rows.filter(r => r.stage === 'negotiating').length], ['متابعة مستحقة', rows.filter(due).length]].map(([label, n]) => { const c = el('div', undefined, 'card work-metric'); c.append(el('span', label), el('strong', String(n))); return c; }));
@@ -40,6 +49,17 @@
                 c.append(el('p', 'العرض: ' + r.terms, 'work-note'));
             if (r.notes)
                 c.append(el('p', r.notes, 'work-note'));
+            if (r.contact)
+                c.append(el('p', 'التواصل: ' + r.contact, 'work-note'));
+            const links = el('div', undefined, 'work-actions');
+            const addLink = (label, href) => { const x = el('a', label, 'btn btn-soft'); x.href = href; x.target = '_blank'; x.rel = 'noopener noreferrer'; links.append(x); };
+            const url = webUrl(r.link), phone = toWesternDigits(r.contact).match(/\+?\d[\d\s-]{8,}\d/)?.[0];
+            if (url)
+                addLink('فتح الصفحة ↗', url);
+            if (phone)
+                addLink('واتساب 📲', buildWhatsAppUrl(phone));
+            if (links.childElementCount)
+                c.append(links);
             const a = el('div', undefined, 'work-actions');
             a.append(button('تعديل / تفاوض', () => open(r)), button('سجل التواصل', () => history(r)));
             if (active(r))
@@ -68,19 +88,34 @@
         busy = false;
         $('jobSave').disabled = false;
     } }
-    function open(r) { $('jobContactDetails').open = true; $('jobOfferDetails').open = true; $('jobNotesDetails').open = true; $('jobDialogStatus').textContent = ''; edit = r?.id || null; $('jobTitle').textContent = r ? 'تعديل الفرصة والتفاوض' : 'فرصة عمل جديدة'; for (const k of fields)
-        $('job_' + k).value = r?.[k] || ({ stage: 'new', pay: 'unknown' }[k] || ''); $('jobLog').value = ''; $('jobDialog').classList.remove('hidden'); $('jobDialog').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('job_name').focus(); }
+    function open(r) { $('jobContactDetails').open = Boolean(r && (r.category || r.link || r.contact)); $('jobOfferDetails').open = Boolean(r && (r.pay !== 'unknown' || r.terms || r.hours || r.responsibility)); $('jobNotesDetails').open = Boolean(r && r.notes); $('jobDialogStatus').textContent = ''; edit = r?.id || null; $('jobTitle').textContent = r ? 'تعديل الفرصة والتفاوض' : 'فرصة عمل جديدة'; for (const k of fields)
+        $('job_' + k).value = r?.[k] || ({ stage: 'new', pay: 'unknown' }[k] || ''); $('jobLog').value = ''; $('jobDialog').showModal(); $('job_name').focus(); }
     function history(r) { $('jobHistoryTitle').textContent = 'سجل التواصل: ' + r.name; const host = $('jobHistoryList'); host.replaceChildren(); for (const x of [...r.history].reverse())
         host.append(el('p', new Date(x.at).toLocaleString('ar-IQ') + ' · ' + x.action, 'work-task')); if (!r.history.length)
         host.append(el('p', 'لا يوجد سجل بعد.')); $('jobHistoryDialog').showModal(); }
     window.jobsCloud = { refresh: render, snapshot: () => rows, load: data => { rows = Array.isArray(data) ? data.filter(r => r && typeof r.name === 'string' && r.name.trim()).map(clean) : []; render(); } };
     $('jobAdd').addEventListener('click', () => open(null));
+    $('jobQuick').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const input = $('jobQuickName'), name = input.value.trim();
+        if (!name || input.readOnly)
+            return;
+        input.readOnly = true;
+        const now = new Date().toISOString();
+        const row = clean({ id: uid(), name, updated: now, history: [{ at: now, action: 'إنشاء · ' + stages.new }] });
+        if (await save([...rows, row])) {
+            input.value = '';
+            showToast('تمت إضافة الفرصة');
+        }
+        input.readOnly = false;
+        input.focus();
+    });
     $('jobCancel').addEventListener('click', () => $('jobDialog').close());
     $('jobHistoryClose').addEventListener('click', () => $('jobHistoryDialog').close());
     $('jobForm').addEventListener('submit', async (e) => { e.preventDefault(); const data = {}; for (const k of fields)
         data[k] = $('job_' + k).value.trim(); if (!data.name)
         return; const old = rows.find(r => r.id === edit), now = new Date().toISOString(), log = $('jobLog').value.trim(); const r = clean({ ...old, ...data, id: edit || uid(), updated: now, history: [...(old?.history || []), { at: now, action: (old ? 'تحديث' : 'إنشاء') + ' · ' + stages[data.stage] + (log ? ' · ' + log : '') }] }); if (await save(old ? rows.map(x => x.id === edit ? r : x) : [...rows, r]))
-        $('jobDialog').classList.add('hidden'); });
+        $('jobDialog').close(); });
     $('jobBackup').addEventListener('click', () => { const blob = new Blob([JSON.stringify({ format: 'job-opportunities-v1', jobs: rows }, null, 2)], { type: 'application/json' }); const url = URL.createObjectURL(blob), a = el('a'); a.href = url; a.download = 'job-opportunities-' + getLocalDateStr() + '.json'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); });
     $('jobRestore').addEventListener('click', () => $('jobFile').click());
     $('jobFile').addEventListener('change', async (e) => { const file = e.target.files[0]; e.target.value = ''; if (!file)

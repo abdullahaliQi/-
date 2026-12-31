@@ -9,7 +9,7 @@
     const uid = () => (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + '_' + Math.random().toString(36).slice(2);
     const date = () => getLocalDateStr();
     const validDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s + 'T12:00:00')) && getLocalDateStr(new Date(s + 'T12:00:00')) === s;
-    const clean = t => ({ id: String(t.id || uid()).slice(0, 150), store: String(t.store || 'all').slice(0, 150), title: String(t.title || '').slice(0, 160), priority: Object.hasOwn(priorities, t.priority) ? t.priority : 'normal', status: Object.hasOwn(labels, t.status) ? t.status : 'open', due: validDate(t.due) ? t.due : '', time: /^([01]\d|2[0-3]):[0-5]\d$/.test(t.time || '') ? t.time : '', note: String(t.note || '').slice(0, 4000), share: String(t.share || '').slice(0, 2000), created: validDate(t.created) ? t.created : date(), completed: validDate(t.completed) ? t.completed : '' });
+    const clean = t => ({ id: String(t.id || uid()).slice(0, 150), store: String(t.store || 'all').slice(0, 150), title: String(t.title || '').slice(0, 160), priority: Object.hasOwn(priorities, t.priority) ? t.priority : 'normal', status: Object.hasOwn(labels, t.status) ? t.status : 'open', due: validDate(t.due) ? t.due : '', time: /^([01]\d|2[0-3]):[0-5]\d$/.test(t.time || '') ? t.time : '', note: String(t.note || '').slice(0, 4000), share: String(t.share || '').slice(0, 2000), created: validDate(t.created) ? t.created : date(), completed: validDate(t.completed) ? t.completed : '', shared: validDate(t.shared) ? t.shared : '' });
     let tasks = [], editId = null, editStore = 'all', storageOK = true;
     function status(msg) { $('workStorageStatus').textContent = msg; }
     try {
@@ -55,8 +55,8 @@
         const all = visible(), filter = $('workFilter').value;
         const metrics = [['مفتوحة', all.filter(t => t.status === 'open').length], ['مستحقة اليوم أو قبل', all.filter(due).length], ['بانتظار صاحب المتجر', all.filter(t => t.status === 'waiting').length], ['مكتملة اليوم', all.filter(t => t.status === 'done' && t.completed === date()).length]];
         $('workMetrics').replaceChildren(...metrics.map(([name, n]) => { const c = el('div', undefined, 'card work-metric'); c.append(el('span', name), el('strong', String(n))); return c; }));
-        const query = $('workSearch').value.trim().toLocaleLowerCase('ar');
-        const list = all.filter(t => (filter === 'all' || (filter === 'open' ? t.status !== 'done' : filter === 'due' ? due(t) : t.status === filter)) && (!query || [t.title, t.note, t.share, priorities[t.priority]].join(' ').toLocaleLowerCase('ar').includes(query)));
+        const query = normalizeSearchText($('workSearch').value.trim());
+        const list = all.filter(t => (filter === 'all' || (filter === 'open' ? t.status !== 'done' : filter === 'due' ? due(t) : t.status === filter)) && (!query || normalizeSearchText([t.title, t.note, t.share, priorities[t.priority]].join(' ')).includes(query)));
         list.sort((a, b) => (a.status === 'done') - (b.status === 'done') || (a.due || '9999').localeCompare(b.due || '9999') || (a.time || '99').localeCompare(b.time || '99') || rank[a.priority] - rank[b.priority]);
         const host = $('workList');
         host.replaceChildren();
@@ -101,7 +101,7 @@
         for (const store of activeItems(state.stores)) addStore(store.id, store.name);
         if (![...storeSelect.options].some(o => o.value === editStore)) addStore(editStore, 'متجر غير متاح');
         storeSelect.value = editStore;
-        $('workNotesDetails').open = true;
+        $('workNotesDetails').open = Boolean(t && (t.note || t.share));
         $('workDialogTitle').textContent = t ? 'تعديل المهمة' : 'مهمة جديدة';
         $('workTitle').value = t?.title || '';
         $('workPriority').value = t?.priority || 'normal';
@@ -110,10 +110,25 @@
         $('workTime').value = t?.time || '';
         $('workNote').value = t?.note || '';
         $('workShare').value = t?.share || '';
-        $('workDialog').classList.remove('hidden'); $('workDialog').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        $('workDialog').showModal();
         $('workTitle').focus();
     }
     $('workAdd').addEventListener('click', () => open(null));
+    $('workQuick').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const input = $('workQuickTitle'), title = input.value.trim();
+        if (!title || input.readOnly)
+            return;
+        input.readOnly = true;
+        const task = clean({ id: uid(), store: scope(), title, due: date(), created: date() });
+        if (await save([...tasks, task])) {
+            input.value = '';
+            render();
+            showToast('تمت إضافة المهمة لليوم');
+        }
+        input.readOnly = false;
+        input.focus();
+    });
     $('workCancel').addEventListener('click', () => $('workDialog').close());
     $('workForm').addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -124,9 +139,9 @@
         }
         const old = tasks.find(t => t.id === editId);
         const st = $('workStatus').value;
-        const task = clean({ id: editId || uid(), store: $('workStore').value || editStore, title, priority: $('workPriority').value, status: st, due: $('workDue').value, time: $('workTime').value, note: $('workNote').value, share: $('workShare').value, created: old?.created || date(), completed: st === 'done' ? (old?.completed || date()) : '' });
+        const task = clean({ id: editId || uid(), store: $('workStore').value || editStore, title, priority: $('workPriority').value, status: st, due: $('workDue').value, time: $('workTime').value, note: $('workNote').value, share: $('workShare').value, created: old?.created || date(), shared: $('workShare').value.slice(0, 2000) === (old?.share || '') ? old?.shared : date(), completed: st === 'done' ? (old?.completed || date()) : '' });
         if (await save(editId ? tasks.map(t => t.id === editId ? task : t) : [...tasks, task])) {
-            $('workDialog').classList.add('hidden');
+            $('workDialog').close();
             render();
         }
     });
@@ -139,7 +154,8 @@
         const start = new Date(now);
         start.setDate(start.getDate() - 6);
         const from = getLocalDateStr(start), to = date();
-        const selected = visible().filter(t => t.share.trim() && (period === 'all' || (period === 'today' ? (t.completed || t.created) === to : (t.completed || t.created) >= from && (t.completed || t.created) <= to)));
+        const activity = t => [t.shared, t.completed, t.created].filter(Boolean).sort().pop();
+        const selected = visible().filter(t => t.share.trim() && (period === 'all' || (period === 'today' ? activity(t) === to : activity(t) >= from && activity(t) <= to)));
         const name = scope() === 'all' ? 'جميع المتاجر' : activeItems(state.stores).find(s => s.id === scope())?.name || 'المتجر المحدد';
         $('workReportText').value = 'تقرير العمل — ' + name + '\nالفترة: ' + (period === 'today' ? to : period === 'week' ? from + ' إلى ' + to : 'كل الفترات') + '\n\n' + (selected.length ? selected.map((t, i) => (i + 1) + '. ' + t.share.trim()).join('\n') : 'لا توجد نتائج محددة للمشاركة في هذه الفترة.');
         $('workCopyStatus').textContent = '';
