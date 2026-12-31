@@ -226,7 +226,7 @@ function renderProductsModalList() {
           <span class="pill ${isLow ? 'pill-danger' : 'pill-success'}">المخزون: ${stock}</span>
           <span class="pill pill-neutral">${escapeHTML(getStoreName(p.storeId))}</span>
         </div>
-        <div style="font-size:11.5px; color:var(--text-3); margin-top:3px">
+        <div style="font-size:12px; color:var(--text-3); margin-top:3px">
           السعر: <strong style="color:var(--cyan)">${price.toLocaleString()} د.ع</strong>
           ${margin !== null ? ` • صافي الربح: <strong style="color:${marginColor}">${margin.toLocaleString()} د.ع</strong>` : ''}
           ${p.variants ? ` • ${escapeHTML(p.variants)}` : ''}
@@ -385,7 +385,7 @@ function renderCommissions() {
       </div>
       <div class="flex-between" style="border-top:1px solid var(--border); padding-top:8px">
         <div>
-          <div style="font-size:11px; color:var(--text-3)">إجمالي المستحقات (${escapeHTML(activeCommMonth)})</div>
+          <div style="font-size:12px; color:var(--text-3)">إجمالي المستحقات (${escapeHTML(activeCommMonth)})</div>
           <strong style="font-size:15px; color:var(--success)">${info.totalIqd.toLocaleString()} د.ع (≈ $${info.totalUsd.toFixed(1)})</strong>
         </div>
         <button type="button" class="btn btn-sm ${alreadyTransferred ? 'btn-soft' : 'btn-success'}" data-action="transfer-commission" data-id="${escapeHTML(s.id)}" ${info.totalIqd <= 0 ? 'disabled' : ''}>

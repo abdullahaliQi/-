@@ -175,7 +175,7 @@ function renderFollowupQueue() {
             <div>
               <strong style="font-size:13.5px">${escapeHTML(l.name || '')}</strong>
               ${hasOrderAlready ? `<span class="pill pill-success" style="margin-right:4px">📦 يوجد طلب لهذا الرقم</span>` : ''}
-              <div style="font-size:11.5px; color:var(--text-3)">${escapeHTML(l.product || '')} • ${escapeHTML(getStoreName(l.storeId))} ${l.phone ? '• ' + escapeHTML(l.phone) : ''}</div>
+              <div style="font-size:12px; color:var(--text-3)">${escapeHTML(l.product || '')} • ${escapeHTML(getStoreName(l.storeId))} ${l.phone ? '• ' + escapeHTML(l.phone) : ''}</div>
             </div>
             <span class="pill ${isDue ? 'pill-orange' : 'pill-neutral'}">${isDue ? `🔥 مستحق اليوم (${hrs}س)` : `منذ ${hrs}س`}</span>
           </div>
@@ -272,7 +272,7 @@ function renderProspects() {
     listEl.innerHTML = list.length ? list.map(p => `
       <div class="card-soft stack-sm">
         <div class="flex-between">
-          <div><strong style="font-size:14px">${escapeHTML(p.name || '')}</strong> <span class="pill pill-neutral">${escapeHTML(p.platform || 'فيسبوك')}</span><div style="font-size:11.5px; color:var(--text-3)">${escapeHTML(p.phone || '')} ${p.notes ? '• ' + escapeHTML(p.notes) : ''}</div></div>
+          <div><strong style="font-size:14px">${escapeHTML(p.name || '')}</strong> <span class="pill pill-neutral">${escapeHTML(p.platform || 'فيسبوك')}</span><div style="font-size:12px; color:var(--text-3)">${escapeHTML(p.phone || '')} ${p.notes ? '• ' + escapeHTML(p.notes) : ''}</div></div>
           <button type="button" class="pill ${pillCls(p.status)}" style="border:none; cursor:pointer" data-action="cycle-pros-status" data-id="${escapeHTML(p.id)}">${escapeHTML(p.status || '')} ↻</button>
         </div>
         <div style="font-size:12px; background:var(--danger-soft); color:var(--danger); padding:7px 10px; border-radius:9px"><strong>المشكلة:</strong> ${escapeHTML(p.issue || '')}</div>

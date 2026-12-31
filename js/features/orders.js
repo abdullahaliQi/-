@@ -905,7 +905,7 @@ function renderOrders() {
               <div>
                 <strong style="font-size:13.5px">${escapeHTML(o.customer)}</strong>
                 ${o.trackingNo ? `<span class="pill pill-neutral" style="margin-right:4px">#${escapeHTML(o.trackingNo)}</span>` : ''}
-                <span style="font-size:11.5px; color:var(--text-3)"> • ${escapeHTML(o.phone)}${o.altPhone ? ' / ' + escapeHTML(o.altPhone) : ''} • ${escapeHTML(o.date)}</span>
+                <span style="font-size:12px; color:var(--text-3)"> • ${escapeHTML(o.phone)}${o.altPhone ? ' / ' + escapeHTML(o.altPhone) : ''} • ${escapeHTML(o.date)}</span>
               </div>
             </div>
             <div class="flex-row">

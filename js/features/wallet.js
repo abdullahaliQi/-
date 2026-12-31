@@ -133,7 +133,7 @@ function bindSparklineInteractions(wrap) {
 
     const tt = ensureChartTooltip(wrap);
     tt.innerHTML =
-      `<div class="chart-tt-head"><span>📅 <span dir="ltr">${escapeHTML(p.date)}</span></span><span class="pill pill-primary" style="padding:1px 7px;font-size:10px">${p.count} طلب</span></div>` +
+      `<div class="chart-tt-head"><span>📅 <span dir="ltr">${escapeHTML(p.date)}</span></span><span class="pill pill-primary" style="padding:1px 7px;font-size:12px">${p.count} طلب</span></div>` +
       `<div class="chart-tt-val">${p.v.toLocaleString()} د.ع</div>` +
       `<div class="chart-tt-meta">✅ واصل: ${p.delivered} • ↩️ راجع: ${p.returned}</div>`;
     tt.classList.add('is-visible');
@@ -210,7 +210,7 @@ function bindGovBarInteractions(wrap) {
     const tt = ensureChartTooltip(wrap);
     const retColor = r.retPct >= 40 ? 'var(--danger)' : r.retPct >= 25 ? 'var(--warning)' : 'var(--success)';
     tt.innerHTML =
-      `<div class="chart-tt-head"><span>🗺️ ${escapeHTML(r.gov)}</span><span class="pill pill-primary" style="padding:1px 7px;font-size:10px">${r.share}%</span></div>` +
+      `<div class="chart-tt-head"><span>🗺️ ${escapeHTML(r.gov)}</span><span class="pill pill-primary" style="padding:1px 7px;font-size:12px">${r.share}%</span></div>` +
       `<div class="chart-tt-val">${r.sales.toLocaleString()} د.ع</div>` +
       `<div class="chart-tt-meta">الطلبات: ${r.count} • ✅ واصل: ${r.delivered} • <span style="color:${retColor};font-weight:700">↩️ راجع: ${r.returned} (${r.retPct}%)</span></div>`;
     tt.classList.add('is-visible');
@@ -430,7 +430,7 @@ function renderWallet() {
           ${i.note ? `<span style="color:var(--text-3)"> — ${escapeHTML(i.note)}</span>` : ''}
         </div>
         <div class="flex-row">
-          <span style="font-size:11px; color:var(--text-3)">${escapeHTML(i.date)}</span>
+          <span style="font-size:12px; color:var(--text-3)">${escapeHTML(i.date)}</span>
           <button type="button" class="btn btn-sm btn-soft" data-action="edit-income" data-id="${escapeHTML(i.id)}">تعديل</button>
           <button type="button" class="btn btn-sm btn-danger-soft" data-action="del-income" data-id="${escapeHTML(i.id)}">حذف</button>
         </div>
@@ -503,8 +503,8 @@ function renderStoresModalList() {
     <div class="card-soft flex-between">
       <div>
         <strong style="font-size:13.5px">${escapeHTML(s.name)}</strong>
-        <div style="font-size:11.5px; color:var(--text-3)">داخل ${escapeHTML(s.localGov)}: ${Number(s.localFee).toLocaleString()} • باقي المحافظات: ${Number(s.outsideFee).toLocaleString()}</div>
-        <div style="font-size:11px; color:var(--cyan)">الراتب: ${Number(s.monthlySalary || 0) ? (s.salaryCurrency === 'USD' ? '$' + s.monthlySalary : Number(s.monthlySalary).toLocaleString() + ' د.ع') : '—'} • عمولة/طلب: ${Number(s.commPerOrder || 0).toLocaleString()} د.ع${Number(s.commPct || 0) > 0 ? ` • نسبة: ${s.commPct}%` : ''}</div>
+        <div style="font-size:12px; color:var(--text-3)">داخل ${escapeHTML(s.localGov)}: ${Number(s.localFee).toLocaleString()} • باقي المحافظات: ${Number(s.outsideFee).toLocaleString()}</div>
+        <div style="font-size:12px; color:var(--cyan)">الراتب: ${Number(s.monthlySalary || 0) ? (s.salaryCurrency === 'USD' ? '$' + s.monthlySalary : Number(s.monthlySalary).toLocaleString() + ' د.ع') : '—'} • عمولة/طلب: ${Number(s.commPerOrder || 0).toLocaleString()} د.ع${Number(s.commPct || 0) > 0 ? ` • نسبة: ${s.commPct}%` : ''}</div>
       </div>
       <div class="flex-row">
         <button type="button" class="btn btn-sm btn-soft" data-action="edit-store" data-id="${escapeHTML(s.id)}">تعديل</button>

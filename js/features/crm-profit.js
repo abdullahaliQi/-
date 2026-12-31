@@ -167,7 +167,7 @@ function renderCustomersModal() {
           ${c.isVip ? `<span class="pill pill-success" style="margin-right:4px">🌟 VIP${c.autoVip && !c.meta.vip ? ' تلقائي' : ''}</span>` : ''}
           ${c.returnedOrders > 0 ? `<span class="pill pill-warning" style="margin-right:4px">⚠️ ${c.returnedOrders} راجع</span>` : ''}
         </div>
-        <span style="font-size:11px; color:var(--text-3)">آخر طلب: ${escapeHTML(c.lastDate || '—')}</span>
+        <span style="font-size:12px; color:var(--text-3)">آخر طلب: ${escapeHTML(c.lastDate || '—')}</span>
       </div>
       <div class="crm-stats-row">
         <span class="crm-stat-chip">📍 ${escapeHTML(c.gov || '—')}${c.area ? ' - ' + escapeHTML(c.area) : ''}</span>
@@ -175,7 +175,7 @@ function renderCustomersModal() {
         <span class="crm-stat-chip" style="color:var(--success)">✅ واصل: ${c.deliveredOrders} (${c.deliveredSpent.toLocaleString()} د.ع)</span>
         <span class="crm-stat-chip">💰 إجمالي: ${c.totalSpent.toLocaleString()} د.ع</span>
       </div>
-      ${(c.meta.reason || c.meta.note) ? `<div style="font-size:11.5px; color:var(--text-2)">📝 ${escapeHTML([c.meta.reason, c.meta.note].filter(Boolean).join(' • '))}</div>` : ''}
+      ${(c.meta.reason || c.meta.note) ? `<div style="font-size:12px; color:var(--text-2)">📝 ${escapeHTML([c.meta.reason, c.meta.note].filter(Boolean).join(' • '))}</div>` : ''}
       <div class="flex-row" style="justify-content:flex-end">
         <button type="button" class="btn btn-sm btn-soft" data-action="crm-view-orders" data-phone="${escapeHTML(c.phone)}">📋 عرض طلباته</button>
         <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-success">💬 واتساب</a>
@@ -403,7 +403,7 @@ function renderProfitabilityAndExpenses() {
       const prof = rev - cogs;
       const m = rev > 0 ? Math.round((prof / rev) * 100) : 0;
       return `<tr>
-        <td><strong>${escapeHTML(r.name)}</strong>${!r.hasCost ? ' <span style="font-size:10px;color:var(--warning)">(بلا تكلفة)</span>' : ''}</td>
+        <td><strong>${escapeHTML(r.name)}</strong>${!r.hasCost ? ' <span style="font-size:12px;color:var(--warning)">(بلا تكلفة)</span>' : ''}</td>
         <td>${r.deliveredQty}</td>
         <td style="color:${r.returnedCount > 0 ? 'var(--danger)' : 'var(--text-3)'}">${r.returnedCount}</td>
         <td>${rev.toLocaleString()}</td>
@@ -433,7 +433,7 @@ function renderProfitabilityAndExpenses() {
           ${ex.note ? `<span style="color:var(--text-3)"> — ${escapeHTML(ex.note)}</span>` : ''}
         </div>
         <div class="flex-row">
-          <span style="font-size:11px; color:var(--text-3)">${escapeHTML(ex.date || '—')}</span>
+          <span style="font-size:12px; color:var(--text-3)">${escapeHTML(ex.date || '—')}</span>
           <button type="button" class="btn btn-sm btn-soft" data-action="edit-expense" data-id="${escapeHTML(ex.id)}">تعديل</button>
           <button type="button" class="btn btn-sm btn-danger-soft" data-action="del-expense" data-id="${escapeHTML(ex.id)}">حذف</button>
         </div>
