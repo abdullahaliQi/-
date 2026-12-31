@@ -293,3 +293,13 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
     font-size: 14pt;
   }
 }
+
+/* Touch screens: 44px targets, and 16px fields so iOS does not zoom on focus. */
+@media screen and (pointer: coarse) {
+  .btn, .btn-sm, .btn-icon, .sub-tab-btn, .chip, .entry-chips button, .entry-shortcuts button { min-height: 44px; }
+  .btn-icon { min-width: 44px; }
+  .pwd-eye { min-width: 44px; min-height: 44px; }
+  body :is(.store-switcher, .topbar-actions, .ops-actions, .work-actions) .btn { min-height: 44px; }
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="file"]),
+  select, textarea { font-size: 16px !important; min-height: 44px; }
+}

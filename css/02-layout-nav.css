@@ -71,7 +71,7 @@ html[data-theme="lite"] .brand-icon { box-shadow: none; border-color: transparen
 .badge-v {
   display: inline-flex;
   align-items: center;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 700;
   padding: 2px 9px;
   border-radius: 999px;
@@ -90,7 +90,7 @@ html:is([data-theme="daylight"], [data-theme="lite"]) .badge-v {
   box-shadow: none;
 }
 html[data-theme="lite"] .badge-v { background: var(--primary-soft); box-shadow: none; }
-.brand-sub { font-size: 11.5px; color: var(--text-3); font-weight: 500; line-height: 1.4; }
+.brand-sub { font-size: 12px; color: var(--text-3); font-weight: 500; line-height: 1.4; }
 
 .topbar-actions {
   display: flex;
@@ -195,8 +195,8 @@ html[data-theme="lite"] .nav-pill.active { box-shadow: none; background: #1d4ed8
   -webkit-backdrop-filter: var(--blur);
   border-top: 1px solid var(--border);
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 2px;
   padding: 6px max(8px, env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-right));
   box-shadow: 0 -8px 26px rgba(2, 6, 23, 0.50), inset 0 1px 0 rgba(186, 230, 253, 0.12);
 }
@@ -205,6 +205,9 @@ html:is([data-theme="daylight"], [data-theme="lite"]) .mobile-nav {
 }
 html[data-theme="lite"] .mobile-nav { box-shadow: none; }
 @media (min-width: 768px) { .mobile-nav { display: none; } }
+/* Keep the end of every page reachable above the fixed bar. */
+:root { --mobile-nav-space: calc(84px + env(safe-area-inset-bottom)); }
+@media screen and (max-width: 767.98px) { body { padding-bottom: var(--mobile-nav-space); } }
 
 .mobile-nav-btn {
   position: relative;
@@ -234,8 +237,8 @@ html[data-theme="lite"] .mobile-nav { box-shadow: none; }
   white-space: nowrap;
 }
 @media (max-width: 359.98px) {
-  .mobile-nav { gap: 2px; padding-inline: 4px; }
-  .mobile-nav-btn { font-size: 10px; padding-inline: 2px; }
+  .mobile-nav { padding-inline: 4px; }
+  .mobile-nav-btn { padding-inline: 1px; }
 }
 .mobile-nav-btn:active { transform: scale(0.95); }
 .m-ico-wrap {
@@ -288,7 +291,7 @@ html[data-theme="lite"] .mobile-nav-btn.active .m-ico { transform: none; }
   border-radius: 999px;
   background: linear-gradient(135deg, #ea580c, #c2410c);
   color: #fff;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -302,7 +305,7 @@ html[data-theme="lite"] .badge-count { background: #c2410c; box-shadow: none; }
   min-width: 18px;
   height: 18px;
   padding: 0 4px;
-  font-size: 10px;
+  font-size: 11px;
   border: 2px solid var(--surface-solid);
   box-shadow: 0 2px 8px rgba(194, 65, 12, 0.48);
 }
