@@ -38,29 +38,11 @@ function doPost(e) {
     lock.waitLock(15000);
     const body = JSON.parse((e && e.postData && e.postData.contents) || "{}");
     if (!SECRET_KEY || SECRET_KEY === "CHANGE_ME_TO_YOUR_SECRET" || body.token !== SECRET_KEY) return jsonOut({ ok: false, error: "Unauthorized" });
-    const state = body.state;
-    if (!state) return jsonOut({ ok: false, error: "Missing state" });
-
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const existing = ss.getSheetByName(STORE_SHEET);
-    const previous = existing && existing.getLastRow() ? existing.getRange(1, 1, existing.getLastRow(), 1).getValues().map(r => r[0] || "").join("") : "";
-    if (typeof body.revision !== "string" || body.revision !== revisionOf(previous)) return jsonOut({ ok: false, conflict: true, error: "تعارض: تغيرت البيانات السحابية" });
-    const rate = Number(state.exchangeRate) || 1500;
-
-    // 1. حفظ الحالة المدمجة في ورقة مخفية _SyncStore
-    let storeSh = ss.getSheetByName(STORE_SHEET) || ss.insertSheet(STORE_SHEET);
-    // Write new snapshot before clearing obsolete trailing chunks.
-    const raw = JSON.stringify(state);
-    const chunks = [];
-    for (let i = 0; i < raw.length;) {
-      let end = Math.min(i + CHUNK_SIZE, raw.length);
-      if (end < raw.length && /[\uD800-\uDBFF]/.test(raw.charAt(end - 1))) end--;
-      chunks.push([raw.substring(i, end)]); i = end;
-    }
-    if (chunks.length) storeSh.getRange(1, 1, chunks.length, 1).setNumberFormat("@").setValues(chunks);
-    if (storeSh.getLastRow() > chunks.length) storeSh.getRange(chunks.length + 1, 1, storeSh.getLastRow() - chunks.length, 1).clearContent();
-    try { if (!storeSh.isSheetHidden()) storeSh.hideSheet(); } catch (ignore) { }
-
+    if (body.action === "reports") {
+      const sh = ssForReports().getSheetByName(STORE_SHEET);
+      const raw = sh && sh.getLastRow() ? sh.getRange(1, 1, sh.getLastRow(), 1).getValues().map(r => r[0] || "").join("") : "";
+      if (!raw || body.revision !== revisionOf(raw)) return jsonOut({ ok: false, conflict: true, error: "تغيرت البيانات" });
+      const ss = ssForReports(), state = JSON.parse(raw), rate = Number(state.exchangeRate) || 1500;
     try {
       const storeMap = {};
       (state.stores || []).forEach(s => { storeMap[s.id] = s.name; });
@@ -134,7 +116,32 @@ function doPost(e) {
     } catch (reportError) {
       return jsonOut({ ok: true, revision: revisionOf(raw), warning: "تم حفظ البيانات لكن تعذر تحديث بعض أوراق التقارير: " + String(reportError) });
     }
-    return jsonOut({ ok: true, revision: revisionOf(raw), syncedAt: Date.now() });
+      return jsonOut({ ok: true, revision: revisionOf(raw) });
+    }
+    const state = body.state;
+    if (!state) return jsonOut({ ok: false, error: "Missing state" });
+
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const existing = ss.getSheetByName(STORE_SHEET);
+    const previous = existing && existing.getLastRow() ? existing.getRange(1, 1, existing.getLastRow(), 1).getValues().map(r => r[0] || "").join("") : "";
+    if (typeof body.revision !== "string" || body.revision !== revisionOf(previous)) return jsonOut({ ok: false, conflict: true, error: "تعارض: تغيرت البيانات السحابية" });
+    const rate = Number(state.exchangeRate) || 1500;
+
+    // 1. حفظ الحالة المدمجة في ورقة مخفية _SyncStore
+    let storeSh = ss.getSheetByName(STORE_SHEET) || ss.insertSheet(STORE_SHEET);
+    // Write new snapshot before clearing obsolete trailing chunks.
+    const raw = JSON.stringify(state);
+    const chunks = [];
+    for (let i = 0; i < raw.length;) {
+      let end = Math.min(i + CHUNK_SIZE, raw.length);
+      if (end < raw.length && /[\uD800-\uDBFF]/.test(raw.charAt(end - 1))) end--;
+      chunks.push([raw.substring(i, end)]); i = end;
+    }
+    if (chunks.length) storeSh.getRange(1, 1, chunks.length, 1).setNumberFormat("@").setValues(chunks);
+    if (storeSh.getLastRow() > chunks.length) storeSh.getRange(chunks.length + 1, 1, storeSh.getLastRow() - chunks.length, 1).clearContent();
+    try { if (!storeSh.isSheetHidden()) storeSh.hideSheet(); } catch (ignore) { }
+
+    return jsonOut({ ok: true, revision: revisionOf(raw), syncedAt: Date.now(), reportsPending: true });
   } catch (err) {
     return jsonOut({ ok: false, error: String(err) });
   } finally {
@@ -317,3 +324,5 @@ function jsonOut(obj) {
 function revisionOf(raw) {
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, raw || "", Utilities.Charset.UTF_8).map(b => ('0' + (b & 255).toString(16)).slice(-2)).join('');
 }
+
+function ssForReports() { return SpreadsheetApp.getActiveSpreadsheet(); }
