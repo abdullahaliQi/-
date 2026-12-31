@@ -374,7 +374,7 @@ document.addEventListener('click', e => {
       const p = getProductById(id);
       if (p) {
         document.getElementById('editProdId').value = p.id;
-        document.getElementById('prodStore').value = p.storeId;
+        setStoreSelectValue('prodStore', p.storeId);
         document.getElementById('prodName').value = p.name;
         document.getElementById('prodPrice').value = p.price;
         document.getElementById('prodCost').value = p.cost || 0;
@@ -495,7 +495,7 @@ document.addEventListener('click', e => {
       const o = activeItems(state.orders).find(x => x.id === id);
       if (o) {
         document.getElementById('editOrdId').value = o.id; document.getElementById('orderFormTitle').textContent = '✏️ تعديل الطلب';
-        document.getElementById('ordDate').value = o.date; if (getStoreById(o.storeId)) document.getElementById('ordStore').value = o.storeId;
+        document.getElementById('ordDate').value = o.date; setStoreSelectValue('ordStore', o.storeId);
         document.getElementById('ordCustomer').value = o.customer; document.getElementById('ordPhone').value = o.phone;
         document.getElementById('ordAltPhone').value = o.altPhone || ''; document.getElementById('ordGov').value = o.gov;
         document.getElementById('ordArea').value = o.area; document.getElementById('ordItem').value = o.item;
@@ -534,7 +534,8 @@ document.addEventListener('click', e => {
         document.getElementById('leadName').value = l.name;
         document.getElementById('leadPhone').value = l.phone || '';
         document.getElementById('leadProduct').value = l.product;
-        if (getStoreById(l.storeId)) document.getElementById('leadStore').value = l.storeId;
+        setStoreSelectValue('leadStore', l.storeId);
+        setLeadTimingVisible(false);
         document.getElementById('saveLeadBtn').textContent = 'حفظ التعديل';
         document.getElementById('cancelLeadBtn').classList.remove('hidden');
         smoothScrollEl(document.getElementById('leadForm'));
@@ -743,6 +744,13 @@ document.getElementById('hapticsCheck')?.addEventListener('change', e => { state
 // Connections are configured only on the startup connection screen.
 document.getElementById('gasSheetLinkInput')?.addEventListener('change', e => {
   state.sheetConfig.sheetLink = e.target.value.trim();
+  // Remembered in this browser together with the other connection settings.
+  const cfg = connectionConfig();
+  if (cfg.business) {
+    cfg.business.sheetLink = state.sheetConfig.sheetLink;
+    localStorage.setItem(CLOUD_CONFIG_KEY, JSON.stringify(cfg));
+  }
+  renderWallet();
 });
 
 document.getElementById('confirmOkBtn')?.addEventListener('click', () => { const cb = confirmCallback; confirmCallback = null; closeModal('confirmModal'); if (cb) cb(); });
@@ -825,6 +833,9 @@ document.getElementById('orderForm')?.addEventListener('submit', e => {
     updatedAt: Date.now(),
     deleted: false
   };
+  const sameProduct = existing && existing.productId === obj.productId && existing.item === obj.item && existing.storeId === obj.storeId;
+  const unitCost = sameProduct ? existing.unitCost : findOrderProduct(obj)?.cost;
+  if (Number(unitCost) > 0) obj.unitCost = Number(unitCost);
   // Validate the replacement against stock after releasing the old reservation,
   // without changing the original order if validation fails.
   const changes = existing ? [{ order: existing, deduct: false }, { order: obj, deduct: orderNeedsStock(status) }] : [{ order: obj, deduct: orderNeedsStock(status) }];
@@ -946,7 +957,22 @@ document.getElementById('productForm')?.addEventListener('submit', e => {
     variants: document.getElementById('prodVariants').value.trim(),
     updatedAt: Date.now(), deleted: false
   };
-  if (editId) { const idx = state.products.findIndex(x => x.id === editId); if (idx !== -1) state.products[idx] = obj; }
+  if (editId) {
+    const idx = state.products.findIndex(x => x.id === editId);
+    if (idx !== -1) {
+      // Freeze the old cost on earlier orders so past profits do not change.
+      const old = state.products[idx], oldCost = Number(old.cost) || 0;
+      if (oldCost > 0 && oldCost !== obj.cost) {
+        state.orders.forEach(order => {
+          if (!(Number(order.unitCost) > 0) && findOrderProduct(order)?.id === old.id) {
+            order.unitCost = oldCost;
+            order.updatedAt = Date.now();
+          }
+        });
+      }
+      state.products[idx] = obj;
+    }
+  }
   else state.products.unshift(obj);
   resetProductForm(); saveState(); renderProductsModalList(); renderLowStockAlert(); renderOrderProductSelect();
   playSound('click'); showToast(editId ? 'تم تحديث المنتج' : '🏷️ تمت إضافة المنتج للكتالوج!');
