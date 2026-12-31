@@ -145,7 +145,7 @@ setInterval(() => { if (cloudReady && businessDirty && !businessBusy && !busines
     saveBusinessNow(true); }, 30000);
 async function startCloud() {
     const button = cloudEl('cloudConnect'), message = cloudEl('cloudSetupMessage');
-    const business = { url: cloudEl('businessUrl').value.trim(), secret: cloudEl('businessKey').value.trim(), sheetLink: state.sheetConfig?.sheetLink || '', autoSync: true };
+    const business = { url: cloudEl('businessUrl').value.trim(), secret: cloudEl('businessKey').value.trim(), sheetLink: state.sheetConfig?.sheetLink || connectionConfig().business?.sheetLink || '', autoSync: true };
     const personal = { url: cloudEl('personalUrl').value.trim(), secret: cloudEl('personalKey').value.trim() };
     if (!validEndpoint(business.url) || !validEndpoint(personal.url) || !business.secret || !personal.secret || business.url === personal.url) {
         message.textContent = 'أدخل رابطين مختلفين ومفتاحين للمتجر والملف الشخصي.';

@@ -333,8 +333,6 @@ function smartMergeState(remoteRaw) {
 function buildSanitizedSyncPayload() {
   const copy = JSON.parse(JSON.stringify(state));
   delete copy.sheetConfig;
-  delete copy.lastBackupAt;
-  delete copy.backupSnoozeUntil;
   return copy;
 }
 
