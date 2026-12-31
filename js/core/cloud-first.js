@@ -120,6 +120,9 @@ async function savePersonalPart(key, value) {
     const next = { ...personalData, [key]: value };
     const overlay = cloudEl('personalSaving');
     overlay.hidden = false;
+    const notify = detail => document.dispatchEvent(new CustomEvent('personal-save', { detail }));
+    notify({ busy: true });
+    let failure = '';
     try {
         const r = await cloudRequest(connectionConfig().personal, 'POST', { state: next, revision: personalRevision });
         personalRevision = r.revision;
@@ -127,11 +130,13 @@ async function savePersonalPart(key, value) {
         return true;
     }
     catch (e) {
-        throw Error(e.conflict ? 'تغير السجل في جهاز آخر؛ صدّر نسخة ثم أعد تحميل الصفحة' : e.message);
+        failure = e.conflict ? 'تغير السجل في جهاز آخر؛ صدّر نسخة ثم أعد تحميل الصفحة' : e.message;
+        throw Error(failure);
     }
     finally {
         personalBusy = false;
         overlay.hidden = true;
+        notify({ busy: false, error: failure });
     }
 }
 window.addEventListener('beforeunload', e => { if (businessDirty || businessBusy || personalBusy) {

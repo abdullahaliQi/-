@@ -7,6 +7,13 @@ function escapeHTML(str) {
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
+// Search text: ignores diacritics and treats common Arabic letter forms as equal.
+function normalizeSearchText(value) {
+  return toWesternDigits(value).toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+}
+
 function sanitizeFormulaValue(val) {
   const s = String(val ?? '');
   return /^\s*[=+\-@\t\r]/.test(s) ? "'" + s : s;
