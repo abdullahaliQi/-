@@ -265,7 +265,7 @@ document.addEventListener('click', e => {
       openModal('gasModal');
       break;
     }
-    case 'copy-gas-code': copyText(GAS_CODE_SCRIPT, 'تم نسخ كود Google Apps Script v4.2!'); break;
+    case 'copy-gas-code': copyText(GAS_CODE_SCRIPT, 'تم نسخ كود Google Apps Script'); break;
 
     case 'toggle-pwd': {
       const inp = document.getElementById(btn.dataset.target);
@@ -544,9 +544,9 @@ document.addEventListener('click', e => {
     }
     case 'cancel-lead-edit': resetLeadForm(); break;
     case 'del-lead': softDeleteRecord('followUps', id, 'تم حذف الزبون من الطابور', renderFollowupQueue); break;
-    case 'copy-reply': { const r = activeItems(state.replies).find(x => x.id === id); if (r) copyText(r.text, 'تم نسخ الرد!'); break; }
-    case 'open-reply-modal': document.getElementById('replyForm').reset(); document.getElementById('editReplyId').value = ''; openModal('replyModal'); break;
-    case 'edit-reply': { const r = activeItems(state.replies).find(x => x.id === id); if (r) { document.getElementById('editReplyId').value = r.id; document.getElementById('repTitle').value = r.title; document.getElementById('repText').value = r.text; openModal('replyModal'); } break; }
+    case 'copy-reply': { const r = activeItems(state.replies).find(x => x.id === id); if (r) copyText(fillReplyText(r.text, r.storeId || state.activeStoreId), 'تم نسخ الرد!'); break; }
+    case 'open-reply-modal': document.getElementById('replyForm').reset(); document.getElementById('editReplyId').value = ''; fillReplyStoreOptions(state.activeStoreId); openModal('replyModal'); break;
+    case 'edit-reply': { const r = activeItems(state.replies).find(x => x.id === id); if (r) { document.getElementById('editReplyId').value = r.id; document.getElementById('repTitle').value = r.title; document.getElementById('repText').value = r.text; fillReplyStoreOptions(r.storeId); openModal('replyModal'); } break; }
     case 'del-reply': softDeleteRecord('replies', id, 'تم حذف الرد', renderObjections); break;
 
     case 'open-call-script': {
@@ -773,7 +773,8 @@ document.getElementById('importJsonFile')?.addEventListener('change', e => {
   const file = e.target.files[0]; e.target.value = '';
   readDashboardBackup(file, parsed => openConfirm('دمج النسخة الاحتياطية', 'سيتم دمج البيانات حسب معرّفات السجلات وتواريخ التعديل دون استبدال إعدادات الربط. متابعة؟', () => {
     flushStockSideEffects(); flushPendingSave();
-    const stats = smartMergeState(parsed);
+    let stats;
+    try { stats = smartMergeState(parsed); } catch (error) { showToast(error.message); return; }
     saveState(false); runDeferredRenderAll();
     playSound('chime'); showToast(`تم الدمج: ${stats.added} جديد، ${stats.updated} محدث`);
   }));
@@ -784,7 +785,8 @@ document.getElementById('restoreJsonFile')?.addEventListener('change', e => {
     if (cloudSyncInFlight) { showToast('انتظر انتهاء المزامنة قبل الاستعادة'); return; }
     flushStockSideEffects(); flushPendingSave();
     const previous = state;
-    const restored = migrateState(parsed);
+    let restored;
+    try { restored = migrateState(parsed); } catch (error) { showToast(error.message); return; }
     restored.sheetConfig = { ...previous.sheetConfig };
     restored.lastBackupAt = previous.lastBackupAt;
     restored.backupSnoozeUntil = 0;
@@ -893,7 +895,7 @@ document.getElementById('leadForm')?.addEventListener('submit', e => {
 document.getElementById('replyForm')?.addEventListener('submit', e => {
   e.preventDefault();
   const editId = document.getElementById('editReplyId').value;
-  const obj = { id: editId || 'obj_' + Date.now(), title: document.getElementById('repTitle').value.trim(), text: document.getElementById('repText').value.trim(), updatedAt: Date.now(), deleted: false };
+  const obj = { id: editId || 'obj_' + Date.now(), title: document.getElementById('repTitle').value.trim(), text: document.getElementById('repText').value.trim(), storeId: document.getElementById('repStore').value, updatedAt: Date.now(), deleted: false };
   if (editId) { const idx = state.replies.findIndex(x => x.id === editId); if (idx !== -1) state.replies[idx] = obj; }
   else state.replies.unshift(obj);
   saveState(); closeModal('replyModal'); renderObjections(); showToast('تم حفظ الرد');
