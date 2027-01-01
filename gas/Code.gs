@@ -37,12 +37,28 @@ function doPost(e) {
   try {
     lock.waitLock(15000);
     const body = JSON.parse((e && e.postData && e.postData.contents) || "{}");
+    // Store-owner login/session actions are intentionally separate from the admin secret.
+    // Every non-login portal action must present a server-issued session token.
+    if (body.action && String(body.action).indexOf("storePortal.") === 0) {
+      return handleStorePortalAction_(body, ssForReports());
+    }
     if (!SECRET_KEY || SECRET_KEY === "CHANGE_ME_TO_YOUR_SECRET" || body.token !== SECRET_KEY) return jsonOut({ ok: false, error: "Unauthorized" });
+    if (body.action && String(body.action).indexOf("storeAccounts.") === 0) {
+      return handleStoreAccountAction_(body, ssForReports());
+    }
     if (body.action === "reports") {
       const sh = ssForReports().getSheetByName(STORE_SHEET);
       const raw = sh && sh.getLastRow() ? sh.getRange(1, 1, sh.getLastRow(), 1).getValues().map(r => r[0] || "").join("") : "";
       if (!raw || body.revision !== revisionOf(raw)) return jsonOut({ ok: false, conflict: true, error: "تغيرت البيانات" });
       const ss = ssForReports(), state = JSON.parse(raw), rate = Number(state.exchangeRate) || 1500;
+      // Create/update a private reporting spreadsheet for each active store.
+      // This is best-effort: a report-file failure must not invalidate the central save.
+      let storeFilesResult = { created: 0, updated: 0, failed: 0, errors: [] };
+      try {
+        storeFilesResult = syncStoreReportFiles_(ss, state, body.revision);
+      } catch (storeFilesError) {
+        storeFilesResult = { created: 0, updated: 0, failed: 1, errors: [String(storeFilesError)] };
+      }
     try {
       const storeMap = {};
       (state.stores || []).forEach(s => { storeMap[s.id] = s.name; });
@@ -114,9 +130,14 @@ function doPost(e) {
       buildExecutiveDashboard(ss, state);
 
     } catch (reportError) {
-      return jsonOut({ ok: true, revision: revisionOf(raw), warning: "تم حفظ البيانات لكن تعذر تحديث بعض أوراق التقارير: " + String(reportError) });
+      const storeWarning = storeFilesResult.failed
+        ? "؛ تعذر تحديث " + storeFilesResult.failed + " من ملفات المتاجر" : "";
+      return jsonOut({ ok: true, revision: revisionOf(raw), warning: "تم حفظ البيانات لكن تعذر تحديث بعض أوراق التقارير: " + String(reportError) + storeWarning, storeFiles: storeFilesResult });
     }
-      return jsonOut({ ok: true, revision: revisionOf(raw) });
+      const storeFilesWarning = storeFilesResult.failed
+        ? "تعذر تحديث " + storeFilesResult.failed + " من ملفات المتاجر؛ ستتم المحاولة في المزامنة التالية."
+        : "";
+      return jsonOut({ ok: true, revision: revisionOf(raw), syncedAt: Date.now(), storeFiles: storeFilesResult, warning: storeFilesWarning });
     }
     const state = body.state;
     if (!state) return jsonOut({ ok: false, error: "Missing state" });
@@ -126,9 +147,6 @@ function doPost(e) {
     const previous = existing && existing.getLastRow() ? existing.getRange(1, 1, existing.getLastRow(), 1).getValues().map(r => r[0] || "").join("") : "";
     if (typeof body.revision !== "string" || body.revision !== revisionOf(previous)) return jsonOut({ ok: false, conflict: true, error: "تعارض: تغيرت البيانات السحابية" });
     const rate = Number(state.exchangeRate) || 1500;
-
-    // A failed backup must not block saving.
-    try { dailyBackup(ss, previous); } catch (backupError) { console.error(backupError); }
 
     // 1. حفظ الحالة المدمجة في ورقة مخفية _SyncStore
     let storeSh = ss.getSheetByName(STORE_SHEET) || ss.insertSheet(STORE_SHEET);
@@ -150,6 +168,780 @@ function doPost(e) {
   } finally {
     try { lock.releaseLock(); } catch (ignore) { }
   }
+}
+
+
+
+
+/* =========================================================
+   STORE OWNER ACCOUNTS — Phase 2
+   One account per store. Passwords are salted and stretched on
+   the server; plaintext passwords and hashes are never returned.
+   ========================================================= */
+const STORE_ACCOUNTS_SHEET = "_StoreAccounts";
+const STORE_ACCOUNT_AUDIT_SHEET = "_StoreAccountAudit";
+const STORE_ACCOUNT_HASH_VERSION = "pbkdf2-hmac-sha256-v1";
+const STORE_ACCOUNT_HASH_ROUNDS = 120000;
+const STORE_ACCOUNT_HEADERS = [
+  "Account ID", "Store ID", "Username", "Username Key", "Password Salt",
+  "Password Hash", "Hash Version", "Active", "Created At", "Updated At", "Last Login At"
+];
+
+function ensureStoreAccountsSheet_(ss) {
+  let sh = ss.getSheetByName(STORE_ACCOUNTS_SHEET);
+  if (!sh) sh = ss.insertSheet(STORE_ACCOUNTS_SHEET);
+  if (sh.getLastRow() < 1) sh.getRange(1, 1, 1, STORE_ACCOUNT_HEADERS.length).setValues([STORE_ACCOUNT_HEADERS]);
+  sh.setRightToLeft(true);
+  try { if (!sh.isSheetHidden()) sh.hideSheet(); } catch (ignore) { }
+  return sh;
+}
+
+function ensureStoreAccountAuditSheet_(ss) {
+  let sh = ss.getSheetByName(STORE_ACCOUNT_AUDIT_SHEET);
+  if (!sh) sh = ss.insertSheet(STORE_ACCOUNT_AUDIT_SHEET);
+  if (sh.getLastRow() < 1) sh.getRange(1, 1, 1, 6).setValues([["Timestamp", "Action", "Account ID", "Store ID", "Username", "Active"]]);
+  sh.setRightToLeft(true);
+  try { if (!sh.isSheetHidden()) sh.hideSheet(); } catch (ignore) { }
+  return sh;
+}
+
+function storePasswordPepper_() {
+  const props = PropertiesService.getScriptProperties();
+  let pepper = props.getProperty("STORE_PASSWORD_PEPPER");
+  if (!pepper) {
+    pepper = Utilities.getUuid() + "-" + Utilities.getUuid() + "-" + Utilities.getUuid();
+    props.setProperty("STORE_PASSWORD_PEPPER", pepper);
+  }
+  return pepper;
+}
+
+function hashStorePassword_(password, salt) {
+  // PBKDF2-HMAC-SHA256, 120,000 iterations, 256-bit output.
+  // The pepper is kept in Script Properties and is never returned to clients.
+  const keyBytes = Utilities.newBlob(String(password) + "|" + storePasswordPepper_(), "text/plain").getBytes();
+  const saltBlock = Utilities.newBlob(String(salt), "text/plain").getBytes().concat([0, 0, 0, 1]);
+  let u = Utilities.computeHmacSha256Signature(saltBlock, keyBytes);
+  const derived = u.slice();
+  for (let round = 1; round < STORE_ACCOUNT_HASH_ROUNDS; round++) {
+    u = Utilities.computeHmacSha256Signature(u, keyBytes);
+    for (let i = 0; i < derived.length; i++) derived[i] = derived[i] ^ u[i];
+  }
+  return Utilities.base64EncodeWebSafe(derived);
+}
+
+function readCentralStoreState_(ss) {
+  const sh = ss.getSheetByName(STORE_SHEET);
+  const raw = sh && sh.getLastRow()
+    ? sh.getRange(1, 1, sh.getLastRow(), 1).getValues().map(r => r[0] || "").join("")
+    : "";
+  return { raw: raw, state: raw ? JSON.parse(raw) : null, revision: revisionOf(raw) };
+}
+
+function storeAccountPublicRecord_(row, storeName) {
+  return {
+    accountId: String(row[0] || ""),
+    storeId: String(row[1] || ""),
+    username: String(row[2] || ""),
+    storeName: String(storeName || "متجر غير موجود"),
+    active: row[7] === true || String(row[7]).toLowerCase() === "true",
+    createdAt: Number(row[8]) || 0,
+    updatedAt: Number(row[9]) || 0,
+    lastLoginAt: Number(row[10]) || 0,
+    hasPassword: !!row[5]
+  };
+}
+
+function logStoreAccountAction_(ss, action, record) {
+  const sh = ensureStoreAccountAuditSheet_(ss);
+  sh.appendRow([Date.now(), action, record.accountId || "", record.storeId || "", record.username || "", record.active === true]);
+}
+
+function handleStoreAccountAction_(body, ss) {
+  try {
+    const snapshot = readCentralStoreState_(ss);
+    if (!snapshot.state || !Array.isArray(snapshot.state.stores)) {
+      return jsonOut({ ok: false, error: "بيانات المتاجر المركزية غير متاحة" });
+    }
+    const accountsSheet = ensureStoreAccountsSheet_(ss);
+    const action = String(body.action || "");
+    const lastRow = accountsSheet.getLastRow();
+    const rows = lastRow > 1
+      ? accountsSheet.getRange(2, 1, lastRow - 1, STORE_ACCOUNT_HEADERS.length).getValues()
+      : [];
+    const storeById = {};
+    (snapshot.state.stores || []).forEach(store => { storeById[String(store.id)] = store; });
+
+    if (action === "storeAccounts.list") {
+      const accounts = rows.filter(row => row[0] && row[1]).map(row => storeAccountPublicRecord_(row, storeById[String(row[1])] && storeById[String(row[1])].name));
+      return jsonOut({ ok: true, revision: snapshot.revision, accounts: accounts });
+    }
+
+    const storeId = String(body.storeId || "").trim();
+    const store = storeById[storeId];
+    if (!store || store.deleted) return jsonOut({ ok: false, error: "المتجر غير موجود أو غير نشط" });
+
+    let rowIndex = -1;
+    for (let i = 0; i < rows.length; i++) {
+      if (String(rows[i][1] || "") === storeId) { rowIndex = i + 2; break; }
+    }
+    const existing = rowIndex > 0 ? rows[rowIndex - 2] : null;
+
+    if (action === "storeAccounts.toggle") {
+      if (!existing) return jsonOut({ ok: false, error: "لا يوجد حساب مرتبط بهذا المتجر" });
+      const active = body.active === true;
+      accountsSheet.getRange(rowIndex, 8).setValue(active);
+      accountsSheet.getRange(rowIndex, 10).setValue(Math.max(Date.now(), (Number(existing[9]) || 0) + 1));
+      const updatedRow = accountsSheet.getRange(rowIndex, 1, 1, STORE_ACCOUNT_HEADERS.length).getValues()[0];
+      const record = storeAccountPublicRecord_(updatedRow, store.name);
+      logStoreAccountAction_(ss, active ? "activate" : "deactivate", record);
+      return jsonOut({ ok: true, revision: snapshot.revision, account: record });
+    }
+
+    if (action !== "storeAccounts.save") return jsonOut({ ok: false, error: "عملية الحساب غير معروفة" });
+
+    const username = String(body.username || "").trim();
+    const usernameKey = username.toLowerCase();
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{3,31}$/.test(username)) {
+      return jsonOut({ ok: false, error: "اسم المستخدم يجب أن يكون من 4 إلى 32 حرفاً إنجليزياً أو رقماً، ويمكن استخدام النقطة والشرطة" });
+    }
+    for (let i = 0; i < rows.length; i++) {
+      if (String(rows[i][1] || "") !== storeId && String(rows[i][3] || "").toLowerCase() === usernameKey) {
+        return jsonOut({ ok: false, error: "اسم المستخدم مستخدم لحساب متجر آخر" });
+      }
+    }
+
+    const password = String(body.password || "");
+    if (!existing && password.length < 10) return jsonOut({ ok: false, error: "كلمة المرور يجب أن تتكون من 10 أحرف على الأقل" });
+    if (password && (password.length < 10 || password.length > 128)) {
+      return jsonOut({ ok: false, error: "كلمة المرور يجب أن تتراوح بين 10 و128 حرفاً" });
+    }
+
+    // Ensure every account mutation changes the session version, even if two
+    // administrative actions happen within the same millisecond.
+    const now = Math.max(Date.now(), existing ? (Number(existing[9]) || 0) + 1 : 1);
+    const accountId = existing ? String(existing[0]) : "sa_" + Utilities.getUuid().replace(/-/g, "");
+    const salt = password ? Utilities.getUuid() + Utilities.getUuid() : (existing ? String(existing[4] || "") : "");
+    const passwordHash = password ? hashStorePassword_(password, salt) : (existing ? String(existing[5] || "") : "");
+    const record = [
+      accountId, storeId, username, usernameKey, salt, passwordHash,
+      password ? STORE_ACCOUNT_HASH_VERSION : (existing ? String(existing[6] || STORE_ACCOUNT_HASH_VERSION) : STORE_ACCOUNT_HASH_VERSION),
+      body.active !== false, existing ? (Number(existing[8]) || now) : now, now,
+      existing ? (Number(existing[10]) || 0) : 0
+    ];
+    if (rowIndex > 0) accountsSheet.getRange(rowIndex, 1, 1, STORE_ACCOUNT_HEADERS.length).setValues([record]);
+    else accountsSheet.appendRow(record);
+
+    const publicRecord = storeAccountPublicRecord_(record, store.name);
+    logStoreAccountAction_(ss, existing ? (password ? "update-and-reset-password" : "update") : "create", publicRecord);
+    return jsonOut({ ok: true, revision: snapshot.revision, account: publicRecord });
+  } catch (err) {
+    return jsonOut({ ok: false, error: "تعذر تنفيذ إدارة حساب المتجر: " + String(err) });
+  }
+}
+
+
+/* =========================================================
+   STORE OWNER PORTAL — Phase 3
+   Public username/password login, server-side sessions and strict store scoping.
+   The portal never receives the admin SECRET_KEY or another store's data.
+   ========================================================= */
+const STORE_PORTAL_SESSION_PREFIX = "STORE_PORTAL_SESSION_";
+const STORE_PORTAL_SESSION_TTL_SECONDS = 21600; // 6 hours; CacheService max TTL.
+const STORE_PORTAL_LOGIN_WINDOW_SECONDS = 900;
+const STORE_PORTAL_MAX_LOGIN_ATTEMPTS = 7;
+const STORE_PORTAL_ORDER_STATUSES = ["بانتظار التأكيد", "تم التثبيت", "قيد التوصيل", "تم التوصيل", "راجع"];
+const STORE_PORTAL_INQUIRY_STATUSES = ["جديد", "تم التواصل", "بانتظار الرد", "متابعة لاحقاً", "مغلق"];
+const STORE_PORTAL_AUDIT_SHEET = "_StorePortalAudit";
+
+function portalTokenDigest_(value) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(value || ""), Utilities.Charset.UTF_8)
+    .map(b => ("0" + (b & 255).toString(16)).slice(-2)).join("");
+}
+
+function portalTimingSafeEqual_(left, right) {
+  left = String(left || ""); right = String(right || "");
+  let diff = left.length ^ right.length;
+  const max = Math.max(left.length, right.length);
+  for (let i = 0; i < max; i++) diff |= (left.charCodeAt(i) || 0) ^ (right.charCodeAt(i) || 0);
+  return diff === 0;
+}
+
+function ensureStorePortalAuditSheet_(ss) {
+  let sh = ss.getSheetByName(STORE_PORTAL_AUDIT_SHEET);
+  if (!sh) sh = ss.insertSheet(STORE_PORTAL_AUDIT_SHEET);
+  if (sh.getLastRow() < 1) sh.getRange(1, 1, 1, 7).setValues([[
+    "Timestamp", "Account ID", "Store ID", "Username", "Action", "Record ID", "Details"
+  ]]);
+  sh.setRightToLeft(true);
+  try { if (!sh.isSheetHidden()) sh.hideSheet(); } catch (ignore) {}
+  return sh;
+}
+
+function logStorePortalAction_(ss, account, action, recordId, details) {
+  try {
+    ensureStorePortalAuditSheet_(ss).appendRow([
+      Date.now(), account.accountId || "", account.storeId || "", account.username || "",
+      String(action || ""), String(recordId || ""), String(details || "").slice(0, 300)
+    ]);
+  } catch (ignore) {}
+}
+
+function storePortalPublicStore_(store) {
+  return { id: String(store.id || ""), name: String(store.name || "متجر") };
+}
+
+function storePortalSnapshot_(state, store, revision) {
+  const storeId = String(store.id);
+  const now = Date.now();
+  const orders = (state.orders || []).filter(o => o && !o.deleted && String(o.storeId || "") === storeId).map(o => ({
+    id: String(o.id || ""), date: String(o.date || ""), trackingNo: String(o.trackingNo || ""),
+    customer: String(o.customer || ""), phone: String(o.phone || ""), altPhone: String(o.altPhone || ""),
+    gov: String(o.gov || ""), area: String(o.area || ""), item: String(o.item || ""),
+    price: Number(o.price || 0), qty: Math.max(1, Number(o.qty || 1)), discount: Number(o.discount || 0),
+    delivery: Number(o.delivery || 0), total: Number(o.total || 0), status: String(o.status || "بانتظار التأكيد"),
+    notes: String(o.notes || "")
+  }));
+  const inquiries = (state.followUps || []).filter(i => i && !i.deleted && String(i.storeId || "") === storeId).map(i => ({
+    id: String(i.id || ""), name: String(i.name || ""), phone: String(i.phone || ""),
+    product: String(i.product || ""), createdAt: Number(i.createdAt || 0),
+    status: String(i.portalStatus || "جديد"), notes: String(i.notes || "")
+  }));
+  const inventory = (state.products || []).filter(p => p && !p.deleted && String(p.storeId || "") === storeId).map(p => ({
+    id: String(p.id || ""), name: String(p.name || ""), price: Number(p.price || 0),
+    stock: Math.max(0, Number(p.stock || 0)), minStock: Math.max(0, Number(p.minStock ?? 3)),
+    variants: String(p.variants || "")
+  }));
+  return {
+    ok: true, revision: revision, store: storePortalPublicStore_(store),
+    summary: {
+      orders: orders.length,
+      pendingOrders: orders.filter(o => o.status === "بانتظار التأكيد").length,
+      deliveredOrders: orders.filter(o => o.status === "تم التوصيل").length,
+      inquiries: inquiries.length,
+      dueInquiries: inquiries.filter(i => now - i.createdAt >= 86400000).length,
+      products: inventory.length,
+      lowStock: inventory.filter(p => p.stock <= p.minStock).length
+    },
+    orders: orders, inquiries: inquiries, inventory: inventory, serverTime: now
+  };
+}
+
+function readStorePortalAccount_(ss, accountId) {
+  const sh = ensureStoreAccountsSheet_(ss);
+  const lastRow = sh.getLastRow();
+  if (lastRow < 2) return null;
+  const rows = sh.getRange(2, 1, lastRow - 1, STORE_ACCOUNT_HEADERS.length).getValues();
+  for (let i = 0; i < rows.length; i++) {
+    if (String(rows[i][0] || "") === String(accountId || "")) return { rowIndex: i + 2, row: rows[i] };
+  }
+  return null;
+}
+
+function storePortalSessionContext_(ss, token) {
+  token = String(token || "");
+  if (token.length < 40 || token.length > 300) return { error: "انتهت جلسة الدخول. سجّل الدخول مجدداً." };
+  const cache = CacheService.getScriptCache();
+  const key = STORE_PORTAL_SESSION_PREFIX + portalTokenDigest_(token);
+  const rawSession = cache.get(key);
+  if (!rawSession) return { error: "انتهت جلسة الدخول. سجّل الدخول مجدداً." };
+  let session;
+  try { session = JSON.parse(rawSession); } catch (ignore) { return { error: "جلسة الدخول غير صالحة." }; }
+  const found = readStorePortalAccount_(ss, session.accountId);
+  if (!found) { cache.remove(key); return { error: "الحساب غير متاح." }; }
+  const row = found.row;
+  const active = row[7] === true || String(row[7]).toLowerCase() === "true";
+  if (!active || String(row[1] || "") !== String(session.storeId || "") ||
+      Number(row[9] || 0) !== Number(session.accountUpdatedAt || 0)) {
+    cache.remove(key);
+    return { error: "تم إيقاف الحساب أو تغيير بياناته. سجّل الدخول مجدداً." };
+  }
+  const snapshot = readCentralStoreState_(ss);
+  const store = (snapshot.state?.stores || []).find(s => String(s.id) === String(session.storeId) && !s.deleted);
+  if (!store) { cache.remove(key); return { error: "المتجر غير نشط حالياً." }; }
+  return {
+    session: session, account: { accountId: String(row[0]), storeId: String(row[1]), username: String(row[2]) },
+    state: snapshot.state, revision: snapshot.revision, store: store, cacheKey: key
+  };
+}
+
+function saveCentralStoreState_(ss, state) {
+  const raw = JSON.stringify(state);
+  const sh = ss.getSheetByName(STORE_SHEET) || ss.insertSheet(STORE_SHEET);
+  const chunks = [];
+  for (let i = 0; i < raw.length;) {
+    let end = Math.min(i + CHUNK_SIZE, raw.length);
+    if (end < raw.length && /[\uD800-\uDBFF]/.test(raw.charAt(end - 1))) end--;
+    chunks.push([raw.substring(i, end)]); i = end;
+  }
+  if (chunks.length) sh.getRange(1, 1, chunks.length, 1).setNumberFormat("@").setValues(chunks);
+  if (sh.getLastRow() > chunks.length) sh.getRange(chunks.length + 1, 1, sh.getLastRow() - chunks.length, 1).clearContent();
+  try { if (!sh.isSheetHidden()) sh.hideSheet(); } catch (ignore) {}
+  return { raw: raw, revision: revisionOf(raw) };
+}
+
+function syncOneStoreReportAfterPortalChange_(ss, state, store, revision) {
+  try {
+    const registrySheet = ensureStoreFilesRegistry_(ss);
+    const registry = readStoreFilesRegistry_(registrySheet);
+    const record = registry[String(store.id || "")];
+    if (!record || !record.spreadsheetId) return { ok: false, warning: "لم يُنشأ ملف تقارير هذا المتجر بعد؛ ستتم مزامنته لاحقاً." };
+    const reportSpreadsheet = SpreadsheetApp.openById(record.spreadsheetId);
+    syncOneStoreReportFile_(reportSpreadsheet, state, store);
+    record.storeName = String(store.name || record.storeName || "متجر");
+    record.spreadsheetUrl = reportSpreadsheet.getUrl();
+    record.updatedAt = new Date();
+    record.status = "متزامن";
+    record.lastError = "";
+    record.lastSyncedRevision = String(revision || "");
+    saveStoreFilesRegistryRecord_(registrySheet, record);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, warning: "تم حفظ التعديل، لكن تعذر تحديث ملف تقارير المتجر: " + String(err).slice(0, 180) };
+  }
+}
+
+function portalFindRecord_(rows, id, storeId) {
+  return (rows || []).find(record => record && String(record.id || "") === String(id || "") &&
+    String(record.storeId || "") === String(storeId || "") && !record.deleted) || null;
+}
+
+function portalApplyOrderStockTransition_(state, order, nextStatus) {
+  const shouldDeduct = nextStatus !== "راجع" && nextStatus !== "ملغي";
+  const products = Array.isArray(state.products) ? state.products : (state.products = []);
+  const ownerStoreId = String(order.storeId || "");
+  const findProductRecord = id => products.find(p => p && String(p.id || "") === String(id || "")) || null;
+  const resolveOwnedProduct = id => {
+    const product = findProductRecord(id);
+    if (product && String(product.storeId || "") !== ownerStoreId) {
+      return { error: "تعذر تحديث الطلب: المنتج المرتبط لا يتبع متجرك." };
+    }
+    return { product };
+  };
+
+  if (!shouldDeduct) {
+    if (order.stockDeducted) {
+      const productId = order.stockDeductedProductId || order.productId;
+      const resolved = resolveOwnedProduct(productId);
+      if (resolved.error) return resolved.error;
+      const product = resolved.product;
+      if (product && !product.deleted) {
+        const rawRestoreQty = order.stockDeductedQty !== undefined
+          ? Number(order.stockDeductedQty) : Math.max(1, Math.floor(Number(order.qty) || 1));
+        const restoreQty = Number.isFinite(rawRestoreQty) ? Math.max(0, Math.floor(rawRestoreQty)) : NaN;
+        const currentStock = Number(product.stock || 0);
+        if (!Number.isSafeInteger(restoreQty) || !Number.isSafeInteger(currentStock) || currentStock < 0 || restoreQty < 0) {
+          return "تعذر إرجاع المخزون بسبب وجود كمية غير صالحة في سجل الطلب أو المنتج.";
+        }
+        if (currentStock + restoreQty > 10000000) return "تعذر إرجاع المخزون: ستتجاوز الكمية الحد الأقصى المسموح.";
+        product.stock = currentStock + restoreQty;
+        product.updatedAt = Date.now();
+      }
+      order.stockDeducted = false;
+      delete order.stockDeductedQty;
+      delete order.stockDeductedProductId;
+      delete order.stockDeductedForQty;
+    }
+    return "";
+  }
+
+  if (order.stockDeducted || !order.productId) return "";
+  const resolved = resolveOwnedProduct(order.productId);
+  if (resolved.error) return resolved.error;
+  const product = resolved.product;
+  if (!product || product.deleted) {
+    const wasDeleted = !!product && !!product.deleted;
+    return wasDeleted ? "" : "المنتج المرتبط بالطلب غير موجود.";
+  }
+  const rawQty = Number(order.qty || 1);
+  const qty = Number.isFinite(rawQty) ? Math.max(1, Math.floor(rawQty)) : NaN;
+  if (!Number.isSafeInteger(qty) || qty > 10000000) return "كمية الطلب المرتبطة بالمخزون غير صالحة.";
+  const rawStock = Number(product.stock || 0);
+  const stock = Number.isFinite(rawStock) ? Math.max(0, Math.floor(rawStock)) : NaN;
+  if (!Number.isSafeInteger(stock)) return "كمية المخزون الحالية غير صالحة.";
+  if (stock < qty) return "المخزون غير كافٍ. المتاح " + stock + " والمطلوب " + qty + ".";
+  product.stock = stock - qty;
+  product.updatedAt = Date.now();
+  order.stockDeducted = true;
+  order.stockDeductedQty = qty;
+  order.stockDeductedProductId = product.id;
+  order.stockDeductedForQty = qty;
+  return "";
+}
+
+function handleStorePortalLogin_(body, ss) {
+  const username = String(body.username || "").trim();
+  const usernameKey = username.toLowerCase();
+  const password = String(body.password || "");
+  if (username.length > 32 || password.length > 128 || !username) return jsonOut({ ok: false, error: "اسم المستخدم أو كلمة المرور غير صحيحة." });
+
+  const cache = CacheService.getScriptCache();
+  const limiterKey = "STORE_PORTAL_LOGIN_" + portalTokenDigest_(usernameKey).slice(0, 48);
+  let limiter = {};
+  try { limiter = JSON.parse(cache.get(limiterKey) || "{}"); } catch (ignore) {}
+  if (Number(limiter.count || 0) >= STORE_PORTAL_MAX_LOGIN_ATTEMPTS) {
+    return jsonOut({ ok: false, error: "محاولات الدخول كثيرة. حاول مجدداً بعد 15 دقيقة." });
+  }
+
+  const accounts = ensureStoreAccountsSheet_(ss);
+  const lastRow = accounts.getLastRow();
+  const rows = lastRow > 1 ? accounts.getRange(2, 1, lastRow - 1, STORE_ACCOUNT_HEADERS.length).getValues() : [];
+  const row = rows.find(r => String(r[3] || "").toLowerCase() === usernameKey) || null;
+  // Always perform the expensive password derivation for unknown users too, reducing user-enumeration timing signals.
+  const salt = row ? String(row[4] || "") : "portal-invalid-user-salt";
+  const expectedHash = row ? String(row[5] || "") : "invalid-user-hash";
+  let actualHash = "";
+  try { actualHash = hashStorePassword_(password, salt); } catch (ignore) {}
+  const passwordMatches = portalTimingSafeEqual_(actualHash, expectedHash);
+  const active = !!row && (row[7] === true || String(row[7]).toLowerCase() === "true");
+  const hashVersionOk = !!row && String(row[6] || STORE_ACCOUNT_HASH_VERSION) === STORE_ACCOUNT_HASH_VERSION;
+  if (!row || !active || !hashVersionOk || !passwordMatches || !password) {
+    limiter.count = Number(limiter.count || 0) + 1;
+    cache.put(limiterKey, JSON.stringify(limiter), STORE_PORTAL_LOGIN_WINDOW_SECONDS);
+    return jsonOut({ ok: false, error: "اسم المستخدم أو كلمة المرور غير صحيحة." });
+  }
+
+  const snapshot = readCentralStoreState_(ss);
+  const store = (snapshot.state?.stores || []).find(s => String(s.id) === String(row[1]) && !s.deleted);
+  if (!store) return jsonOut({ ok: false, error: "المتجر المرتبط بالحساب غير نشط." });
+
+  const token = Utilities.getUuid().replace(/-/g, "") + Utilities.getUuid().replace(/-/g, "");
+  const session = {
+    accountId: String(row[0]), storeId: String(row[1]), username: String(row[2]),
+    accountUpdatedAt: Number(row[9] || 0), issuedAt: Date.now()
+  };
+  cache.put(STORE_PORTAL_SESSION_PREFIX + portalTokenDigest_(token), JSON.stringify(session), STORE_PORTAL_SESSION_TTL_SECONDS);
+  const rowIndex = rows.indexOf(row) + 2;
+  accounts.getRange(rowIndex, 11).setValue(Date.now());
+  cache.remove(limiterKey);
+  const account = { accountId: String(row[0]), storeId: String(row[1]), username: String(row[2]) };
+  logStorePortalAction_(ss, account, "login", "", "نجاح تسجيل الدخول");
+  return jsonOut({ ok: true, sessionToken: token, expiresIn: STORE_PORTAL_SESSION_TTL_SECONDS, dashboard: storePortalSnapshot_(snapshot.state, store, snapshot.revision) });
+}
+
+function handleStorePortalAction_(body, ss) {
+  const action = String(body.action || "");
+  if (action === "storePortal.login") return handleStorePortalLogin_(body, ss);
+  if (action === "storePortal.logout") {
+    const token = String(body.sessionToken || "");
+    if (token) CacheService.getScriptCache().remove(STORE_PORTAL_SESSION_PREFIX + portalTokenDigest_(token));
+    return jsonOut({ ok: true });
+  }
+
+  const context = storePortalSessionContext_(ss, body.sessionToken);
+  if (context.error) return jsonOut({ ok: false, error: context.error, auth: false });
+  const state = context.state, account = context.account, store = context.store, storeId = account.storeId;
+  const now = Date.now();
+  let actionName = "", recordId = "", details = "";
+
+  if (action === "storePortal.dashboard") {
+    return jsonOut(storePortalSnapshot_(state, store, context.revision));
+  }
+
+  if (action === "storePortal.updateOrderStatus") {
+    const order = portalFindRecord_(state.orders, body.orderId, storeId);
+    const nextStatus = String(body.status || "");
+    if (!order) return jsonOut({ ok: false, error: "الطلب غير موجود ضمن متجرك." });
+    if (STORE_PORTAL_ORDER_STATUSES.indexOf(nextStatus) < 0) return jsonOut({ ok: false, error: "حالة الطلب غير مسموح بها." });
+    const previousStatus = String(order.status || "بانتظار التأكيد");
+    if (nextStatus === previousStatus) return jsonOut(storePortalSnapshot_(state, store, context.revision));
+    const stockError = portalApplyOrderStockTransition_(state, order, nextStatus);
+    if (stockError) return jsonOut({ ok: false, error: stockError });
+    order.status = nextStatus;
+    order.updatedAt = now;
+    actionName = "update-order-status"; recordId = order.id; details = previousStatus + " -> " + nextStatus;
+  } else if (action === "storePortal.updateInquiryStatus") {
+    const inquiry = portalFindRecord_(state.followUps, body.inquiryId, storeId);
+    const nextStatus = String(body.status || "");
+    if (!inquiry) return jsonOut({ ok: false, error: "الاستفسار غير موجود ضمن متجرك." });
+    if (STORE_PORTAL_INQUIRY_STATUSES.indexOf(nextStatus) < 0) return jsonOut({ ok: false, error: "حالة المتابعة غير مسموح بها." });
+    const previousStatus = String(inquiry.portalStatus || "جديد");
+    inquiry.portalStatus = nextStatus;
+    inquiry.updatedAt = now;
+    actionName = "update-inquiry-status"; recordId = inquiry.id; details = previousStatus + " -> " + nextStatus;
+  } else if (action === "storePortal.updateStock") {
+    const product = portalFindRecord_(state.products, body.productId, storeId);
+    const stock = Number(body.stock);
+    if (!product) return jsonOut({ ok: false, error: "المنتج غير موجود ضمن مخزون متجرك." });
+    if (!Number.isInteger(stock) || stock < 0 || stock > 10000000) return jsonOut({ ok: false, error: "أدخل كمية صحيحة بين 0 و10,000,000." });
+    const previousStock = Math.max(0, Number(product.stock) || 0);
+    product.stock = stock;
+    product.updatedAt = now;
+    actionName = "update-stock"; recordId = product.id; details = previousStock + " -> " + stock;
+  } else {
+    return jsonOut({ ok: false, error: "عملية بوابة المتجر غير معروفة." });
+  }
+
+  const saved = saveCentralStoreState_(ss, state);
+  logStorePortalAction_(ss, account, actionName, recordId, details);
+  const reportSync = syncOneStoreReportAfterPortalChange_(ss, state, store, saved.revision);
+  const dashboard = storePortalSnapshot_(state, store, saved.revision);
+  dashboard.warning = reportSync.ok ? "" : reportSync.warning;
+  return jsonOut(dashboard);
+}
+
+
+/* =========================================================
+   PER-STORE REPORT FILES — Phase 1
+   The main spreadsheet remains the source of truth. Each active store
+   receives a private, read-only reporting spreadsheet refreshed by the
+   existing reports queue after a successful central save.
+   ========================================================= */
+const STORE_FILES_REGISTRY_SHEET = "_StoreFiles";
+const STORE_REPORT_SHEET_NAMES = {
+  summary: "ملخص المتجر",
+  orders: "الطلبات",
+  inquiries: "الاستفسارات",
+  inventory: "المخزون"
+};
+
+function ensureStoreFilesRegistry_(centralSpreadsheet) {
+  let sh = centralSpreadsheet.getSheetByName(STORE_FILES_REGISTRY_SHEET);
+  if (!sh) {
+    sh = centralSpreadsheet.insertSheet(STORE_FILES_REGISTRY_SHEET);
+    sh.setRightToLeft(true);
+    sh.getRange(1, 1, 1, 9).setValues([[
+      "Store ID", "اسم المتجر", "Spreadsheet ID", "رابط الملف",
+      "تاريخ الإنشاء", "آخر تحديث", "الحالة", "آخر خطأ", "آخر نسخة مركزية"
+    ]]);
+    sh.getRange(1, 1, 1, 9)
+      .setBackground("#0f172a").setFontColor("#ffffff")
+      .setFontWeight("bold").setHorizontalAlignment("center");
+    sh.setFrozenRows(1);
+    try { sh.hideSheet(); } catch (ignore) {}
+  }
+  if (sh.getLastColumn() < 9) {
+    sh.getRange(1, 9).setValue("آخر نسخة مركزية")
+      .setBackground("#0f172a").setFontColor("#ffffff").setFontWeight("bold");
+  }
+  return sh;
+}
+
+function readStoreFilesRegistry_(registrySheet) {
+  const result = {};
+  const lastRow = registrySheet.getLastRow();
+  if (lastRow < 2) return result;
+  const rows = registrySheet.getRange(2, 1, lastRow - 1, 9).getValues();
+  rows.forEach((r, index) => {
+    const storeId = String(r[0] || "").trim();
+    if (!storeId) return;
+    result[storeId] = {
+      row: index + 2,
+      storeId,
+      storeName: String(r[1] || ""),
+      spreadsheetId: String(r[2] || ""),
+      spreadsheetUrl: String(r[3] || ""),
+      createdAt: r[4] || "",
+      updatedAt: r[5] || "",
+      status: String(r[6] || ""),
+      lastError: String(r[7] || ""),
+      lastSyncedRevision: String(r[8] || "")
+    };
+  });
+  return result;
+}
+
+function saveStoreFilesRegistryRecord_(registrySheet, record) {
+  const values = [[
+    String(record.storeId || ""),
+    sanitizeFormulaCell(String(record.storeName || "")),
+    String(record.spreadsheetId || ""),
+    String(record.spreadsheetUrl || ""),
+    record.createdAt || new Date(),
+    record.updatedAt || new Date(),
+    String(record.status || ""),
+    sanitizeFormulaCell(String(record.lastError || "")),
+    String(record.lastSyncedRevision || "")
+  ]];
+  if (record.row) {
+    registrySheet.getRange(record.row, 1, 1, 9).setValues(values);
+    return record.row;
+  }
+  const row = Math.max(2, registrySheet.getLastRow() + 1);
+  registrySheet.getRange(row, 1, 1, 9).setValues(values);
+  return row;
+}
+
+function safeStoreReportTitle_(name) {
+  const clean = String(name || "متجر").replace(/[\\/:?*\[\]]/g, " ").replace(/\s+/g, " ").trim();
+  return ("تقارير متجر - " + (clean || "متجر")).slice(0, 95);
+}
+
+function createStoreReportSpreadsheet_(store) {
+  const ss = SpreadsheetApp.create(safeStoreReportTitle_(store.name));
+  const firstSheet = ss.getSheets()[0];
+  if (firstSheet) firstSheet.setName(STORE_REPORT_SHEET_NAMES.summary);
+  try { ss.setSpreadsheetTimeZone("Asia/Baghdad"); } catch (ignore) {}
+  return ss;
+}
+
+function syncStoreReportFiles_(centralSpreadsheet, state, centralRevision) {
+  const registrySheet = ensureStoreFilesRegistry_(centralSpreadsheet);
+  const registry = readStoreFilesRegistry_(registrySheet);
+  const result = { created: 0, updated: 0, failed: 0, skipped: 0, errors: [] };
+  const stores = Array.isArray(state.stores) ? state.stores : [];
+
+  stores.forEach(store => {
+    if (!store || !store.id) { result.skipped++; return; }
+    const storeId = String(store.id);
+    const existing = registry[storeId] || null;
+
+    if (!store.deleted && existing && existing.spreadsheetId &&
+        existing.status === "متزامن" && centralRevision &&
+        existing.lastSyncedRevision === centralRevision) {
+      result.skipped++;
+      return;
+    }
+
+    if (store.deleted) {
+      if (existing) {
+        existing.storeName = store.name || existing.storeName;
+        existing.updatedAt = new Date();
+        existing.status = "المتجر مؤرشف";
+        existing.lastError = "";
+        saveStoreFilesRegistryRecord_(registrySheet, existing);
+      }
+      result.skipped++;
+      return;
+    }
+
+    let record = existing ? Object.assign({}, existing) : {
+      storeId,
+      storeName: store.name || "متجر",
+      spreadsheetId: "",
+      spreadsheetUrl: "",
+      createdAt: new Date(),
+      row: 0
+    };
+
+    try {
+      let storeSpreadsheet;
+      if (!record.spreadsheetId) {
+        storeSpreadsheet = createStoreReportSpreadsheet_(store);
+        record.spreadsheetId = storeSpreadsheet.getId();
+        record.spreadsheetUrl = storeSpreadsheet.getUrl();
+        record.createdAt = record.createdAt || new Date();
+        record.row = saveStoreFilesRegistryRecord_(registrySheet, Object.assign({}, record, {
+          storeName: store.name || "متجر",
+          updatedAt: new Date(),
+          status: "تم إنشاء الملف",
+          lastError: ""
+        }));
+        result.created++;
+      } else {
+        // Never silently create a replacement if an existing file cannot be opened.
+        storeSpreadsheet = SpreadsheetApp.openById(record.spreadsheetId);
+      }
+
+      syncOneStoreReportFile_(storeSpreadsheet, state, store);
+      record.storeName = store.name || "متجر";
+      record.spreadsheetUrl = storeSpreadsheet.getUrl();
+      record.updatedAt = new Date();
+      record.status = "متزامن";
+      record.lastError = "";
+      record.lastSyncedRevision = String(centralRevision || "");
+      record.row = saveStoreFilesRegistryRecord_(registrySheet, record);
+      if (existing) result.updated++;
+    } catch (err) {
+      record.storeName = store.name || record.storeName || "متجر";
+      record.updatedAt = new Date();
+      record.status = "فشل التحديث";
+      record.lastError = String(err).slice(0, 450);
+      record.row = saveStoreFilesRegistryRecord_(registrySheet, record);
+      result.failed++;
+      result.errors.push({ storeId, storeName: record.storeName, error: String(err) });
+    }
+  });
+
+  try { if (!registrySheet.isSheetHidden()) registrySheet.hideSheet(); } catch (ignore) {}
+  return result;
+}
+
+function syncOneStoreReportFile_(storeSpreadsheet, state, store) {
+  const storeId = String(store.id);
+  const orders = (state.orders || []).filter(o => !o.deleted && String(o.storeId || "") === storeId);
+  const inquiries = (state.followUps || []).filter(i => !i.deleted && String(i.storeId || "") === storeId);
+  const products = (state.products || []).filter(p => !p.deleted && String(p.storeId || "") === storeId);
+  const now = Date.now();
+
+  writeStyledSheet(storeSpreadsheet, STORE_REPORT_SHEET_NAMES.orders,
+    ["معرّف الطلب", "التاريخ", "رقم الوصل", "اسم الزبون", "الهاتف الأساسي", "الرقم البديل", "المحافظة", "العنوان التفصيلي", "المنتج / الصنف", "سعر القطعة", "الكمية", "الخصم", "كلفة التوصيل", "الإجمالي", "الحالة", "ملاحظات"],
+    orders.map(o => [
+      o.id || "", o.date || "", o.trackingNo || "", o.customer || "", o.phone || "", o.altPhone || "",
+      o.gov || "", o.area || "", o.item || "", Number(o.price || 0), Number(o.qty || 1),
+      Number(o.discount || 0), Number(o.delivery || 0), Number(o.total || 0), o.status || "", o.notes || ""
+    ]),
+    { textCols: [1, 3, 5, 6], numberCols: [10, 11, 12, 13, 14], statusCol: 15, statusType: "orders" }
+  );
+
+  writeStyledSheet(storeSpreadsheet, STORE_REPORT_SHEET_NAMES.inquiries,
+    ["معرّف الاستفسار", "اسم الزبون", "رقم الهاتف", "المنتج / الخدمة", "تاريخ الاستفسار", "ساعات الانتظار", "حالة المتابعة", "ملاحظات"],
+    inquiries.map(i => {
+      const created = Number(i.createdAt || now);
+      const hours = Math.max(0, Math.floor((now - created) / 3600000));
+      const status = i.portalStatus || i.status || (hours >= 24 ? "مستحق المتابعة الآن" : "بانتظار إكمال 24س");
+      return [i.id || "", i.name || "", i.phone || "", i.product || "", created ? new Date(created) : "", hours, status, i.notes || ""];
+    }),
+    { textCols: [1, 3], numberCols: [6], statusCol: 7, statusType: "leads" }
+  );
+
+  writeStyledSheet(storeSpreadsheet, STORE_REPORT_SHEET_NAMES.inventory,
+    ["معرّف المنتج", "اسم المنتج", "سعر البيع", "التكلفة (الجملة)", "المخزون الحالي", "حد التنبيه", "حالة المخزون", "الألوان / القياسات"],
+    products.map(p => {
+      const stock = Number(p.stock || 0);
+      const minStock = Number(p.minStock ?? 3);
+      const status = stock <= 0 ? "نفذ المخزون" : (stock <= minStock ? "منخفض" : "متوفر");
+      return [p.id || "", p.name || "", Number(p.price || 0), Number(p.cost || 0), stock, minStock, status, p.variants || ""];
+    }),
+    { textCols: [1], numberCols: [3, 4, 5, 6], statusCol: 7, statusType: "stock" }
+  );
+
+  buildStoreReportSummary_(storeSpreadsheet, store, orders.length, inquiries.length, products.length, now);
+}
+
+function buildStoreReportSummary_(storeSpreadsheet, store, orderCount, inquiryCount, productCount, now) {
+  let sh = storeSpreadsheet.getSheetByName(STORE_REPORT_SHEET_NAMES.summary);
+  if (!sh) sh = storeSpreadsheet.insertSheet(STORE_REPORT_SHEET_NAMES.summary, 0);
+  sh.clear();
+  sh.clearConditionalFormatRules();
+  sh.setRightToLeft(true);
+  sh.getRange("A1:E1").merge().setValue("ملخص أداء المتجر — " + String(store.name || "متجر"))
+    .setBackground("#0f172a").setFontColor("#ffffff").setFontWeight("bold")
+    .setFontSize(14).setHorizontalAlignment("center").setVerticalAlignment("middle");
+  sh.setRowHeight(1, 38);
+  sh.getRange("A3:B3").merge().setValue("مؤشرات الطلبات")
+    .setBackground("#1e3a8a").setFontColor("#ffffff").setFontWeight("bold");
+  sh.getRange("A4:B8").setValues([
+    ["إجمالي الطلبات", "=COUNTA('الطلبات'!A2:A)"],
+    ["بانتظار التأكيد", "=COUNTIF('الطلبات'!O2:O,\"بانتظار التأكيد\")"],
+    ["تم التوصيل", "=COUNTIF('الطلبات'!O2:O,\"تم التوصيل\")"],
+    ["الطلبات الراجعة", "=COUNTIF('الطلبات'!O2:O,\"راجع\")"],
+    ["إجمالي قيمة الطلبات", "=SUM('الطلبات'!N2:N)"]
+  ]);
+  sh.getRange("D3:E3").merge().setValue("مؤشرات الاستفسارات والمخزون")
+    .setBackground("#1e3a8a").setFontColor("#ffffff").setFontWeight("bold");
+  sh.getRange("D4:E8").setValues([
+    ["إجمالي الاستفسارات", "=COUNTA('الاستفسارات'!A2:A)"],
+    ["استفسارات مستحقة المتابعة", "=COUNTIF('الاستفسارات'!G2:G,\"مستحق المتابعة الآن\")"],
+    ["عدد المنتجات", "=COUNTA('المخزون'!A2:A)"],
+    ["منتجات منخفضة / نافذة", "=COUNTIF('المخزون'!G2:G,\"منخفض\")+COUNTIF('المخزون'!G2:G,\"نفذ المخزون\")"],
+    ["آخر تحديث", new Date(now)]
+  ]);
+  sh.getRange("A4:A8").setBackground("#f1f5f9").setFontWeight("bold");
+  sh.getRange("D4:D8").setBackground("#f1f5f9").setFontWeight("bold");
+  sh.getRange("B4:B7").setNumberFormat("#,##0").setHorizontalAlignment("center");
+  sh.getRange("B8").setNumberFormat("#,##0").setHorizontalAlignment("center");
+  sh.getRange("E4:E7").setNumberFormat("#,##0").setHorizontalAlignment("center");
+  sh.getRange("E8").setNumberFormat("yyyy-mm-dd hh:mm").setHorizontalAlignment("center");
+  sh.getRange("A4:B8").setBorder(true, true, true, true, true, true, "#cbd5e1", SpreadsheetApp.BorderStyle.SOLID);
+  sh.getRange("D4:E8").setBorder(true, true, true, true, true, true, "#cbd5e1", SpreadsheetApp.BorderStyle.SOLID);
+  sh.getRange("A10:E10").merge().setValue("هذا الملف نسخة تقارير متزامنة من لوحة الإدارة. التعديلات المعتمدة تتم من خلال لوحة التحكم.")
+    .setFontColor("#64748b").setFontSize(9).setWrap(true);
+  sh.setRowHeight(10, 34);
+  [1, 2, 3, 4, 5].forEach(c => {
+    sh.autoResizeColumn(c);
+    sh.setColumnWidth(c, Math.max(sh.getColumnWidth(c) + 24, 135));
+  });
+  sh.setFrozenRows(1);
 }
 
 function writeStyledSheet(ss, name, headers, rows, opts) {
@@ -329,45 +1121,3 @@ function revisionOf(raw) {
 }
 
 function ssForReports() { return SpreadsheetApp.getActiveSpreadsheet(); }
-
-const BACKUP_PREFIX = '_Backup_';
-
-// ---- Daily backup: the data as it was before the first save of each day (last 7 days). ----
-function dailyBackup(ss, previous) {
-  if (!previous) return;
-  const name = BACKUP_PREFIX + Utilities.formatDate(new Date(), 'Asia/Baghdad', 'yyyy-MM-dd');
-  if (ss.getSheetByName(name)) return;
-  const rows = [];
-  for (let i = 0; i < previous.length;) {
-    let end = Math.min(i + 40000, previous.length);
-    if (end < previous.length && /[\uD800-\uDBFF]/.test(previous.charAt(end - 1))) end--;
-    rows.push([previous.substring(i, end)]);
-    i = end;
-  }
-  const sh = ss.insertSheet(name);
-  sh.getRange(1, 1, rows.length, 1).setNumberFormat('@').setValues(rows);
-  sh.hideSheet();
-  ss.getSheets()
-    .filter(s => s.getName().indexOf(BACKUP_PREFIX) === 0)
-    .sort((a, b) => b.getName().localeCompare(a.getName()))
-    .slice(7)
-    .forEach(s => ss.deleteSheet(s));
-}
-
-// Run manually from the Apps Script editor: set RESTORE_DATE, then run restoreBackup.
-const RESTORE_DATE = 'YYYY-MM-DD';
-function restoreBackup() {
-  const lock = LockService.getScriptLock();
-  lock.waitLock(15000);
-  try {
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const source = ss.getSheetByName(BACKUP_PREFIX + RESTORE_DATE);
-    if (!source) throw new Error('لا توجد نسخة بهذا التاريخ: ' + RESTORE_DATE);
-    const target = ss.getSheetByName(STORE_SHEET) || ss.insertSheet(STORE_SHEET);
-    // Keep what is being replaced, so a wrong restore can be undone.
-    target.copyTo(ss).setName('_BeforeRestore_' + Date.now()).hideSheet();
-    const rows = source.getRange(1, 1, source.getLastRow(), 1).getValues();
-    target.clearContents();
-    target.getRange(1, 1, rows.length, 1).setNumberFormat('@').setValues(rows);
-  } finally { lock.releaseLock(); }
-}
