@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#f4f7fb" />
+  <meta name="description" content="بوابة صاحب المتجر لإدارة الطلبات والاستفسارات والمخزون" />
+  <title>بوابة المتجر | لوحة التحكم</title>
+  <link rel="stylesheet" href="css/15-store-portal.css?v=20270101" />
+  <script defer src="js/data/store-portal-config.js?v=20270101"></script>
+  <script defer src="js/store-portal.js?v=20270101-phase4"></script>
+</head>
+<body>
+  <main class="portal-wrap">
+    <section id="loginView" class="login-view" aria-labelledby="loginTitle">
+      <div class="login-brand"><span class="brand-mark">S</span><span>STORE PORTAL</span></div>
+      <div class="login-card">
+        <div class="login-icon" aria-hidden="true">▦</div>
+        <p class="eyebrow">مساحة العمل الخاصة بك</p>
+        <h1 id="loginTitle">تسجيل الدخول</h1>
+        <p class="muted">استخدم بيانات الحساب التي زوّدك بها مدير النظام.</p>
+        <form id="loginForm" class="login-form">
+          <label for="usernameInput">اسم المستخدم</label>
+          <input id="usernameInput" name="username" type="text" dir="ltr" autocomplete="username" minlength="4" maxlength="32" required placeholder="store.owner" />
+          <label for="passwordInput">كلمة المرور</label>
+          <input id="passwordInput" name="password" type="password" dir="ltr" autocomplete="current-password" minlength="1" maxlength="128" required placeholder="••••••••••" />
+          <button id="loginButton" class="primary-button" type="submit">دخول إلى المتجر</button>
+          <p id="loginStatus" class="status-line" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+      <p class="login-foot">بوابة مستقلة وآمنة لإدارة متجرك</p>
+    </section>
+
+    <section id="portalView" class="portal-view" hidden>
+      <header class="portal-header">
+        <a class="portal-brand" href="store.html"><span class="brand-mark">S</span><span><strong>بوابة المتجر</strong><small>لوحة إدارة المتجر</small></span></a>
+        <div class="header-tools"><span id="storeNameBadge" class="store-name-badge"></span><button id="refreshButton" class="quiet-button" type="button">تحديث</button><button id="logoutButton" class="logout-button" type="button">تسجيل الخروج</button></div>
+      </header>
+
+      <section class="welcome-row">
+        <div><p class="eyebrow">مساحة المتجر</p><h1 id="welcomeTitle">مرحباً بك</h1><p class="muted">يمكنك متابعة بيانات متجرك وتحديث الحالات والكميات المسموح بها.</p></div>
+        <span class="secure-label">● اتصال محمي</span>
+      </section>
+
+      <section id="summaryGrid" class="summary-grid" aria-label="ملخص المتجر"></section>
+
+      <nav class="portal-tabs" aria-label="أقسام المتجر">
+        <button class="tab-button active" type="button" data-tab="orders">الطلبات <span id="ordersTabCount">0</span></button>
+        <button class="tab-button" type="button" data-tab="inquiries">الاستفسارات <span id="inquiriesTabCount">0</span></button>
+        <button class="tab-button" type="button" data-tab="inventory">المخزون <span id="inventoryTabCount">0</span></button>
+      </nav>
+
+      <section class="panel-section" data-panel="orders">
+        <div class="section-heading"><div><h2>الطلبات</h2><p>عرض التفاصيل وتحديث حالة الطلب.</p></div><input id="ordersSearch" class="search-input" type="search" placeholder="بحث بالزبون أو الهاتف أو المنتج" aria-label="بحث في الطلبات" /></div>
+        <div id="ordersList" class="record-grid"></div>
+      </section>
+      <section class="panel-section" data-panel="inquiries" hidden>
+        <div class="section-heading"><div><h2>الاستفسارات</h2><p>متابعة العملاء الذين استفسروا عن المنتجات.</p></div><input id="inquiriesSearch" class="search-input" type="search" placeholder="بحث بالاسم أو الهاتف أو المنتج" aria-label="بحث في الاستفسارات" /></div>
+        <div id="inquiriesList" class="record-grid"></div>
+      </section>
+      <section class="panel-section" data-panel="inventory" hidden>
+        <div class="section-heading"><div><h2>المخزون</h2><p>تعديل الكمية المتوفرة لكل منتج.</p></div><input id="inventorySearch" class="search-input" type="search" placeholder="بحث باسم المنتج" aria-label="بحث في المخزون" /></div>
+        <div id="inventoryList" class="inventory-grid"></div>
+      </section>
+
+      <footer class="portal-footer"><span id="lastUpdatedText">—</span><span id="globalStatus" role="status" aria-live="polite"></span></footer>
+    </section>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

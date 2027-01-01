@@ -1027,6 +1027,43 @@
           </div>
         </form>
         <div id="storesModalList" class="stack-sm"></div>
+
+
+        <section id="storeAccountsManager" class="card-soft stack-sm" style="margin-top:10px">
+          <div class="flex-between" style="gap:10px;flex-wrap:wrap">
+            <div>
+              <strong>🔐 حسابات أصحاب المتاجر</strong>
+              <p class="muted" style="font-size:12px;margin:4px 0 0">حساب واحد لكل متجر. تُخزّن كلمات المرور بصيغة مشتقة ومملّحة على الخادم، ولا تُعرض بعد الحفظ.</p>
+            </div>
+            <button type="button" class="btn btn-sm btn-soft" data-action="store-account-refresh">تحديث القائمة</button>
+            <a class="btn btn-sm btn-soft" href="store.html" target="_blank" rel="noopener noreferrer">فتح بوابة صاحب المتجر</a>
+          </div>
+          <div id="storeAccountsStatus" class="muted" role="status" style="font-size:12px">يتطلب اتصال لوحة الإدارة بالسحابة.</div>
+          <form id="storeAccountForm" class="form-grid">
+            <input type="hidden" id="storeAccountId" />
+            <div>
+              <label class="field-label" for="storeAccountStore">المتجر</label>
+              <select id="storeAccountStore" required></select>
+            </div>
+            <div>
+              <label class="field-label" for="storeAccountUsername">اسم المستخدم</label>
+              <input id="storeAccountUsername" type="text" dir="ltr" autocomplete="username" minlength="4" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9._-]{3,31}" required placeholder="store.owner" />
+            </div>
+            <div class="col-span-full">
+              <label class="field-label" for="storeAccountPassword">كلمة المرور <span id="storeAccountPasswordHint" class="muted">(10 أحرف على الأقل)</span></label>
+              <input id="storeAccountPassword" type="password" dir="ltr" autocomplete="new-password" minlength="10" maxlength="128" required placeholder="••••••••••" />
+              <p class="muted" style="font-size:11px;margin:4px 0 0">عند تعديل حساب موجود، اترك الحقل فارغاً للاحتفاظ بكلمة المرور الحالية.</p>
+            </div>
+            <label class="flex-row" style="font-size:12px;gap:8px">
+              <input id="storeAccountActive" type="checkbox" checked style="width:auto" /> الحساب نشط
+            </label>
+            <div class="col-span-full flex-row" style="justify-content:flex-end;flex-wrap:wrap">
+              <button type="button" class="btn btn-sm btn-soft hidden" id="cancelStoreAccountEdit" data-action="store-account-cancel">إلغاء التعديل</button>
+              <button type="submit" class="btn btn-sm btn-primary" id="saveStoreAccountBtn">إنشاء الحساب</button>
+            </div>
+          </form>
+          <div id="storeAccountsList" class="stack-sm"></div>
+        </section>
       </div>
       <div class="modal-footer"><button type="button" class="btn btn-soft" data-action="close-modal" data-modal="storesModal">تم</button></div>
     </div>
@@ -1216,7 +1253,7 @@
 
   <!-- 1. البيانات الثابتة -->
   <script defer src="js/data/constants.js?v=20270102"></script>
-  <script defer src="js/data/gas-template.js?v=20270102"></script>
+  <script defer src="js/data/gas-template.js?v=6.2.0"></script>
   <script defer src="js/data/roadmap-data.js?v=20270102"></script>
 
   <!-- 2. البنية الأساسية -->
@@ -1243,6 +1280,7 @@
 
   <!-- 4. الربط والتشغيل -->
   <script defer src="js/events.js?v=20270102"></script>
+  <script defer src="js/features/store-accounts.js?v=20270101a"></script>
   <script defer src="js/main.js?v=20270102"></script>
   <script defer src="js/features/command-center.js?v=20270102"></script>
   <script defer src="js/features/workspace.js?v=20270102"></script>
