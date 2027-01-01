@@ -20,3 +20,7 @@
   .topbar [data-action="open-customers-manager"], #themeCycleBtn { grid-column: span 3; order: 4; }
   main.container { padding-bottom: 150px; }
 }
+#replyList { display: grid; gap: 8px; }
+#replyList .today-row span { white-space: pre-line; }
+.ambient-bg { display: none; }
+#todayCount:empty { display: none; }

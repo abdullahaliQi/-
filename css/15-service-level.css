@@ -1,0 +1,9 @@
+/* Reply-only and reply+follow-up levels hide stock and profit tools. */
+body:is([data-level="reply"], [data-level="followup"]) :is([data-action="open-products-manager"], .lvl-full, #lowStockAlert) { display: none !important; }
+body[data-level="reply"] :is([data-tab="leads"], [data-action="quick-jump-due-leads"], [data-action="fab-quick-lead"]) { display: none !important; }
+body[data-level="reply"] .mobile-nav { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media screen and (max-width: 640px) {
+  body:is([data-level="reply"], [data-level="followup"]) .topbar :is([data-action="open-stores-manager"], [data-action="open-customers-manager"], #themeCycleBtn) { grid-column: span 4; }
+}
+.level-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.level-bar p { margin: 0; }
