@@ -176,6 +176,7 @@ function renderFollowupQueue() {
               <strong style="font-size:13.5px">${escapeHTML(l.name || '')}</strong>
               ${hasOrderAlready ? `<span class="pill pill-success" style="margin-right:4px">📦 يوجد طلب لهذا الرقم</span>` : ''}
               <div style="font-size:12px; color:var(--text-3)">${escapeHTML(l.product || '')} • ${escapeHTML(getStoreName(l.storeId))} ${l.phone ? '• ' + escapeHTML(l.phone) : ''}</div>
+              ${l.portalStatus ? `<span class="pill pill-primary" style="display:inline-flex;margin-top:5px">حالة صاحب المتجر: ${escapeHTML(l.portalStatus)}</span>` : ''}
             </div>
             <span class="pill ${isDue ? 'pill-orange' : 'pill-neutral'}">${isDue ? `🔥 مستحق اليوم (${hrs}س)` : `منذ ${hrs}س`}</span>
           </div>
