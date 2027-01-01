@@ -6,24 +6,27 @@
   <meta name="theme-color" content="#030712" />
   <meta name="description" content="لوحة تحكم إدارة الصفحات والمبيعات — كتالوج ومخزون، عمولات تلقائية، دليل الزبائن، ومزامنة Google Sheets" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='50' font-size='52'%3E%F0%9F%92%8E%3C/text%3E%3C/svg%3E" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/icon-180.png" />
   <title>لوحة تحكم إدارة الصفحات والمبيعات — الإصدار v5.3.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/01-themes-base.css?v=20261231c" />
-  <link rel="stylesheet" href="css/02-layout-nav.css?v=20261231c" />
-  <link rel="stylesheet" href="css/03-components.css?v=20261231c" />
-  <link rel="stylesheet" href="css/04-modals-features.css?v=20261231c" />
-  <link rel="stylesheet" href="css/05-print-a11y.css?v=20261231c" />
-  <link rel="stylesheet" href="css/06-ux-refinements.css?v=20261231c" />
-  <link rel="stylesheet" href="css/07-operations.css?v=20261231c" />
-  <link rel="stylesheet" href="css/08-workspace.css?v=20261231c" />
-  <link rel="stylesheet" href="css/09-followup-desk.css?v=20261231c" />
-  <link rel="stylesheet" href="css/10-theme-consistency.css?v=20261231c" />
-  <link rel="stylesheet" href="css/11-personal-hub.css?v=20261231c" />
-  <link rel="stylesheet" href="css/12-personal-entry.css?v=20261231c" />
-  <link rel="stylesheet" href="css/13-store-profile.css?v=20270101d" />
-  <link rel="stylesheet" href="css/14-today.css?v=20270101" />
+  <link rel="stylesheet" href="css/01-themes-base.css?v=20270102" />
+  <link rel="stylesheet" href="css/02-layout-nav.css?v=20270102" />
+  <link rel="stylesheet" href="css/03-components.css?v=20270102" />
+  <link rel="stylesheet" href="css/04-modals-features.css?v=20270102" />
+  <link rel="stylesheet" href="css/05-print-a11y.css?v=20270102" />
+  <link rel="stylesheet" href="css/06-ux-refinements.css?v=20270102" />
+  <link rel="stylesheet" href="css/07-operations.css?v=20270102" />
+  <link rel="stylesheet" href="css/08-workspace.css?v=20270102" />
+  <link rel="stylesheet" href="css/09-followup-desk.css?v=20270102" />
+  <link rel="stylesheet" href="css/10-theme-consistency.css?v=20270102" />
+  <link rel="stylesheet" href="css/11-personal-hub.css?v=20270102" />
+  <link rel="stylesheet" href="css/12-personal-entry.css?v=20270102" />
+  <link rel="stylesheet" href="css/13-store-profile.css?v=20270102" />
+  <link rel="stylesheet" href="css/14-today.css?v=20270102b" />
+  <link rel="stylesheet" href="css/15-service-level.css?v=20270102" />
   <style>
     [hidden] { display: none !important; }
     #cloudSetup input:not([type="checkbox"]) {
@@ -77,11 +80,11 @@
           <select id="globalStoreSelect" aria-label="اختيار المتجر النشط"></select>
           <button type="button" class="btn btn-sm btn-primary-soft" data-action="open-stores-manager">المتاجر</button>
           <button type="button" class="btn btn-sm btn-soft" data-action="open-products-manager" title="كتالوج المنتجات والمخزون">
-            🏷️ المنتجات
+            المنتجات
             <span id="lowStockTopBadge" class="badge-count hidden" style="background:var(--danger)">0</span>
           </button>
           <button type="button" class="btn btn-sm btn-soft" data-action="open-customers-manager" title="دليل الزبائن والـ VIP والقائمة السوداء (Alt+C)">
-            👥 الزبائن
+            الزبائن
             <span id="blacklistTopBadge" class="badge-count hidden" style="background:var(--danger)">0</span>
           </button>
         </div>
@@ -92,7 +95,7 @@
         </button>
 
         <button type="button" class="btn btn-icon btn-soft" id="soundToggleBtn" data-action="toggle-sound" title="تفعيل/كتم المؤثرات الصوتية" aria-label="المؤثرات الصوتية">🔊</button>
-        <button type="button" class="btn btn-sm btn-primary-soft" id="themeCycleBtn" data-action="cycle-theme" title="تبديل السمة">🌌 فخم</button>
+        <button type="button" class="btn btn-sm btn-primary-soft" id="themeCycleBtn" data-action="cycle-theme" title="تبديل السمة">فخم</button>
       </div>
     </div>
 
@@ -109,7 +112,7 @@
         <span id="backupBannerMsg">مرّ أكثر من 3 أيام دون نسخة احتياطية محلية.</span>
       </div>
       <div class="flex-row">
-        <button type="button" class="btn btn-sm btn-success" data-action="quick-cloud-sync">☁️ مزامنة السحابة</button>
+        <button type="button" class="btn btn-sm btn-primary-soft" data-action="quick-cloud-sync">مزامنة السحابة</button>
         <button type="button" class="btn btn-sm btn-primary" data-action="export-json">تصدير JSON</button>
         <button type="button" class="btn btn-sm btn-soft" data-action="snooze-backup">تذكير لاحقاً (24س)</button>
       </div>
@@ -119,6 +122,13 @@
   <!-- Main Content -->
   <main class="container">
 
+
+    <dialog id="replyLibDialog" class="work-dialog" aria-labelledby="replyLibTitle"><div class="stack-md">
+      <h2 id="replyLibTitle">الردود</h2>
+      <label>بحث<input id="replySearch" type="search" placeholder="السعر، التوصيل، الخصم…" autocomplete="off"></label>
+      <div id="replyList" aria-live="polite"></div>
+      <div class="work-actions"><button type="button" class="btn btn-primary-soft" id="replyLibAdd">+ رد جديد</button><button type="button" class="btn btn-soft" id="replyLibClose">إغلاق</button></div>
+    </div></dialog>
 
     <dialog id="reportDialog" class="work-dialog" aria-labelledby="reportTitle"><div class="stack-md">
       <h2 id="reportTitle">العمل والتقرير</h2>
@@ -143,11 +153,13 @@
         <div class="ops-metric"><span>طلبات اليوم</span><strong id="opsToday">0</strong></div>
         <div class="ops-metric"><span>قيمة طلبات اليوم الموصلة (د.ع)</span><strong id="opsRevenue">0</strong></div>
         <button type="button" class="ops-metric" id="opsPendingBtn"><span>بانتظار التأكيد</span><strong id="opsPending">0</strong></button>
-        <button type="button" class="ops-metric" data-action="open-products-manager"><span>منتجات عند حد المخزون</span><strong id="opsStock">0</strong></button>
+        <button type="button" class="ops-metric lvl-full" data-action="open-products-manager"><span>منتجات عند حد المخزون</span><strong id="opsStock">0</strong></button>
       </div>
       <div class="ops-actions"><button type="button" class="btn btn-primary-soft" id="opsOrdersBtn">عرض الطلبات</button><button type="button" class="btn btn-soft" data-action="fab-quick-order">طلب سريع</button><button type="button" class="btn btn-soft" data-action="quick-jump-due-leads">متابعات مستحقة (<span id="opsDue">0</span>)</button><button type="button" class="btn btn-soft" data-action="export-json">نسخة احتياطية</button></div>
     </section>
-      <button type="button" class="btn btn-soft" data-action="switch-tab" data-tab="roadmap">🧭 خارطة العمل والأدلة</button>
+      <div class="level-bar"><p id="levelNote" class="work-meta" hidden></p><button type="button" class="btn btn-sm btn-soft" id="showAllSections" hidden>إظهار كل الأقسام</button></div>
+      <button type="button" class="btn btn-soft" id="installApp" hidden>تثبيت اللوحة على الجهاز</button>
+      <button type="button" class="btn btn-soft" data-action="switch-tab" data-tab="roadmap">خارطة العمل والأدلة</button>
     </section>
 
     <section id="tab-jobs" class="tab-panel stack-lg hidden personal-hub" aria-label="فرص العمل والتفاوض">
@@ -235,7 +247,7 @@
       <div class="card stack-md">
         <div class="flex-between">
           <div>
-            <h2 class="section-title">🧭 بوصلة التوازن الأسبوعي (40 ساعة)</h2>
+            <h2 class="section-title">بوصلة التوازن الأسبوعي (40 ساعة)</h2>
             <p class="section-sub">احمِ دراستك التقنية (15–20 ساعة Java / SQL / إنجليزي) من الفخ الذهبي</p>
           </div>
           <div class="flex-row">
@@ -289,7 +301,7 @@
                 <div class="flex-row">
                   <button type="button" class="btn btn-sm btn-soft" data-action="adj-hours" data-type="tech" data-delta="-0.5">-0.5</button>
                   <button type="button" class="btn btn-sm btn-primary-soft" data-action="adj-hours" data-type="tech" data-delta="0.5">+0.5</button>
-                  <button type="button" class="btn btn-sm btn-success" data-action="adj-hours" data-type="tech" data-delta="1">+1س</button>
+                  <button type="button" class="btn btn-sm btn-primary-soft" data-action="adj-hours" data-type="tech" data-delta="1">+1س</button>
                 </div>
               </div>
             </div>
@@ -301,7 +313,7 @@
       <div class="card stack-md">
         <div class="flex-between">
           <div>
-            <h2 class="section-title">📅 خارطة الـ 10 أيام والأدلة التنفيذية الشاملة</h2>
+            <h2 class="section-title">خارطة الـ 10 أيام والأدلة التنفيذية الشاملة</h2>
             <p class="section-sub">اضغط «📖 الدليل الشامل» تحت أي مهمة لرؤية الخطوات الدقيقة، المحادثات الواقعية، والقوالب الجاهزة</p>
           </div>
           <div style="text-align:end">
@@ -313,7 +325,7 @@
 
         <div class="flex-row">
           <input id="planSearch" type="search" aria-label="البحث في المهام والخطوات" placeholder="🔍 ابحث في المهام، الخطوات، المحادثات، أو القوالب..." />
-          <button type="button" class="btn btn-primary-soft" data-action="jump-next-task">⚡ المهمة التالية</button>
+          <button type="button" class="btn btn-primary-soft" data-action="jump-next-task">المهمة التالية</button>
           <button type="button" class="btn btn-primary" data-action="open-custom-task">+ مهمة مخصصة</button>
         </div>
 
@@ -339,9 +351,9 @@
         </div>
         <div class="goal-mini-bar"><div id="todayGoalFill" class="goal-mini-fill"></div></div>
         <div class="today-quick-pills">
-          <button type="button" class="btn btn-sm btn-warning-soft" data-action="quick-filter-pending">⏳ بانتظار التأكيد (<span id="todayPendingCount">0</span>)</button>
-          <button type="button" class="btn btn-sm btn-primary-soft" data-action="quick-jump-due-leads">⏰ مستحقي المتابعة (<span id="todayDueLeadsCount">0</span>)</button>
-          <button type="button" class="btn btn-sm btn-soft" data-action="open-customers-manager">👥 دليل الزبائن</button>
+          <button type="button" class="btn btn-sm btn-warning-soft" data-action="quick-filter-pending">بانتظار التأكيد (<span id="todayPendingCount">0</span>)</button>
+          <button type="button" class="btn btn-sm btn-primary-soft" data-action="quick-jump-due-leads">مستحقي المتابعة (<span id="todayDueLeadsCount">0</span>)</button>
+          <button type="button" class="btn btn-sm btn-soft" data-action="open-customers-manager">دليل الزبائن</button>
           <span class="kbd-hint" title="اختصارات لوحة المفاتيح السريعة">
             ⌨️ <kbd>Alt+1..4</kbd> تبويبات · <kbd>Alt+N</kbd> محلل · <kbd>Alt+P</kbd> منتجات · <kbd>Alt+C</kbd> زبائن
           </span>
@@ -361,14 +373,14 @@
           <span aria-hidden="true">📉</span>
           <span id="lowStockAlertMsg"></span>
         </div>
-        <button type="button" class="btn btn-sm btn-danger-soft" data-action="open-products-manager">مراجعة المخزون 🏷️</button>
+        <button type="button" class="btn btn-sm btn-danger-soft" data-action="open-products-manager">مراجعة المخزون </button>
       </div>
 
       <!-- Smart Order Parser -->
       <div class="parser-box stack-sm">
         <div class="flex-between">
           <div>
-            <h2 class="section-title">⚡ مستخرج الطلبات الذكي (60+ مدينة + المنتجات والكمية والسعر)</h2>
+            <h2 class="section-title">مستخرج الطلبات الذكي (60+ مدينة + المنتجات والكمية والسعر)</h2>
             <p class="section-sub">ألصق رسالة الزبون من ماسنجر أو واتساب لاستخراج الأرقام والمحافظة والمنتج من الكتالوج والكمية وكلفة التوصيل فوراً</p>
           </div>
           <button type="button" class="btn btn-sm btn-soft" data-action="try-parser-example">تجربة مثال</button>
@@ -376,16 +388,16 @@
         <textarea id="parserInput" rows="3" aria-label="نص رسالة الزبون للاستخراج التلقائي" placeholder="ألصق رسالة الزبون هنا (حتى لو كانت في سطر واحد):&#10;حسين كريم 07712345678 / 07809998877 الناصرية الشطرة قرب السوق ساعة ذكية Ultra"></textarea>
         <div class="flex-between">
           <span id="parserFeedback" style="font-size:12px; font-weight:700; color:var(--cyan)"></span>
-          <button type="button" class="btn btn-primary" data-action="parse-order">⚡ استخراج تلقائي</button>
+          <button type="button" class="btn btn-primary" data-action="parse-order">استخراج تلقائي</button>
         </div>
       </div>
 
       <!-- Order Registration Form + Fraud/Duplicate Detector -->
       <div class="card stack-md">
         <div class="flex-between">
-          <h2 class="section-title" id="orderFormTitle">📦 تسجيل طلب جديد</h2>
+          <h2 class="section-title" id="orderFormTitle">تسجيل طلب جديد</h2>
           <div class="flex-row">
-            <button type="button" class="btn btn-sm btn-primary-soft" data-action="open-products-manager">🏷️ كتالوج المنتجات والمخزون</button>
+            <button type="button" class="btn btn-sm btn-primary-soft" data-action="open-products-manager">كتالوج المنتجات والمخزون</button>
             <button type="button" id="cancelOrdEditBtn" class="btn btn-sm btn-soft hidden" data-action="cancel-ord-edit">إلغاء التعديل</button>
           </div>
         </div>
@@ -462,8 +474,8 @@
             <button type="button" class="btn btn-sm btn-primary" data-action="bulk-apply-status">تطبيق الحالة</button>
           </div>
           <div class="flex-row">
-            <button type="button" class="btn btn-sm btn-success" data-action="bulk-copy-manifest">📋 نسخ كشف التوصيل</button>
-            <button type="button" class="btn btn-sm btn-primary-soft" data-action="bulk-print-invoices">🖨️ طباعة الفواتير</button>
+            <button type="button" class="btn btn-sm btn-primary-soft" data-action="bulk-copy-manifest">نسخ كشف التوصيل</button>
+            <button type="button" class="btn btn-sm btn-primary-soft" data-action="bulk-print-invoices">طباعة الفواتير</button>
             <button type="button" class="btn btn-sm btn-soft" data-action="bulk-clear-selection">إلغاء التحديد</button>
           </div>
         </div>
@@ -482,7 +494,7 @@
       <div class="card stack-md">
         <div class="flex-between">
           <div>
-            <h2 class="section-title">⏳ طابور المترددين (متابعة 24 ساعة)</h2>
+            <h2 class="section-title">طابور المترددين (متابعة 24 ساعة)</h2>
             <p class="section-sub">اسحب البطاقة يميناً لتحويلها إلى طلب مؤكد فوراً، أو عدّل بيانات المتردد في أي وقت</p>
           </div>
           <button type="button" id="dueOnlyBtn" class="btn btn-sm btn-warning-soft" data-action="toggle-due-only">مطلوب مراسلتهم اليوم (<span id="dueQueueCount">0</span>)</button>
@@ -515,7 +527,7 @@
       <div class="card stack-md">
         <div class="flex-between">
           <div>
-            <h2 class="section-title">🛡️ دليل الرد على الاعتراضات الـ 6 الجاهزة للنسخ</h2>
+            <h2 class="section-title">دليل الرد على الاعتراضات الـ 6 الجاهزة للنسخ</h2>
             <p class="section-sub">اضغط «نسخ» لإغلاق أشهر 6 اعتراضات للزبائن في أقل من 5 ثوانٍ</p>
           </div>
           <button type="button" class="btn btn-sm btn-primary-soft" data-action="open-reply-modal">+ إضافة رد مخصص</button>
@@ -527,11 +539,11 @@
       <div class="card stack-md">
         <div class="flex-between">
           <div>
-            <h2 class="section-title">🎯 رادار الصفحات والعملاء (B2B CRM) + نص مكالمة الـ 60 ثانية</h2>
+            <h2 class="section-title">رادار الصفحات والعملاء (B2B CRM) + نص مكالمة الـ 60 ثانية</h2>
             <p class="section-sub">تتبع الصفحات المستهدفة (<strong id="prosGoalText" style="color:var(--cyan)">0 / 30</strong>) وولّد رسائل العرض والمتابعة</p>
           </div>
           <div class="flex-row">
-            <button type="button" class="btn btn-sm btn-primary" data-action="open-call-script">🎙️ نص مكالمة الـ 60 ثانية</button>
+            <button type="button" class="btn btn-sm btn-primary" data-action="open-call-script">نص مكالمة الـ 60 ثانية</button>
             <input id="profileNameInput" type="text" aria-label="اسمك في رسائل العرض" style="width:120px; padding:6px 10px" placeholder="اسمك" title="اسمك في رسائل العرض" />
           </div>
         </div>
@@ -570,7 +582,7 @@
       <div class="card stack-md">
         <div class="flex-between">
           <div>
-            <h2 class="section-title">💻 المحفظة المالية وتوحيد العملات (IQD ↔ USD)</h2>
+            <h2 class="section-title">المحفظة المالية وتوحيد العملات (IQD ↔ USD)</h2>
             <p class="section-sub">تحويل تلقائي للدينار إلى الدولار داخل حلقة هدف اللابتوب ($400)</p>
           </div>
           <div class="flex-row" style="background:var(--surface-2); padding:5px 10px; border-radius:10px; border:1px solid var(--border); font-size:12px; font-weight:700">
@@ -599,7 +611,7 @@
               <div style="font-size:12px; color:#34d399; font-weight:700" id="laptopRemainingText">متبقي للوصول للهدف: $400.0</div>
             </div>
           </div>
-          <button type="button" class="btn btn-sm" style="background:rgba(255,255,255,0.18); color:#fff; border-color:rgba(255,255,255,0.3)" data-action="open-goal-modal">تعديل الهدف: <span id="laptopGoalBtnText">$400</span> ✏️</button>
+          <button type="button" class="btn btn-sm" style="background:rgba(255,255,255,0.18); color:#fff; border-color:rgba(255,255,255,0.3)" data-action="open-goal-modal">تعديل الهدف: <span id="laptopGoalBtnText">$400</span> </button>
         </div>
 
         <div class="grid-3">
@@ -617,7 +629,7 @@
           <div><label class="field-label" for="incDate">التاريخ</label><input id="incDate" type="date" required /></div>
           <div class="span-2"><label class="field-label" for="incNote">ملاحظة</label><input id="incNote" type="text" placeholder="تفاصيل الدفعة..." /></div>
           <div class="flex-row" style="align-items:flex-end">
-            <button type="submit" id="saveIncBtn" class="btn btn-success" style="flex:1">+ تسجيل دخل</button>
+            <button type="submit" id="saveIncBtn" class="btn btn-primary-soft" style="flex:1">+ تسجيل دخل</button>
             <button type="button" id="cancelIncBtn" class="btn btn-soft hidden" data-action="cancel-inc-edit">إلغاء</button>
           </div>
         </form>
@@ -629,22 +641,22 @@
       <div class="card stack-md">
         <div class="flex-between">
           <div>
-            <h2 class="section-title">🤝 حاسبة العمولات والرواتب التلقائية (حسب المتجر)</h2>
+            <h2 class="section-title">حاسبة العمولات والرواتب التلقائية (حسب المتجر)</h2>
             <p class="section-sub">تحتسب تلقائياً راتبك الثابت + عمولتك عن كل طلب بحالة «تم التوصيل» مع إمكانية الترحيل المباشر للمحفظة</p>
           </div>
           <div class="flex-row">
             <select id="commMonthFilter" aria-label="تصفية العمولات حسب الشهر" style="width:auto; padding:6px 10px; font-size:12px; font-weight:700"></select>
-            <button type="button" class="btn btn-sm btn-primary-soft" data-action="open-stores-manager">ضبط العمولات ⚙️</button>
+            <button type="button" class="btn btn-sm btn-primary-soft" data-action="open-stores-manager">ضبط العمولات </button>
           </div>
         </div>
         <div id="commissionsGrid" class="grid-2"></div>
       </div>
 
       <!-- True Net Profit & Product Profitability (COGS) -->
-      <div class="card stack-md">
+      <div class="card stack-md lvl-full">
         <div class="flex-between">
           <div>
-            <h2 class="section-title">📊 صافي الربح الحقيقي وربحية المنتجات (COGS)</h2>
+            <h2 class="section-title">صافي الربح الحقيقي وربحية المنتجات (COGS)</h2>
             <p class="section-sub">يحسب مبيعات المنتجات الواصلة − تكلفة الجملة من الكتالوج − المصروفات والإعلانات (يتبع فلتر المتجر النشط)</p>
           </div>
           <div class="flex-row">
@@ -684,10 +696,10 @@
       </div>
 
       <!-- Expenses & Ads Log -->
-      <div class="card stack-md">
+      <div class="card stack-md lvl-full">
         <div class="flex-between">
           <div>
-            <h2 class="section-title">💸 سجل المصروفات وتمويل الإعلانات</h2>
+            <h2 class="section-title">سجل المصروفات وتمويل الإعلانات</h2>
             <p class="section-sub">سجّل تمويل الإعلانات، التغليف، البضاعة، أو أي مصروفات تشغيلية لاحتساب صافي ربحك الحقيقي بدقة</p>
           </div>
           <span id="expensesTotalBadge" class="pill pill-danger">إجمالي الشهر: 0 د.ع</span>
@@ -728,12 +740,12 @@
       <div class="card stack-md">
         <div class="flex-between">
           <div>
-            <h2 class="section-title">📈 التحليلات البيانية ونتائج المحافظات (GROUP BY)</h2>
+            <h2 class="section-title">التحليلات البيانية ونتائج المحافظات (GROUP BY)</h2>
             <p class="section-sub">منحنى المبيعات اليومية + أعلى محافظة مبيعاً وأعلى محافظة في نسبة الراجع</p>
           </div>
           <div class="flex-row">
-            <button type="button" class="btn btn-success" data-action="export-csv">📥 تصدير CSV</button>
-            <button type="button" class="btn btn-primary-soft" data-action="copy-weekly-report">📋 نسخ التقرير الأسبوعي</button>
+            <button type="button" class="btn btn-primary-soft" data-action="export-csv">تصدير CSV</button>
+            <button type="button" class="btn btn-primary-soft" data-action="copy-weekly-report">نسخ التقرير الأسبوعي</button>
           </div>
         </div>
 
@@ -766,10 +778,10 @@
       <div class="card stack-md" style="border:1.5px solid var(--border-strong)">
         <div class="flex-between">
           <div>
-            <h2 class="section-title">☁️ المزامنة السحابية التنفيذية مع Google Sheets (v5.0)</h2>
+            <h2 class="section-title">المزامنة السحابية التنفيذية مع Google Sheets (v5.0)</h2>
             <p class="section-sub" id="cloudSyncStatusText" role="status" aria-live="polite">الحالة: غير مرتبط بعد — ينشئ ورقة «الملخص_التنفيذي» بالمعادلات الحية وتلوين الحالات تلقائياً</p>
           </div>
-          <button type="button" class="btn btn-sm btn-primary" data-action="open-gas-modal">📜 كود Google Apps Script v5.0</button>
+          <button type="button" class="btn btn-sm btn-primary" data-action="open-gas-modal">كود Google Apps Script v5.0</button>
         </div>
 
         <div class="alert-box alert-info">
@@ -805,10 +817,10 @@
         </div>
 
         <div class="flex-row">
-          <button type="button" class="btn btn-success" data-action="cloud-sync-two-way">🔄 مزامنة ذكية ثنائية (Smart Merge)</button>
-          <button type="button" class="btn btn-primary-soft" data-action="cloud-push">⬆️ رفع (Push)</button>
-          <button type="button" class="btn btn-soft" data-action="cloud-pull">⬇️ سحب (Pull)</button>
-          <button type="button" class="btn btn-soft" id="cloudSettings">⚙️ تغيير إعدادات الربط</button>
+          <button type="button" class="btn btn-primary-soft" data-action="cloud-sync-two-way">مزامنة ذكية ثنائية (Smart Merge)</button>
+          <button type="button" class="btn btn-primary-soft" data-action="cloud-push">رفع (Push)</button>
+          <button type="button" class="btn btn-soft" data-action="cloud-pull">سحب (Pull)</button>
+          <button type="button" class="btn btn-soft" id="cloudSettings">تغيير إعدادات الربط</button>
           <a id="openSheetDirectBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-soft hidden">📊 فتح الجدول ↗</a>
         </div>
 
@@ -841,10 +853,10 @@
   <!-- Floating Action Button (FAB) -->
   <div class="fab-wrap">
     <div id="fabMenu" class="fab-menu hidden">
-      <button type="button" class="btn btn-sm btn-primary" data-action="fab-quick-order">⚡ لصق طلب ذكي</button>
-      <button type="button" class="btn btn-sm btn-primary-soft" data-action="open-products-manager">🏷️ كتالوج المنتجات</button>
-      <button type="button" class="btn btn-sm btn-orange" data-action="fab-quick-lead">⏳ إضافة متردد 24س</button>
-      <button type="button" class="btn btn-sm btn-success" data-action="quick-cloud-sync">☁️ مزامنة السحابة</button>
+      <button type="button" class="btn btn-sm btn-primary" data-action="fab-quick-order">لصق طلب ذكي</button>
+      <button type="button" class="btn btn-sm btn-primary-soft" data-action="open-products-manager">كتالوج المنتجات</button>
+      <button type="button" class="btn btn-sm btn-orange" data-action="fab-quick-lead">إضافة متردد 24س</button>
+      <button type="button" class="btn btn-sm btn-primary-soft" data-action="quick-cloud-sync">مزامنة السحابة</button>
     </div>
     <button type="button" class="fab-btn" data-action="toggle-fab" aria-label="إجراءات سريعة">+</button>
   </div>
@@ -863,7 +875,7 @@
       </div>
       <div id="guideBody" class="modal-body stack-md"></div>
       <div class="modal-footer">
-        <button type="button" id="guideDoneBtn" class="btn btn-success" style="flex:1"></button>
+        <button type="button" id="guideDoneBtn" class="btn btn-primary-soft" style="flex:1"></button>
         <button type="button" class="btn btn-soft" data-action="close-modal" data-modal="guideModal">إغلاق</button>
       </div>
     </div>
@@ -873,7 +885,7 @@
   <div id="gasModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gasModalTitle">
     <div class="modal-dialog">
       <div class="modal-header">
-        <h3 id="gasModalTitle">📜 كود Google Apps Script v5.0 (الملخص التنفيذي + المنتجات + المصروفات)</h3>
+        <h3 id="gasModalTitle">كود Google Apps Script v5.0 (الملخص التنفيذي + المنتجات + المصروفات)</h3>
         <button type="button" class="btn btn-sm btn-soft" data-action="close-modal" data-modal="gasModal" aria-label="إغلاق">✕</button>
       </div>
       <div class="modal-body stack-md">
@@ -886,13 +898,13 @@
         <div class="template-block">
           <div class="template-head">
             <span>Code.gs v5.0 (Executive Summary + Conditional Formatting + LockService)</span>
-            <button type="button" class="btn btn-sm btn-primary" data-action="copy-gas-code">نسخ الكود 📋</button>
+            <button type="button" class="btn btn-sm btn-primary" data-action="copy-gas-code">نسخ الكود </button>
           </div>
           <pre id="gasCodePre" class="code-pre"></pre>
         </div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-primary" data-action="copy-gas-code">نسخ الكود 📋</button>
+        <button type="button" class="btn btn-primary" data-action="copy-gas-code">نسخ الكود </button>
         <button type="button" class="btn btn-soft" data-action="close-modal" data-modal="gasModal">إغلاق</button>
       </div>
     </div>
@@ -902,12 +914,12 @@
   <div id="callScriptModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="callScriptTitle">
     <div class="modal-dialog">
       <div class="modal-header">
-        <h3 id="callScriptTitle">🎙️ نص مكالمة الـ 60 ثانية لإقناع أصحاب الصفحات</h3>
+        <h3 id="callScriptTitle">نص مكالمة الـ 60 ثانية لإقناع أصحاب الصفحات</h3>
         <button type="button" class="btn btn-sm btn-soft" data-action="close-modal" data-modal="callScriptModal" aria-label="إغلاق">✕</button>
       </div>
       <div class="modal-body stack-md">
         <div class="template-block">
-          <div class="template-head"><span>النص الجاهز (يُخصّص باسمك تلقائياً)</span><button type="button" class="btn btn-sm btn-primary" data-action="copy-call-script">نسخ النص 📋</button></div>
+          <div class="template-head"><span>النص الجاهز (يُخصّص باسمك تلقائياً)</span><button type="button" class="btn btn-sm btn-primary" data-action="copy-call-script">نسخ النص </button></div>
           <pre id="callScriptPre" class="template-pre"></pre>
         </div>
       </div>
@@ -960,7 +972,8 @@
       <form id="replyForm" class="modal-body stack-sm">
         <input type="hidden" id="editReplyId" />
         <div><label class="field-label" for="repTitle">عنوان الرد</label><input id="repTitle" type="text" required /></div>
-        <div><label class="field-label" for="repText">نص الرد</label><textarea id="repText" rows="4" required></textarea></div>
+        <div><label class="field-label" for="repStore">المتجر</label><select id="repStore"></select></div>
+        <div><label class="field-label" for="repText">نص الرد (يمكن استخدام {المتجر} و{توصيل_داخل} و{توصيل_خارج})</label><textarea id="repText" rows="4" required></textarea></div>
       </form>
       <div class="modal-footer">
         <button type="button" class="btn btn-soft" data-action="close-modal" data-modal="replyModal">إلغاء</button>
@@ -973,7 +986,7 @@
   <div id="storesModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="storesModalTitle">
     <div class="modal-dialog">
       <div class="modal-header">
-        <h3 id="storesModalTitle">🏪 إدارة المتاجر، التوصيل والعمولات</h3>
+        <h3 id="storesModalTitle">إدارة المتاجر، التوصيل والعمولات</h3>
         <button type="button" class="btn btn-sm btn-soft" data-action="close-modal" data-modal="storesModal" aria-label="إغلاق">✕</button>
       </div>
       <div class="modal-body stack-md">
@@ -1055,7 +1068,7 @@
   <div id="productsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="productsModalTitle">
     <div class="modal-dialog">
       <div class="modal-header">
-        <h3 id="productsModalTitle">🏷️ كتالوج المنتجات والمخزون</h3>
+        <h3 id="productsModalTitle">كتالوج المنتجات والمخزون</h3>
         <button type="button" class="btn btn-sm btn-soft" data-action="close-modal" data-modal="productsModal" aria-label="إغلاق">✕</button>
       </div>
       <div class="modal-body stack-md">
@@ -1077,7 +1090,7 @@
           <strong style="font-size:13px">قائمة المنتجات (<span id="productsCountText">0</span>)</strong>
           <div class="flex-row">
             <select id="prodFilterStore" aria-label="تصفية المنتجات حسب المتجر" style="width:auto; padding:5px 10px; font-size:12px"></select>
-            <button type="button" class="btn btn-sm btn-success" data-action="export-products-csv">📥 CSV</button>
+            <button type="button" class="btn btn-sm btn-primary-soft" data-action="export-products-csv">CSV</button>
           </div>
         </div>
         <div id="productsModalList" class="stack-sm"></div>
@@ -1090,21 +1103,21 @@
   <div id="invoiceModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="invoiceModalTitle">
     <div class="modal-dialog">
       <div class="modal-header">
-        <h3 id="invoiceModalTitle">🖨️ معاينة وطباعة الفواتير (<span id="invoiceCountLabel">1</span>)</h3>
+        <h3 id="invoiceModalTitle">معاينة وطباعة الفواتير (<span id="invoiceCountLabel">1</span>)</h3>
         <button type="button" class="btn btn-sm btn-soft" data-action="close-modal" data-modal="invoiceModal" aria-label="إغلاق">✕</button>
       </div>
       <div class="modal-body stack-md">
         <div class="flex-between">
           <div class="sub-tabs">
-            <button type="button" class="sub-tab-btn active" id="invModeA4Btn" data-action="set-invoice-mode" data-mode="a4">📄 قياسي (A4)</button>
-            <button type="button" class="sub-tab-btn" id="invModeThermalBtn" data-action="set-invoice-mode" data-mode="thermal">🧾 وصل حراري (80mm)</button>
+            <button type="button" class="sub-tab-btn active" id="invModeA4Btn" data-action="set-invoice-mode" data-mode="a4">قياسي (A4)</button>
+            <button type="button" class="sub-tab-btn" id="invModeThermalBtn" data-action="set-invoice-mode" data-mode="thermal">وصل حراري (80mm)</button>
           </div>
-          <button type="button" class="btn btn-primary" data-action="trigger-print-invoices">🖨️ طباعة / حفظ PDF</button>
+          <button type="button" class="btn btn-primary" data-action="trigger-print-invoices">طباعة / حفظ PDF</button>
         </div>
         <div id="invoicePreviewBody"></div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-primary" data-action="trigger-print-invoices">🖨️ طباعة الآن</button>
+        <button type="button" class="btn btn-primary" data-action="trigger-print-invoices">طباعة الآن</button>
         <button type="button" class="btn btn-soft" data-action="close-modal" data-modal="invoiceModal">إغلاق</button>
       </div>
     </div>
@@ -1114,7 +1127,7 @@
   <div id="customersModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="customersModalTitle">
     <div class="modal-dialog">
       <div class="modal-header">
-        <h3 id="customersModalTitle">👥 دليل الزبائن التلقائي (VIP & القائمة السوداء)</h3>
+        <h3 id="customersModalTitle">دليل الزبائن التلقائي (VIP & القائمة السوداء)</h3>
         <button type="button" class="btn btn-sm btn-soft" data-action="close-modal" data-modal="customersModal" aria-label="إغلاق">✕</button>
       </div>
       <div class="modal-body stack-md">
@@ -1129,7 +1142,7 @@
           <div id="crmFilterStrip" class="chip-strip"></div>
           <div class="flex-row">
             <input id="crmSearch" type="search" aria-label="البحث في دليل الزبائن" placeholder="🔍 بحث بالاسم، الرقم، المحافظة..." />
-            <button type="button" class="btn btn-sm btn-success" data-action="export-customers-csv">📥 CSV</button>
+            <button type="button" class="btn btn-sm btn-primary-soft" data-action="export-customers-csv">CSV</button>
           </div>
         </div>
 
@@ -1158,7 +1171,7 @@
           </div>
           <div class="col-span-full flex-row" style="justify-content:flex-end">
             <button type="button" class="btn btn-sm btn-soft" data-action="cancel-crm-meta">إلغاء</button>
-            <button type="submit" class="btn btn-sm btn-primary">💾 حفظ الحالة</button>
+            <button type="submit" class="btn btn-sm btn-primary">حفظ الحالة</button>
           </div>
         </form>
 
@@ -1202,36 +1215,39 @@
   <div id="personalSaving" style="position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,.65);text-align:center;padding:20vh 20px;color:white" hidden>جارٍ الحفظ الشخصي…</div>
 
   <!-- 1. البيانات الثابتة -->
-  <script defer src="js/data/constants.js?v=5.1.0"></script>
-  <script defer src="js/data/gas-template.js?v=6.0.1"></script>
-  <script defer src="js/data/roadmap-data.js?v=5.1.0"></script>
+  <script defer src="js/data/constants.js?v=20270102"></script>
+  <script defer src="js/data/gas-template.js?v=20270102"></script>
+  <script defer src="js/data/roadmap-data.js?v=20270102"></script>
 
   <!-- 2. البنية الأساسية -->
-  <script defer src="js/core/effects.js?v=5.7.0"></script>
-  <script defer src="js/core/utils.js?v=20261231"></script>
-  <script defer src="js/core/state.js?v=20270101b"></script>
-  <script defer src="js/core/sync-timers.js?v=6.0.0"></script>
-  <script defer src="js/core/cloud-first.js?v=20270101b"></script>
+  <script defer src="js/core/effects.js?v=20270102"></script>
+  <script defer src="js/core/utils.js?v=20270102"></script>
+  <script defer src="js/core/state.js?v=20270102"></script>
+  <script defer src="js/core/sync-timers.js?v=20270102"></script>
+  <script defer src="js/core/cloud-first.js?v=20270102"></script>
 
   <!-- 3. الميزات -->
-  <script defer src="js/features/store-profile.js?v=20270101c"></script>
-  <script defer src="js/features/store-report.js?v=20270101"></script>
-  <script defer src="js/features/today.js?v=20270101"></script>
-  <script defer src="js/features/navigation.js?v=20270101"></script>
-  <script defer src="js/features/roadmap.js?v=20261231b"></script>
-  <script defer src="js/features/orders.js?v=20261231b"></script>
-  <script defer src="js/features/leads.js?v=20261231b"></script>
-  <script defer src="js/features/wallet.js?v=20270101"></script>
-  <script defer src="js/features/catalog-invoices.js?v=20261231b"></script>
-  <script defer src="js/features/crm-profit.js?v=20261231b"></script>
+  <script defer src="js/features/store-profile.js?v=20270102"></script>
+  <script defer src="js/features/store-report.js?v=20270102"></script>
+  <script defer src="js/features/today.js?v=20270102"></script>
+  <script defer src="js/features/reply-library.js?v=20270102"></script>
+  <script defer src="js/features/service-level.js?v=20270102"></script>
+  <script defer src="js/features/pwa.js?v=20270102"></script>
+  <script defer src="js/features/navigation.js?v=20270102"></script>
+  <script defer src="js/features/roadmap.js?v=20270102"></script>
+  <script defer src="js/features/orders.js?v=20270102"></script>
+  <script defer src="js/features/leads.js?v=20270102"></script>
+  <script defer src="js/features/wallet.js?v=20270102"></script>
+  <script defer src="js/features/catalog-invoices.js?v=20270102"></script>
+  <script defer src="js/features/crm-profit.js?v=20270102"></script>
 
   <!-- 4. الربط والتشغيل -->
-  <script defer src="js/events.js?v=20270101"></script>
-  <script defer src="js/main.js?v=5.1.0"></script>
-  <script defer src="js/features/command-center.js?v=20270101"></script>
-  <script defer src="js/features/workspace.js?v=20261231b"></script>
-  <script defer src="js/features/followup-desk.js?v=20261231b"></script>
-  <script defer src="js/features/job-opportunities.js?v=20261231b"></script>
-  <script defer src="js/features/personal-entry.js?v=20261231b"></script>
+  <script defer src="js/events.js?v=20270102"></script>
+  <script defer src="js/main.js?v=20270102"></script>
+  <script defer src="js/features/command-center.js?v=20270102"></script>
+  <script defer src="js/features/workspace.js?v=20270102"></script>
+  <script defer src="js/features/followup-desk.js?v=20270102"></script>
+  <script defer src="js/features/job-opportunities.js?v=20270102"></script>
+  <script defer src="js/features/personal-entry.js?v=20270102"></script>
 </body>
 </html>
