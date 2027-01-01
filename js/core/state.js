@@ -251,7 +251,7 @@ function smartMergeState(remoteRaw) {
   const remote = migrateState(remoteRaw);
   let added = 0, updated = 0;
 
-  ['stores', 'products', 'orders', 'prospects', 'followUps', 'replies', 'finances', 'expenses'].forEach(key => {
+  ['stores', 'products', 'orders', 'prospects', 'followUps', 'replies', 'finances', 'expenses', 'workLog'].forEach(key => {
     const rawHasArray = Array.isArray(remoteRaw[key]) && remoteRaw[key].length > 0;
     const legacyFin = key === 'finances' && Array.isArray(remoteRaw.incomes) && remoteRaw.incomes.length > 0;
     const legacyFol = key === 'followUps' && Array.isArray(remoteRaw.followupQueue) && remoteRaw.followupQueue.length > 0;
@@ -337,7 +337,7 @@ function buildSanitizedSyncPayload() {
 }
 
 let state = migrateState();
-let activeTab = 'workspace';
+let activeTab = 'today';
 let activeDayFilter = 'all';
 let activeOrdFilter = 'الكل';
 let activeOrdMonth = 'all';

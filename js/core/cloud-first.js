@@ -113,6 +113,7 @@ async function reloadBusiness(silent = false) {
         businessConflict = false;
         cloudStatus('تم تحميل بيانات السحابة', 'connected');
         renderAll();
+        document.dispatchEvent(new CustomEvent('dashboard:rendered'));
         return true;
     }
     catch (e) {
@@ -156,7 +157,24 @@ window.addEventListener('online', () => { if (cloudReady && businessDirty && !bu
 // Retry transient failures, never overwrite a conflicting revision.
 setInterval(() => { if (cloudReady && businessDirty && !businessBusy && !businessConflict && navigator.onLine)
     saveBusinessNow(true); }, 30000);
-async function startCloud() {
+// Set before a reload when the user wants the connection form instead of auto-connect.
+const CLOUD_SHOW_SETUP_KEY = 'dashboard_cloud_show_setup';
+function openCloudSetup(question) {
+    if (!confirm(question))
+        return;
+    try { sessionStorage.setItem(CLOUD_SHOW_SETUP_KEY, '1'); } catch { }
+    location.reload();
+}
+function shouldAutoConnect(cfg) {
+    try {
+        if (sessionStorage.getItem(CLOUD_SHOW_SETUP_KEY)) {
+            sessionStorage.removeItem(CLOUD_SHOW_SETUP_KEY);
+            return false;
+        }
+    } catch { }
+    return !!(cfg.business?.url && cfg.business?.secret && cfg.personal?.url && cfg.personal?.secret);
+}
+async function startCloud({ auto = false } = {}) {
     const button = cloudEl('cloudConnect'), message = cloudEl('cloudSetupMessage');
     const business = { url: cloudEl('businessUrl').value.trim(), secret: cloudEl('businessKey').value.trim(), sheetLink: state.sheetConfig?.sheetLink || connectionConfig().business?.sheetLink || '', autoSync: true };
     const personal = { url: cloudEl('personalUrl').value.trim(), secret: cloudEl('personalKey').value.trim() };
@@ -165,9 +183,12 @@ async function startCloud() {
         return;
     }
     button.disabled = true;
-    message.textContent = 'جارٍ قراءة الملفين…';
+    message.textContent = auto ? 'جارٍ الاتصال التلقائي…' : 'جارٍ قراءة الملفين…';
     try {
         const [b, p] = await Promise.all([cloudRequest(business), cloudRequest(personal)]);
+        // Initialising an empty cloud file is only done on an explicit click.
+        if (auto && (b.state === null || p.state === null))
+            throw Error('أحد الملفين فارغ؛ راجع الإعدادات ثم اضغط «اتصال وتحميل»');
         const importLegacy = cloudEl('cloudImportLegacy').checked;
         const legacyBusiness = state, legacyTasks = workspaceCloud.snapshot(), legacyRecords = followupCloud.snapshot(), legacyJobs = jobsCloud.snapshot();
         let bs = b.state, ps = p.state;
@@ -212,6 +233,7 @@ async function startCloud() {
         cloudEl('cloudSetup').hidden = true;
         cloudStatus('محفوظ في السحابة', 'connected');
         renderAll();
+        document.dispatchEvent(new CustomEvent('dashboard:rendered'));
     }
     catch (e) {
         message.textContent = 'تعذر الاتصال: ' + e.message + ' — لم تُستبدل البيانات السحابية الموجودة.';
@@ -226,12 +248,15 @@ document.addEventListener('DOMContentLoaded', () => {
     cloudEl('businessKey').value = cfg.business?.secret || legacy.secret || '';
     cloudEl('personalUrl').value = cfg.personal?.url || '';
     cloudEl('personalKey').value = cfg.personal?.secret || '';
-    cloudEl('cloudConnect').addEventListener('click', startCloud);
-    cloudEl('cloudReload').addEventListener('click', () => { if (confirm('إعادة تحميل بيانات السحابة؟ تأكد من حفظ أو تصدير التغييرات المعلقة.'))
-        location.reload(); });
+    cloudEl('cloudConnect').addEventListener('click', () => startCloud());
+    cloudEl('cloudReload').addEventListener('click', () => openCloudSetup('إعادة تحميل الصفحة وفتح شاشة الربط؟ تأكد من حفظ أو تصدير التغييرات المعلقة.'));
+    cloudEl('cloudSettings').addEventListener('click', () => openCloudSetup('تغيير إعدادات الربط؟ سيعاد تحميل الصفحة.'));
     ['gasUrlInput', 'gasSecretInput', 'gasAutoSyncCheck'].forEach(id => { const e = cloudEl(id); if (e)
         e.disabled = true; });
     cloudEl('cloudSetup').hidden = false;
+    // Deferred so every feature module finishes its own start-up first.
+    if (shouldAutoConnect(cfg))
+        setTimeout(() => startCloud({ auto: true }), 0);
 });
 
 // Reporting is best effort; it must never block or invalidate a saved snapshot.
