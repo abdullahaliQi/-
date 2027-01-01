@@ -607,6 +607,7 @@ document.addEventListener('click', e => {
         document.getElementById('stSalaryCurr').value = s.salaryCurrency || 'USD';
         document.getElementById('stCommPerOrder').value = s.commPerOrder || 0;
         document.getElementById('stCommPct').value = s.commPct || 0;
+        fillStoreProfile(s);
         document.getElementById('saveStoreBtn').textContent = 'تحديث المتجر';
         document.getElementById('cancelStoreEditBtn').classList.remove('hidden');
       }
@@ -933,9 +934,10 @@ document.getElementById('storeForm')?.addEventListener('submit', e => {
     salaryCurrency: document.getElementById('stSalaryCurr').value || 'USD',
     commPerOrder: Math.max(0, parseFloat(document.getElementById('stCommPerOrder').value) || 0),
     commPct: Math.max(0, parseFloat(document.getElementById('stCommPct').value) || 0),
+    ...readStoreProfile(),
     updatedAt: Date.now(), deleted: false
   };
-  if (editId) { const idx = state.stores.findIndex(x => x.id === editId); if (idx !== -1) state.stores[idx] = obj; }
+  if (editId) { const idx = state.stores.findIndex(x => x.id === editId); if (idx !== -1) state.stores[idx] = { ...state.stores[idx], ...obj }; }
   else state.stores.push(obj);
   e.target.reset(); document.getElementById('editStoreId').value = ''; document.getElementById('saveStoreBtn').textContent = '+ حفظ المتجر'; document.getElementById('cancelStoreEditBtn').classList.add('hidden');
   saveState(); runDeferredRenderAll(); renderStoresModalList(); showToast('تم حفظ المتجر وقواعد العمولة');
