@@ -182,7 +182,7 @@ function renderFollowupQueue() {
           <div class="flex-row">
             <button type="button" class="btn btn-sm btn-primary-soft" data-action="copy-lead-msg" data-id="${escapeHTML(l.id)}">نسخ المتابعة</button>
             ${wa ? `<a href="${escapeHTML(wa)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-success">واتساب 📲</a>` : ''}
-            <button type="button" class="btn btn-sm btn-primary" data-action="lead-to-order" data-id="${escapeHTML(l.id)}">تحويل لطلب ✅</button>
+            <button type="button" class="btn btn-sm btn-primary" data-action="lead-to-order" data-id="${escapeHTML(l.id)}">تحويل لطلب </button>
             <button type="button" class="btn btn-sm btn-soft" data-action="edit-lead" data-id="${escapeHTML(l.id)}">تعديل</button>
             <button type="button" class="btn btn-sm btn-danger-soft" data-action="del-lead" data-id="${escapeHTML(l.id)}">حذف</button>
           </div>
@@ -194,7 +194,7 @@ function renderFollowupQueue() {
 }
 
 function renderObjections() {
-  const list = activeItems(state.replies);
+  const list = activeItems(state.replies).filter(r => replyVisibleFor(r, state.activeStoreId));
   const gridEl = document.getElementById('objectionsGrid');
   if (!gridEl) return;
 
@@ -207,7 +207,7 @@ function renderObjections() {
         <div style="font-size:12.5px; color:var(--text-2); white-space:pre-line">${escapeHTML(r.text || '')}</div>
       </div>
       <div class="flex-row">
-        <button type="button" class="btn btn-sm btn-primary" style="flex:1" data-action="copy-reply" data-id="${escapeHTML(r.id)}">نسخ الرد 📋</button>
+        <button type="button" class="btn btn-sm btn-primary" style="flex:1" data-action="copy-reply" data-id="${escapeHTML(r.id)}">نسخ الرد </button>
         <button type="button" class="btn btn-sm btn-soft" data-action="edit-reply" data-id="${escapeHTML(r.id)}">تعديل</button>
         <button type="button" class="btn btn-sm btn-danger-soft" data-action="del-reply" data-id="${escapeHTML(r.id)}">حذف</button>
       </div>
@@ -263,7 +263,7 @@ function renderProspects() {
         <p class="empty-state-title">ابدأ ببناء قائمة صفحات B2B المستهدفة</p>
         <p class="empty-state-sub">أضف أول صفحة من النموذج بالأعلى لتوليد رسائل عرض احترافية ومتابعة الـ 48 ساعة.</p>
         <div class="empty-state-actions">
-          <button type="button" class="btn btn-sm btn-primary-soft" data-action="open-call-script">📞 سكربت التواصل</button>
+          <button type="button" class="btn btn-sm btn-primary-soft" data-action="open-call-script">سكربت التواصل</button>
         </div>
       </div>`;
 
@@ -277,7 +277,7 @@ function renderProspects() {
         </div>
         <div style="font-size:12px; background:var(--danger-soft); color:var(--danger); padding:7px 10px; border-radius:9px"><strong>المشكلة:</strong> ${escapeHTML(p.issue || '')}</div>
         <div class="flex-row">
-          <button type="button" class="btn btn-sm btn-success" style="flex:1" data-action="open-pitch" data-id="${escapeHTML(p.id)}">📲 مولّد الرسائل وواتساب</button>
+          <button type="button" class="btn btn-sm btn-success" style="flex:1" data-action="open-pitch" data-id="${escapeHTML(p.id)}">مولّد الرسائل وواتساب</button>
           <button type="button" class="btn btn-sm btn-soft" data-action="edit-pros" data-id="${escapeHTML(p.id)}">تعديل</button>
           <button type="button" class="btn btn-sm btn-danger-soft" data-action="del-pros" data-id="${escapeHTML(p.id)}">حذف</button>
         </div>

@@ -272,7 +272,7 @@ function renderRoadmap() {
               ${g.deliverable ? `<p class="task-preview-line">🎯 ${escapeHTML(g.deliverable)}</p>` : ''}
               <div class="flex-between">
                 <div class="flex-row">
-                  <button type="button" class="btn btn-sm btn-primary" data-action="open-guide" data-day="${day.id}" data-id="${safeId}">📖 الدليل الشامل${hasExtras ? ` (${hasExtras} قوالب)` : ''}</button>
+                  <button type="button" class="btn btn-sm btn-primary" data-action="open-guide" data-day="${day.id}" data-id="${safeId}">الدليل الشامل${hasExtras ? ` (${hasExtras} قوالب)` : ''}</button>
                   <div class="timer-box">
                     <span id="timer-${safeId}" class="timer-digits">${formatMs(remMs)}</span>
                     <button type="button" id="timer-btn-${safeId}" class="btn btn-sm ${tm.running ? 'btn-orange' : 'btn-soft'}" data-action="toggle-timer" data-id="${safeId}" data-min="${t.min}">${tm.running ? 'إيقاف' : 'مؤقت'}</button>
@@ -318,7 +318,7 @@ function openGuideModal(dayId, taskId) {
       <div class="dialogue-card">
         <div class="dialogue-head">
           <span>${escapeHTML(dg.title)}</span>
-          <button type="button" class="btn btn-sm btn-primary-soft" data-action="copy-guide-diag" data-idx="${i}">نسخ ردك 📋</button>
+          <button type="button" class="btn btn-sm btn-primary-soft" data-action="copy-guide-diag" data-idx="${i}">نسخ ردك </button>
         </div>
         <div class="dialogue-body">
           <div class="chat-bubble-client">${escapeHTML(dg.client)}</div>
@@ -330,7 +330,7 @@ function openGuideModal(dayId, taskId) {
 
   if (currentGuideTemplates.length) {
     html += `<div class="stack-sm"><strong style="font-size:13.5px; color:var(--cyan)">📋 نصوص ومعادلات جاهزة للنسخ المباشر:</strong>` + currentGuideTemplates.map((tpl, i) => `
-      <div class="template-block"><div class="template-head"><span>${escapeHTML(tpl.label)}</span><button type="button" class="btn btn-sm btn-primary" data-action="copy-guide-tpl" data-idx="${i}">نسخ 📋</button></div><pre class="template-pre" dir="auto">${escapeHTML(tpl.content)}</pre></div>
+      <div class="template-block"><div class="template-head"><span>${escapeHTML(tpl.label)}</span><button type="button" class="btn btn-sm btn-primary" data-action="copy-guide-tpl" data-idx="${i}">نسخ </button></div><pre class="template-pre" dir="auto">${escapeHTML(tpl.content)}</pre></div>
     `).join('') + `</div>`;
   }
 

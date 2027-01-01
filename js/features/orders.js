@@ -787,8 +787,8 @@ function buildOrdersEmptyState(total, q) {
       <p class="empty-state-title">سجل الطلبات فارغ حالياً</p>
       <p class="empty-state-sub">ألصق رسالة الزبون في المستخرج الذكي لالتقاط الاسم والرقم والمحافظة تلقائياً، أو جرّب مثالاً جاهزاً الآن.</p>
       <div class="empty-state-actions">
-        <button type="button" class="btn btn-sm btn-primary" data-action="try-parser-example">⚡ تجربة مثال ذكي</button>
-        <button type="button" class="btn btn-sm btn-soft" data-action="fab-quick-order">📝 لصق رسالة طلب</button>
+        <button type="button" class="btn btn-sm btn-primary" data-action="try-parser-example">تجربة مثال ذكي</button>
+        <button type="button" class="btn btn-sm btn-soft" data-action="fab-quick-order">لصق رسالة طلب</button>
       </div>
     </div>`;
   }

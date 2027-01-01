@@ -389,7 +389,7 @@ function renderCommissions() {
           <strong style="font-size:15px; color:var(--success)">${info.totalIqd.toLocaleString()} د.ع (≈ $${info.totalUsd.toFixed(1)})</strong>
         </div>
         <button type="button" class="btn btn-sm ${alreadyTransferred ? 'btn-soft' : 'btn-success'}" data-action="transfer-commission" data-id="${escapeHTML(s.id)}" ${info.totalIqd <= 0 ? 'disabled' : ''}>
-          ${alreadyTransferred ? '✓ تم الترحيل' : 'ترحيل للمحفظة 💸'}
+          ${alreadyTransferred ? '✓ تم الترحيل' : 'ترحيل للمحفظة '}
         </button>
       </div>
     </div>`;

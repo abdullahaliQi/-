@@ -497,7 +497,7 @@ function buildWeeklyReport() {
 function renderBackupBanner() {
   const banner = document.getElementById('backupBanner');
   const now = Date.now();
-  const lastSafe = state.lastBackupAt || 0;
+  const lastSafe = Math.max(state.lastBackupAt || 0, state.sheetConfig?.lastSyncAt || 0);
   if (state.backupSnoozeUntil && now < state.backupSnoozeUntil) { banner.classList.add('hidden'); return; }
   const hasData = ['orders', 'followUps', 'prospects', 'products', 'finances', 'expenses'].some(k => activeItems(state[k]).length > 0);
   const daysSince = lastSafe ? Math.floor((now - lastSafe) / 86400000) : null;

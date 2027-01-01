@@ -21,7 +21,7 @@
     const records = (window.followupCloud?.snapshot() || []).filter(r => r.status !== 'done' && dueNow(r) && (r.store === 'all' || inScope(r.store)));
     const jobs = (window.jobsCloud?.snapshot() || []).filter(j => !['accepted', 'closed'].includes(j.stage) && dueNow(j));
     const leads = activeItems(state.followUps)
-      .filter(l => inScope(l.storeId) && Number(l.createdAt) > 0 && Date.now() - l.createdAt >= 86400000)
+      .filter(l => window.currentServiceLevel?.() !== 'reply' && inScope(l.storeId) && Number(l.createdAt) > 0 && Date.now() - l.createdAt >= 86400000)
       .sort((a, b) => a.createdAt - b.createdAt);
     const pending = activeItems(state.orders).filter(o => inScope(o.storeId) && o.status === 'بانتظار التأكيد')
       .sort((a, b) => (a.date || '').localeCompare(b.date || ''));

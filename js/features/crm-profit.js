@@ -177,11 +177,11 @@ function renderCustomersModal() {
       </div>
       ${(c.meta.reason || c.meta.note) ? `<div style="font-size:12px; color:var(--text-2)">📝 ${escapeHTML([c.meta.reason, c.meta.note].filter(Boolean).join(' • '))}</div>` : ''}
       <div class="flex-row" style="justify-content:flex-end">
-        <button type="button" class="btn btn-sm btn-soft" data-action="crm-view-orders" data-phone="${escapeHTML(c.phone)}">📋 عرض طلباته</button>
+        <button type="button" class="btn btn-sm btn-soft" data-action="crm-view-orders" data-phone="${escapeHTML(c.phone)}">عرض طلباته</button>
         <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-success">💬 واتساب</a>
-        <button type="button" class="btn btn-sm ${c.isVip ? 'btn-soft' : 'btn-primary-soft'}" data-action="quick-toggle-vip" data-phone="${escapeHTML(c.phone)}">${c.meta.vip ? 'إلغاء VIP' : '🌟 VIP'}</button>
-        <button type="button" class="btn btn-sm ${c.isBlacklisted ? 'btn-soft' : 'btn-danger-soft'}" data-action="quick-toggle-blacklist" data-phone="${escapeHTML(c.phone)}">${c.isBlacklisted ? '✅ رفع الحظر' : '🚫 حظر'}</button>
-        <button type="button" class="btn btn-sm btn-soft" data-action="edit-crm-meta" data-phone="${escapeHTML(c.phone)}" data-name="${escapeHTML(c.name)}">✏️ تفاصيل</button>
+        <button type="button" class="btn btn-sm ${c.isVip ? 'btn-soft' : 'btn-primary-soft'}" data-action="quick-toggle-vip" data-phone="${escapeHTML(c.phone)}">${c.meta.vip ? 'إلغاء VIP' : 'VIP'}</button>
+        <button type="button" class="btn btn-sm ${c.isBlacklisted ? 'btn-soft' : 'btn-danger-soft'}" data-action="quick-toggle-blacklist" data-phone="${escapeHTML(c.phone)}">${c.isBlacklisted ? 'رفع الحظر' : 'حظر'}</button>
+        <button type="button" class="btn btn-sm btn-soft" data-action="edit-crm-meta" data-phone="${escapeHTML(c.phone)}" data-name="${escapeHTML(c.name)}">تفاصيل</button>
       </div>
     </div>`;
   }).join('') : `<div class="card-soft" style="text-align:center;color:var(--text-3);font-size:12.5px">لا يوجد زبائن مطابقون للبحث أو الفلتر الحالي.</div>`;

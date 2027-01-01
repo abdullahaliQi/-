@@ -301,8 +301,11 @@ function applyThemeAndAudio() {
   const cycleBtn = document.getElementById('themeCycleBtn');
   if (cycleBtn && cycleBtn.textContent !== cur.label) cycleBtn.textContent = cur.label;
   const soundBtn = document.getElementById('soundToggleBtn');
-  const nextSoundIco = state && state.soundEnabled ? '🔊' : '🔇';
-  if (soundBtn && soundBtn.textContent !== nextSoundIco) soundBtn.textContent = nextSoundIco;
+  const soundState = state && state.soundEnabled ? 'on' : 'off';
+  if (soundBtn && soundBtn.dataset.sound !== soundState) {
+    soundBtn.dataset.sound = soundState;
+    soundBtn.innerHTML = `<svg ${NAV_SVG_ATTRS}><path d="M4 9v6h4l5 4V5L8 9z"/>${soundState === 'on' ? '<path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>' : '<path d="m16 9 6 6m0-6-6 6"/>'}</svg>`;
+  }
   const hapticsEl = document.getElementById('hapticsCheck');
   const nextHaptics = !!(state && state.hapticsEnabled);
   if (hapticsEl && hapticsEl.checked !== nextHaptics) hapticsEl.checked = nextHaptics;

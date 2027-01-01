@@ -66,7 +66,12 @@ function renderStoreHub() {
     const report = el('button', 'btn btn-sm btn-primary', 'العمل والتقرير');
     report.type = 'button';
     report.addEventListener('click', () => openStoreReport(store.id));
-    card.append(el('p', 'store-today', storeTodaySummary(store.id)), report);
+    const replies = el('button', 'btn btn-sm btn-primary-soft', 'الردود');
+    replies.type = 'button';
+    replies.addEventListener('click', () => openReplyLibrary(store.id));
+    const actions = el('div', 'store-links');
+    actions.append(report, replies);
+    card.append(el('p', 'store-today', storeTodaySummary(store.id)), actions);
 
     const links = storeQuickLinks(store);
     if (links.length) {
