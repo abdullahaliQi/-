@@ -464,16 +464,34 @@ function renderWallet() {
 
   const reportEl = document.getElementById('weeklyReportBox');
   if (reportEl) {
-    reportEl.value =
-      `📊 التقرير الأسبوعي (${state.activeStoreId === 'all' ? 'كل المتاجر' : getStoreName(state.activeStoreId)}):\n` +
-      `1. إجمالي الطلبات: ${total} طلب (المبيعات: ${totalSales.toLocaleString()}).\n` +
-      `2. تم التوصيل: ${delivered.length} طلب (المحصّل: ${deliveredRev.toLocaleString()}).\n` +
-      `3. الطلبات الراجعة: ${returned.length} طلب (نسبة الراجع: ${retPct}%).\n` +
-      `4. أعلى محافظة مبيعاً: ${analytics.topSelling ? `${analytics.topSelling.gov} (${analytics.topSelling.sales.toLocaleString()})` : 'لا يوجد'}.\n` +
-      `5. أعلى محافظة في نسبة الراجع: ${analytics.topReturn ? `${analytics.topReturn.gov} (${analytics.topReturn.retPct}%)` : 'لا يوجد راجع'}.`;
+    reportEl.value = buildWeeklyReport();
   }
   if (typeof renderCommissions === 'function') renderCommissions();
   if (typeof renderProfitabilityAndExpenses === 'function') renderProfitabilityAndExpenses();
+}
+
+// Orders dated within the last 7 days (today included), independent of the month filter.
+function buildWeeklyReport() {
+  const to = getLocalDateStr();
+  const start = new Date();
+  start.setDate(start.getDate() - 6);
+  const from = getLocalDateStr(start);
+  const week = activeItems(state.orders).filter(o =>
+    (state.activeStoreId === 'all' || o.storeId === state.activeStoreId) &&
+    o.date >= from && o.date <= to
+  );
+  const sum = list => Math.round(list.reduce((s, o) => s + Math.max(0, Number(o.total) || 0), 0));
+  const delivered = week.filter(o => o.status === 'تم التوصيل');
+  const returned = week.filter(o => o.status === 'راجع');
+  const retPct = week.length ? Math.round((returned.length / week.length) * 100) : 0;
+  const analytics = computeGovAnalytics(week);
+  return `📊 التقرير الأسبوعي (${state.activeStoreId === 'all' ? 'كل المتاجر' : getStoreName(state.activeStoreId)}):\n` +
+    `الفترة: ${from} إلى ${to}\n` +
+    `1. إجمالي الطلبات: ${week.length} طلب (المبيعات: ${sum(week).toLocaleString()}).\n` +
+    `2. تم التوصيل: ${delivered.length} طلب (المحصّل: ${sum(delivered).toLocaleString()}).\n` +
+    `3. الطلبات الراجعة: ${returned.length} طلب (نسبة الراجع: ${retPct}%).\n` +
+    `4. أعلى محافظة مبيعاً: ${analytics.topSelling ? `${analytics.topSelling.gov} (${analytics.topSelling.sales.toLocaleString()})` : 'لا يوجد'}.\n` +
+    `5. أعلى محافظة في نسبة الراجع: ${analytics.topReturn ? `${analytics.topReturn.gov} (${analytics.topReturn.retPct}%)` : 'لا يوجد راجع'}.`;
 }
 
 function renderBackupBanner() {

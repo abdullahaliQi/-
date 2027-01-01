@@ -4,16 +4,9 @@
 const NAV_SVG_ATTRS = 'class="nav-ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
 
 const TABS = [
-  { id: 'jobs', label: 'فرص العمل والتفاوض', short: 'الفرص', icon: `<svg ${NAV_SVG_ATTRS}><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 13h18"/></svg>` },
   {
-    id: 'workspace', label: 'مساحة عملي', short: 'عملي',
-    icon: `<svg ${NAV_SVG_ATTRS}><rect x="3" y="5" width="18" height="15" rx="2"/><path d="M8 5V3h8v2M3 10h18M10 10v3h4v-3"/></svg>`
-  },
-  {
-    id: 'roadmap',
-    label: 'خارطة الـ 10 أيام والأدلة',
-    short: 'الخارطة',
-    icon: `<svg ${NAV_SVG_ATTRS}><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg>`
+    id: 'today', label: 'يومي', short: 'يومي',
+    icon: `<svg ${NAV_SVG_ATTRS}><path d="M3 11 12 4l9 7M5 10v10h14V10M9 20v-6h6v6"/></svg>`
   },
   {
     id: 'orders',
@@ -27,6 +20,11 @@ const TABS = [
     short: 'المترددون',
     icon: `<svg ${NAV_SVG_ATTRS}><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>`
   },
+  {
+    id: 'workspace', label: 'مساحة عملي', short: 'عملي',
+    icon: `<svg ${NAV_SVG_ATTRS}><rect x="3" y="5" width="18" height="15" rx="2"/><path d="M8 5V3h8v2M3 10h18M10 10v3h4v-3"/></svg>`
+  },
+  { id: 'jobs', label: 'فرص العمل والتفاوض', short: 'الفرص', icon: `<svg ${NAV_SVG_ATTRS}><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 13h18"/></svg>` },
   {
     id: 'wallet',
     label: 'المحفظة والتحليلات والمزامنة',

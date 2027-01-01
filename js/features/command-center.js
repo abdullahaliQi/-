@@ -68,6 +68,7 @@
   // Refresh on navigation and after changes without touching the data model.
   document.addEventListener('click', () => { setTimeout(update, 100); });
   document.addEventListener('change', () => { setTimeout(update, 100); });
+  document.addEventListener('dashboard:rendered', update);
   document.addEventListener('DOMContentLoaded', update);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) update(); });
   setInterval(() => { if (!document.hidden) update(); }, 60000);
