@@ -65,7 +65,7 @@ const IRAQ_GOVS = [
 const ORDER_STATUSES = ['بانتظار التأكيد', 'تم التثبيت', 'قيد التوصيل', 'تم التوصيل', 'راجع'];
 const PROSPECT_STAGES = ['لم يُراسل', 'تم الإرسال', 'متابعة 48 ساعة', 'فترة تجربة', 'عميل فعلي'];
 const THEMES = [
-  { id: 'luxury', label: '🌌 فخم' },
-  { id: 'daylight', label: '☀️ نهاري' },
-  { id: 'lite', label: '⚡ خفيف' }
+  { id: 'luxury', label: 'فخم' },
+  { id: 'daylight', label: 'نهاري' },
+  { id: 'lite', label: 'خفيف' }
 ];
