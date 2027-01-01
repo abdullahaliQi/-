@@ -36,6 +36,8 @@ function doPost(e) { const lock = LockService.getScriptLock(); try {
     if (text.length > 5000000)
         return output({ ok: false, error: 'Too large' });
     const ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(SHEET) || ss.insertSheet(SHEET);
+    // A failed backup must not block saving.
+    try { dailyBackup(ss, raw); } catch (backupError) { console.error(backupError); }
     const rows = [];
     for (let i = 0; i < text.length;) {
         let end = Math.min(i + 40000, text.length);
@@ -58,3 +60,45 @@ finally {
     }
     catch (ignore) { }
 } }
+
+const BACKUP_PREFIX = '_Backup_';
+
+// ---- Daily backup: the data as it was before the first save of each day (last 7 days). ----
+function dailyBackup(ss, previous) {
+  if (!previous) return;
+  const name = BACKUP_PREFIX + Utilities.formatDate(new Date(), 'Asia/Baghdad', 'yyyy-MM-dd');
+  if (ss.getSheetByName(name)) return;
+  const rows = [];
+  for (let i = 0; i < previous.length;) {
+    let end = Math.min(i + 40000, previous.length);
+    if (end < previous.length && /[\uD800-\uDBFF]/.test(previous.charAt(end - 1))) end--;
+    rows.push([previous.substring(i, end)]);
+    i = end;
+  }
+  const sh = ss.insertSheet(name);
+  sh.getRange(1, 1, rows.length, 1).setNumberFormat('@').setValues(rows);
+  sh.hideSheet();
+  ss.getSheets()
+    .filter(s => s.getName().indexOf(BACKUP_PREFIX) === 0)
+    .sort((a, b) => b.getName().localeCompare(a.getName()))
+    .slice(7)
+    .forEach(s => ss.deleteSheet(s));
+}
+
+// Run manually from the Apps Script editor: set RESTORE_DATE, then run restoreBackup.
+const RESTORE_DATE = 'YYYY-MM-DD';
+function restoreBackup() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const source = ss.getSheetByName(BACKUP_PREFIX + RESTORE_DATE);
+    if (!source) throw new Error('لا توجد نسخة بهذا التاريخ: ' + RESTORE_DATE);
+    const target = ss.getSheetByName(SHEET) || ss.insertSheet(SHEET);
+    // Keep what is being replaced, so a wrong restore can be undone.
+    target.copyTo(ss).setName('_BeforeRestore_' + Date.now()).hideSheet();
+    const rows = source.getRange(1, 1, source.getLastRow(), 1).getValues();
+    target.clearContents();
+    target.getRange(1, 1, rows.length, 1).setNumberFormat('@').setValues(rows);
+  } finally { lock.releaseLock(); }
+}
