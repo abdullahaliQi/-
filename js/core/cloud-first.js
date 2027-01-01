@@ -114,6 +114,7 @@ async function reloadBusiness(silent = false) {
         cloudStatus('تم تحميل بيانات السحابة', 'connected');
         renderAll();
         document.dispatchEvent(new CustomEvent('dashboard:rendered'));
+        queueCloudReports(cfg, r.revision);
         return true;
     }
     catch (e) {
