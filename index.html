@@ -22,6 +22,8 @@
   <link rel="stylesheet" href="css/10-theme-consistency.css?v=20261231c" />
   <link rel="stylesheet" href="css/11-personal-hub.css?v=20261231c" />
   <link rel="stylesheet" href="css/12-personal-entry.css?v=20261231c" />
+  <link rel="stylesheet" href="css/13-store-profile.css?v=20270101d" />
+  <link rel="stylesheet" href="css/14-today.css?v=20270101" />
   <style>
     [hidden] { display: none !important; }
     #cloudSetup input:not([type="checkbox"]) {
@@ -117,6 +119,23 @@
   <!-- Main Content -->
   <main class="container">
 
+
+    <dialog id="reportDialog" class="work-dialog" aria-labelledby="reportTitle"><div class="stack-md">
+      <h2 id="reportTitle">العمل والتقرير</h2>
+      <label>التاريخ<input id="reportDate" type="date"></label>
+      <div class="store-counter"><label for="reportReplies">الرسائل المجابة</label><button type="button" class="btn btn-soft" data-for="reportReplies" data-step="-1" aria-label="إنقاص واحد">−1</button><input id="reportReplies" data-key="replies" type="text" inputmode="numeric" dir="ltr"><button type="button" class="btn btn-primary-soft" data-for="reportReplies" data-step="1">+1</button><button type="button" class="btn btn-soft" data-for="reportReplies" data-step="5">+5</button></div>
+      <div class="store-counter"><label for="reportFollowups">المتابعات</label><button type="button" class="btn btn-soft" data-for="reportFollowups" data-step="-1" aria-label="إنقاص واحد">−1</button><input id="reportFollowups" data-key="followups" type="text" inputmode="numeric" dir="ltr"><button type="button" class="btn btn-primary-soft" data-for="reportFollowups" data-step="1">+1</button><button type="button" class="btn btn-soft" data-for="reportFollowups" data-step="5">+5</button></div>
+      <label>نوع التقرير<select id="reportPeriod"><option value="day">يومي</option><option value="week">أسبوعي (7 أيام)</option><option value="month">شهري (من أول الشهر)</option></select></label>
+      <textarea id="reportText" rows="11" aria-label="نص التقرير القابل للتعديل"></textarea>
+      <p id="reportNoPhone" class="work-meta" hidden>أضف هاتف المالك في ملف المتجر لإرسال التقرير عبر واتساب.</p>
+      <div class="work-actions"><a id="reportSend" class="btn btn-primary" target="_blank" rel="noopener noreferrer">إرسال للمالك عبر واتساب</a><button type="button" class="btn btn-soft" id="reportCopy">نسخ</button><button type="button" class="btn btn-soft" id="reportClose">إغلاق</button></div>
+    </div></dialog>
+
+    <dialog id="opsSearchDialog" class="ops-dialog" aria-labelledby="opsSearchTitle"><div class="ops-heading"><h2 id="opsSearchTitle">البحث الشامل</h2><button type="button" class="btn btn-soft" id="opsSearchClose">إغلاق</button></div><input id="opsSearchInput" type="search" placeholder="اسم، هاتف، منتج أو رقم تتبع" aria-label="البحث في البيانات" autocomplete="off"><div id="opsSearchResults" class="ops-results" aria-live="polite"></div></dialog>
+
+    <section id="tab-today" class="tab-panel stack-lg" aria-label="يومي">
+      <div class="card stack-md"><div class="today-head"><h2>يحتاج إجراء الآن</h2><span id="todayCount" class="badge-v"></span></div><div id="todayList" class="stack-sm" aria-live="polite"></div></div>
+    <section id="storeHub" class="store-hub" aria-label="متاجري وروابطها"></section>
     <!-- Operational overview: scoped to the selected store -->
     <section id="opsOverview" class="ops-overview card" aria-label="ملخص العمليات">
       <div class="ops-heading"><div><h2>مركز العمليات</h2><p>نظرة سريعة على المتجر المحدد</p></div><button type="button" class="btn btn-soft" id="opsSearchOpen">بحث شامل <span class="ops-key">Ctrl K</span></button></div>
@@ -128,7 +147,8 @@
       </div>
       <div class="ops-actions"><button type="button" class="btn btn-primary-soft" id="opsOrdersBtn">عرض الطلبات</button><button type="button" class="btn btn-soft" data-action="fab-quick-order">طلب سريع</button><button type="button" class="btn btn-soft" data-action="quick-jump-due-leads">متابعات مستحقة (<span id="opsDue">0</span>)</button><button type="button" class="btn btn-soft" data-action="export-json">نسخة احتياطية</button></div>
     </section>
-    <dialog id="opsSearchDialog" class="ops-dialog" aria-labelledby="opsSearchTitle"><div class="ops-heading"><h2 id="opsSearchTitle">البحث الشامل</h2><button type="button" class="btn btn-soft" id="opsSearchClose">إغلاق</button></div><input id="opsSearchInput" type="search" placeholder="اسم، هاتف، منتج أو رقم تتبع" aria-label="البحث في البيانات" autocomplete="off"><div id="opsSearchResults" class="ops-results" aria-live="polite"></div></dialog>
+      <button type="button" class="btn btn-soft" data-action="switch-tab" data-tab="roadmap">🧭 خارطة العمل والأدلة</button>
+    </section>
 
     <section id="tab-jobs" class="tab-panel stack-lg hidden personal-hub" aria-label="فرص العمل والتفاوض">
       <div class="card work-head"><div><h2>فرص العمل والتفاوض</h2><p>سجل شخصي للصفحات التي تتواصل معها قبل التعاقد. يُحفظ في ملفك الشخصي السحابي.</p></div><button type="button" class="btn btn-primary" id="jobAdd">+ فرصة جديدة</button></div>
@@ -210,7 +230,7 @@
     <dialog id="fdHistoryDialog" class="work-dialog" aria-labelledby="fdHistoryTitle"><div class="stack-md"><h2 id="fdHistoryTitle">سجل الإجراءات</h2><div id="fdHistoryList" class="work-list"></div><button type="button" class="btn btn-soft" id="fdHistoryClose">إغلاق</button></div></dialog>
 
     <!-- ==================== TAB 1: خارطة الـ 10 أيام والأدلة ==================== -->
-    <section id="tab-roadmap" class="tab-panel stack-lg">
+    <section id="tab-roadmap" class="tab-panel stack-lg hidden">
       <!-- 40-Hour Balance Compass with SVG Ring -->
       <div class="card stack-md">
         <div class="flex-between">
@@ -788,6 +808,7 @@
           <button type="button" class="btn btn-success" data-action="cloud-sync-two-way">🔄 مزامنة ذكية ثنائية (Smart Merge)</button>
           <button type="button" class="btn btn-primary-soft" data-action="cloud-push">⬆️ رفع (Push)</button>
           <button type="button" class="btn btn-soft" data-action="cloud-pull">⬇️ سحب (Pull)</button>
+          <button type="button" class="btn btn-soft" id="cloudSettings">⚙️ تغيير إعدادات الربط</button>
           <a id="openSheetDirectBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-soft hidden">📊 فتح الجدول ↗</a>
         </div>
 
@@ -972,6 +993,21 @@
           </div>
           <div><label class="field-label" for="stCommPerOrder">عمولة ثابتة لكل طلب واصل (د.ع)</label><input id="stCommPerOrder" type="number" min="0" step="any" dir="ltr" inputmode="decimal" value="0" placeholder="مثلاً 500 أو 1000" /></div>
           <div><label class="field-label" for="stCommPct">أو نسبة عمولة من المبيعات (%)</label><input id="stCommPct" type="number" min="0" max="100" step="0.1" dir="ltr" inputmode="decimal" value="0" placeholder="مثلاً 3" /></div>
+          <details id="storeProfileDetails" class="col-span-full">
+            <summary class="field-label">ملف المتجر: الخدمة والمالك والروابط</summary>
+            <div class="form-grid">
+              <div><label class="field-label" for="stLevel">مستوى الخدمة</label><select id="stLevel"><option value="">غير محدد</option><option value="reply">موظف ردود</option><option value="followup">ردود ومتابعة</option><option value="full">إدارة كاملة (مخزون وصفحات)</option></select></div>
+              <div><label class="field-label" for="stOwner">اسم المالك</label><input id="stOwner" type="text" maxlength="160" /></div>
+              <div><label class="field-label" for="stOwnerPhone">هاتف المالك (واتساب)</label><input id="stOwnerPhone" type="text" inputmode="tel" dir="ltr" maxlength="30" /></div>
+              <div><label class="field-label" for="stHours">ساعات العمل</label><input id="stHours" type="text" maxlength="200" /></div>
+              <div><label class="field-label" for="stWhatsapp">واتساب المتجر (رقم أو رابط)</label><input id="stWhatsapp" type="text" dir="ltr" autocomplete="off" maxlength="500" /></div>
+              <div><label class="field-label" for="stInstagram">إنستغرام (اسم المستخدم أو رابط)</label><input id="stInstagram" type="text" dir="ltr" autocomplete="off" maxlength="500" /></div>
+              <div><label class="field-label" for="stFacebook">فيسبوك (اسم الصفحة أو رابط)</label><input id="stFacebook" type="text" dir="ltr" autocomplete="off" maxlength="500" /></div>
+              <div><label class="field-label" for="stTiktok">تيك توك (اسم المستخدم أو رابط)</label><input id="stTiktok" type="text" dir="ltr" autocomplete="off" maxlength="500" /></div>
+              <div><label class="field-label" for="stBusiness">رابط Business Suite</label><input id="stBusiness" type="text" dir="ltr" autocomplete="off" maxlength="500" placeholder="https://business.facebook.com/..." /></div>
+              <div class="col-span-full"><label class="field-label" for="stTasks">المهام المتفق عليها (مهمة في كل سطر)</label><textarea id="stTasks" rows="4" maxlength="2000"></textarea></div>
+            </div>
+          </details>
           <div class="col-span-full flex-row" style="justify-content:flex-end">
             <button type="button" id="cancelStoreEditBtn" class="btn btn-sm btn-soft hidden" data-action="cancel-store-edit">إلغاء</button>
             <button type="submit" id="saveStoreBtn" class="btn btn-sm btn-primary">+ حفظ المتجر</button>
@@ -1173,23 +1209,26 @@
   <!-- 2. البنية الأساسية -->
   <script defer src="js/core/effects.js?v=5.7.0"></script>
   <script defer src="js/core/utils.js?v=20261231"></script>
-  <script defer src="js/core/state.js?v=6.0.1"></script>
+  <script defer src="js/core/state.js?v=20270101b"></script>
   <script defer src="js/core/sync-timers.js?v=6.0.0"></script>
-  <script defer src="js/core/cloud-first.js?v=20261231"></script>
+  <script defer src="js/core/cloud-first.js?v=20270101b"></script>
 
   <!-- 3. الميزات -->
-  <script defer src="js/features/navigation.js?v=20261231b"></script>
+  <script defer src="js/features/store-profile.js?v=20270101c"></script>
+  <script defer src="js/features/store-report.js?v=20270101"></script>
+  <script defer src="js/features/today.js?v=20270101"></script>
+  <script defer src="js/features/navigation.js?v=20270101"></script>
   <script defer src="js/features/roadmap.js?v=20261231b"></script>
   <script defer src="js/features/orders.js?v=20261231b"></script>
   <script defer src="js/features/leads.js?v=20261231b"></script>
-  <script defer src="js/features/wallet.js?v=20261231b"></script>
+  <script defer src="js/features/wallet.js?v=20270101"></script>
   <script defer src="js/features/catalog-invoices.js?v=20261231b"></script>
   <script defer src="js/features/crm-profit.js?v=20261231b"></script>
 
   <!-- 4. الربط والتشغيل -->
-  <script defer src="js/events.js?v=6.1.2"></script>
+  <script defer src="js/events.js?v=20270101"></script>
   <script defer src="js/main.js?v=5.1.0"></script>
-  <script defer src="js/features/command-center.js?v=20261231b"></script>
+  <script defer src="js/features/command-center.js?v=20270101"></script>
   <script defer src="js/features/workspace.js?v=20261231b"></script>
   <script defer src="js/features/followup-desk.js?v=20261231b"></script>
   <script defer src="js/features/job-opportunities.js?v=20261231b"></script>
