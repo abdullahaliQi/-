@@ -596,7 +596,7 @@ document.addEventListener('click', e => {
     }
     case 'cancel-inc-edit': document.getElementById('incomeForm').reset(); document.getElementById('editIncId').value = ''; document.getElementById('incDate').value = getLocalDateStr(); document.getElementById('saveIncBtn').textContent = '+ تسجيل دخل'; document.getElementById('cancelIncBtn').classList.add('hidden'); break;
     case 'del-income': softDeleteRecord('finances', id, 'تم حذف قيد الدخل', renderWallet); break;
-    case 'open-stores-manager': renderStoresModalList(); openModal('storesModal'); break;
+    case 'open-stores-manager': renderStoresModalList(); openModal('storesModal'); if (typeof renderStoreAccountsPanel === 'function') renderStoreAccountsPanel(); break;
     case 'edit-store': {
       const s = getStoreById(id);
       if (s) {
@@ -942,7 +942,7 @@ document.getElementById('storeForm')?.addEventListener('submit', e => {
   if (editId) { const idx = state.stores.findIndex(x => x.id === editId); if (idx !== -1) state.stores[idx] = { ...state.stores[idx], ...obj }; }
   else state.stores.push(obj);
   e.target.reset(); document.getElementById('editStoreId').value = ''; document.getElementById('saveStoreBtn').textContent = '+ حفظ المتجر'; document.getElementById('cancelStoreEditBtn').classList.add('hidden');
-  saveState(); runDeferredRenderAll(); renderStoresModalList(); showToast('تم حفظ المتجر وقواعد العمولة');
+  saveState(); runDeferredRenderAll(); renderStoresModalList(); if (typeof renderStoreAccountsPanel === 'function') renderStoreAccountsPanel(); showToast('تم حفظ المتجر وقواعد العمولة');
 });
 
 document.getElementById('productForm')?.addEventListener('submit', e => {
