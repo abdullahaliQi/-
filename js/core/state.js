@@ -45,7 +45,8 @@ function migrateState(rawObj = null) {
     }
   }
 
-  if (!isPlainObj(parsed)) return defaults;
+  // Never turn unreadable cloud or backup data into defaults: the next save would overwrite it.
+  if (!isPlainObj(parsed)) { if (rawObj) throw Error('بيانات غير صالحة؛ لم يتم تغيير شيء'); return defaults; }
 
   const fallbackTs = rawObj ? 0 : now;
 
@@ -218,7 +219,8 @@ function migrateState(rawObj = null) {
       followUps,
       replies
     };
-  } catch {
+  } catch (error) {
+    if (rawObj) throw Error('تعذرت قراءة البيانات؛ لم يتم تغيير شيء (' + error.message + ')');
     return defaults;
   }
 }

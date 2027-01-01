@@ -7,6 +7,9 @@ const CLOUD_TIMEOUT_MS = 120000;
 let cloudSyncInFlight = false;
 let syncUi = { status: '', text: '' };
 function setCloudUiStatus(status, text) {
+  const savedAt = typeof state !== 'undefined' && state.sheetConfig?.lastSyncAt;
+  if (status === 'connected' && savedAt && text === 'محفوظ في السحابة')
+    text = 'محفوظ ' + new Date(savedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   syncUi = { status, text };
   const dot = document.getElementById('cloudDot');
   if (dot) { dot.className = 'cloud-dot ' + status; if (dot.parentElement) dot.parentElement.title = text; }
