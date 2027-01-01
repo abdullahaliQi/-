@@ -180,8 +180,10 @@ function doPost(e) {
    ========================================================= */
 const STORE_ACCOUNTS_SHEET = "_StoreAccounts";
 const STORE_ACCOUNT_AUDIT_SHEET = "_StoreAccountAudit";
-const STORE_ACCOUNT_HASH_VERSION = "pbkdf2-hmac-sha256-v1";
-const STORE_ACCOUNT_HASH_ROUNDS = 120000;
+const STORE_ACCOUNT_HASH_VERSION = "pbkdf2-hmac-sha256-v2-10000";
+// Apps Script Utilities HMAC calls are comparatively slow; 10,000 rounds keep
+// demo logins responsive. Do not use this reduced work factor for real customer accounts.
+const STORE_ACCOUNT_HASH_ROUNDS = 10000;
 const STORE_ACCOUNT_HEADERS = [
   "Account ID", "Store ID", "Username", "Username Key", "Password Salt",
   "Password Hash", "Hash Version", "Active", "Created At", "Updated At", "Last Login At"
@@ -216,7 +218,7 @@ function storePasswordPepper_() {
 }
 
 function hashStorePassword_(password, salt) {
-  // PBKDF2-HMAC-SHA256, 120,000 iterations, 256-bit output.
+  // PBKDF2-HMAC-SHA256, 10,000 iterations, 256-bit output.
   // The pepper is kept in Script Properties and is never returned to clients.
   const keyBytes = Utilities.newBlob(String(password) + "|" + storePasswordPepper_(), "text/plain").getBytes();
   const saltBlock = Utilities.newBlob(String(salt), "text/plain").getBytes().concat([0, 0, 0, 1]);
@@ -572,7 +574,7 @@ function handleStorePortalLogin_(body, ss) {
   const username = String(body.username || "").trim();
   const usernameKey = username.toLowerCase();
   const password = String(body.password || "");
-  if (username.length > 32 || password.length > 128 || !username) return jsonOut({ ok: false, error: "اسم المستخدم أو كلمة المرور غير صحيحة." });
+  if (username.length > 32 || password.length > 128 || !username || !password) return jsonOut({ ok: false, error: "اسم المستخدم أو كلمة المرور غير صحيحة." });
 
   const cache = CacheService.getScriptCache();
   const limiterKey = "STORE_PORTAL_LOGIN_" + portalTokenDigest_(usernameKey).slice(0, 48);
