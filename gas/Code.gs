@@ -47,97 +47,14 @@ function doPost(e) {
       return handleStoreAccountAction_(body, ssForReports());
     }
     if (body.action === "reports") {
-      const sh = ssForReports().getSheetByName(STORE_SHEET);
-      const raw = sh && sh.getLastRow() ? sh.getRange(1, 1, sh.getLastRow(), 1).getValues().map(r => r[0] || "").join("") : "";
+      const raw = readBusinessSnapshot_();
       if (!raw || body.revision !== revisionOf(raw)) return jsonOut({ ok: false, conflict: true, error: "تغيرت البيانات" });
-      const ss = ssForReports(), state = JSON.parse(raw), rate = Number(state.exchangeRate) || 1500;
-      // Create/update a private reporting spreadsheet for each active store.
-      // This is best-effort: a report-file failure must not invalidate the central save.
-      let storeFilesResult = { created: 0, updated: 0, failed: 0, errors: [] };
-      try {
-        storeFilesResult = syncStoreReportFiles_(ss, state, body.revision);
-      } catch (storeFilesError) {
-        storeFilesResult = { created: 0, updated: 0, failed: 1, errors: [String(storeFilesError)] };
-      }
-    try {
-      const storeMap = {};
-      (state.stores || []).forEach(s => { storeMap[s.id] = s.name; });
-
-      // 2. بناء وتنسيق أوراق البيانات
-      writeStyledSheet(ss, "الطلبات",
-        ["التاريخ", "رقم الوصل", "المتجر", "اسم الزبون", "الهاتف الأساسي", "الرقم البديل", "المحافظة", "العنوان التفصيلي", "المنتج / الصنف", "سعر القطعة", "الكمية", "الخصم", "كلفة التوصيل", "الإجمالي", "الحالة", "ملاحظات"],
-        (state.orders || []).filter(o => !o.deleted).map(o => [
-          o.date, o.trackingNo || "", storeMap[o.storeId] || "", o.customer, o.phone, o.altPhone || "",
-          o.gov, o.area, o.item, Number(o.price || 0), Number(o.qty || 1), Number(o.discount || 0),
-          Number(o.delivery || 0), Number(o.total || 0), o.status, o.notes || ""
-        ]),
-        { textCols: [1, 2, 5, 6], numberCols: [10, 11, 12, 13, 14], statusCol: 15, statusType: "orders" }
-      );
-
-      writeStyledSheet(ss, "المنتجات_والمخزون",
-        ["المتجر", "اسم المنتج", "سعر البيع", "التكلفة (الجملة)", "الربح للقطعة", "المخزون الحالي", "حد التنبيه", "حالة المخزون", "الألوان / القياسات"],
-        (state.products || []).filter(p => !p.deleted).map(p => {
-          const st = Number(p.stock || 0);
-          const min = Number(p.minStock ?? 3);
-          const stockStatus = st <= 0 ? "نفذ المخزون" : (st <= min ? "منخفض" : "متوفر");
-          return [
-            storeMap[p.storeId] || "", p.name, Number(p.price || 0), Number(p.cost || 0),
-            Number(p.price || 0) - Number(p.cost || 0), st, min, stockStatus, p.variants || ""
-          ];
-        }),
-        { numberCols: [3, 4, 5, 6, 7], statusCol: 8, statusType: "stock" }
-      );
-
-      writeStyledSheet(ss, "المصروفات_والإعلانات",
-        ["التاريخ", "المتجر", "التصنيف", "المبلغ الأصلي", "العملة", "المعادل بالدينار (د.ع)", "المعادل بالدولار ($)", "ملاحظة"],
-        (state.expenses || []).filter(ex => !ex.deleted).map(ex => {
-          const amt = Number(ex.amount || 0);
-          const iqd = ex.currency === "USD" ? Math.round(amt * rate) : amt;
-          const usd = ex.currency === "IQD" ? +(amt / rate).toFixed(2) : amt;
-          return [ex.date, storeMap[ex.storeId] || "عام", ex.category || "", amt, ex.currency || "IQD", iqd, usd, ex.note || ""];
-        }),
-        { textCols: [1], numberCols: [4, 6], usdCols: [7] }
-      );
-
-      writeStyledSheet(ss, "العملاء_والصفحات",
-        ["اسم الصفحة / المتجر", "المنصة", "رقم الواتساب", "المرحلة الحالية", "المشكلة المرصودة", "شروط الاتفاق / الملاحظات"],
-        (state.prospects || []).filter(p => !p.deleted).map(p => [
-          p.name, p.platform || "فيسبوك", p.phone, p.status, p.issue, p.notes || ""
-        ]),
-        { textCols: [3], statusCol: 4, statusType: "prospects" }
-      );
-
-      const now = Date.now();
-      writeStyledSheet(ss, "المترددين_24س",
-        ["اسم الزبون", "رقم الهاتف", "المنتج / الخدمة", "المتجر", "ساعات الانتظار", "حالة المتابعة"],
-        (state.followUps || []).filter(l => !l.deleted).map(l => {
-          const hrs = Math.max(0, Math.floor((now - (l.createdAt || now)) / 3600000));
-          return [l.name, l.phone || "", l.product, storeMap[l.storeId] || "", hrs, hrs >= 24 ? "مستحق المتابعة الآن" : "بانتظار إكمال 24س"];
-        }),
-        { textCols: [2], statusCol: 6, statusType: "leads" }
-      );
-
-      writeStyledSheet(ss, "المالية",
-        ["التاريخ", "المصدر / المتجر", "التصنيف", "المبلغ الأصلي", "العملة", "المعادل بالدولار ($)", "ملاحظة"],
-        (state.finances || []).filter(i => !i.deleted).map(i => {
-          const usd = i.currency === "IQD" ? +(Number(i.amount) / rate).toFixed(2) : Number(i.amount);
-          return [i.date, i.source, i.category || "", Number(i.amount || 0), i.currency || "USD", usd, i.note || ""];
-        }),
-        { textCols: [1], numberCols: [4], usdCols: [6] }
-      );
-
-      // 3. بناء ورقة الملخص التنفيذي بالمعادلات الحية في المقدمة
-      buildExecutiveDashboard(ss, state);
-
-    } catch (reportError) {
-      const storeWarning = storeFilesResult.failed
-        ? "؛ تعذر تحديث " + storeFilesResult.failed + " من ملفات المتاجر" : "";
-      return jsonOut({ ok: true, revision: revisionOf(raw), warning: "تم حفظ البيانات لكن تعذر تحديث بعض أوراق التقارير: " + String(reportError) + storeWarning, storeFiles: storeFilesResult });
-    }
-      const storeFilesWarning = storeFilesResult.failed
-        ? "تعذر تحديث " + storeFilesResult.failed + " من ملفات المتاجر؛ ستتم المحاولة في المزامنة التالية."
-        : "";
-      return jsonOut({ ok: true, revision: revisionOf(raw), syncedAt: Date.now(), storeFiles: storeFilesResult, warning: storeFilesWarning });
+      // A lease serializes report writers, without holding the business-data lock.
+      const lease = acquireReportLease_();
+      if (!lease) return jsonOut({ ok: false, retryable: true, error: "تحديث التقارير قيد التنفيذ" });
+      lock.releaseLock();
+      try { return buildReportsFromSnapshot_(raw, body); }
+      finally { releaseReportLease_(lease); }
     }
     const state = body.state;
     if (!state) return jsonOut({ ok: false, error: "Missing state" });
@@ -758,9 +675,10 @@ function handleStorePortalAction_(body, ss) {
 
   const saved = saveCentralStoreState_(ss, state);
   logStorePortalAction_(ss, account, actionName, recordId, details);
-  const reportSync = syncOneStoreReportAfterPortalChange_(ss, state, store, saved.revision);
+  // Reports are refreshed by the scheduled worker, outside the save lock.
   const dashboard = storePortalSnapshot_(state, store, saved.revision);
-  dashboard.warning = reportSync.ok ? "" : reportSync.warning;
+  dashboard.warning = "";
+  dashboard.reportsPending = true;
   return jsonOut(dashboard);
 }
 
@@ -1206,3 +1124,173 @@ function revisionOf(raw) {
 }
 
 function ssForReports() { return SpreadsheetApp.getActiveSpreadsheet(); }
+
+// Report generation uses an immutable snapshot. A newer revision is picked up on the next run.
+function buildReportsFromSnapshot_(raw, body) {
+      const ss = ssForReports(), state = JSON.parse(raw), rate = Number(state.exchangeRate) || 1500;
+      // Create/update a private reporting spreadsheet for each active store.
+      // This is best-effort: a report-file failure must not invalidate the central save.
+      let storeFilesResult = { created: 0, updated: 0, failed: 0, errors: [] };
+      try {
+        storeFilesResult = syncStoreReportFiles_(ss, state, body.revision);
+      } catch (storeFilesError) {
+        storeFilesResult = { created: 0, updated: 0, failed: 1, errors: [String(storeFilesError)] };
+      }
+    try {
+      const storeMap = {};
+      (state.stores || []).forEach(s => { storeMap[s.id] = s.name; });
+
+      // 2. بناء وتنسيق أوراق البيانات
+      writeStyledSheet(ss, "الطلبات",
+        ["التاريخ", "رقم الوصل", "المتجر", "اسم الزبون", "الهاتف الأساسي", "الرقم البديل", "المحافظة", "العنوان التفصيلي", "المنتج / الصنف", "سعر القطعة", "الكمية", "الخصم", "كلفة التوصيل", "الإجمالي", "الحالة", "ملاحظات"],
+        (state.orders || []).filter(o => !o.deleted).map(o => [
+          o.date, o.trackingNo || "", storeMap[o.storeId] || "", o.customer, o.phone, o.altPhone || "",
+          o.gov, o.area, o.item, Number(o.price || 0), Number(o.qty || 1), Number(o.discount || 0),
+          Number(o.delivery || 0), Number(o.total || 0), o.status, o.notes || ""
+        ]),
+        { textCols: [1, 2, 5, 6], numberCols: [10, 11, 12, 13, 14], statusCol: 15, statusType: "orders" }
+      );
+
+      writeStyledSheet(ss, "المنتجات_والمخزون",
+        ["المتجر", "اسم المنتج", "سعر البيع", "التكلفة (الجملة)", "الربح للقطعة", "المخزون الحالي", "حد التنبيه", "حالة المخزون", "الألوان / القياسات"],
+        (state.products || []).filter(p => !p.deleted).map(p => {
+          const st = Number(p.stock || 0);
+          const min = Number(p.minStock ?? 3);
+          const stockStatus = st <= 0 ? "نفذ المخزون" : (st <= min ? "منخفض" : "متوفر");
+          return [
+            storeMap[p.storeId] || "", p.name, Number(p.price || 0), Number(p.cost || 0),
+            Number(p.price || 0) - Number(p.cost || 0), st, min, stockStatus, p.variants || ""
+          ];
+        }),
+        { numberCols: [3, 4, 5, 6, 7], statusCol: 8, statusType: "stock" }
+      );
+
+      writeStyledSheet(ss, "المصروفات_والإعلانات",
+        ["التاريخ", "المتجر", "التصنيف", "المبلغ الأصلي", "العملة", "المعادل بالدينار (د.ع)", "المعادل بالدولار ($)", "ملاحظة"],
+        (state.expenses || []).filter(ex => !ex.deleted).map(ex => {
+          const amt = Number(ex.amount || 0);
+          const iqd = ex.currency === "USD" ? Math.round(amt * rate) : amt;
+          const usd = ex.currency === "IQD" ? +(amt / rate).toFixed(2) : amt;
+          return [ex.date, storeMap[ex.storeId] || "عام", ex.category || "", amt, ex.currency || "IQD", iqd, usd, ex.note || ""];
+        }),
+        { textCols: [1], numberCols: [4, 6], usdCols: [7] }
+      );
+
+      writeStyledSheet(ss, "العملاء_والصفحات",
+        ["اسم الصفحة / المتجر", "المنصة", "رقم الواتساب", "المرحلة الحالية", "المشكلة المرصودة", "شروط الاتفاق / الملاحظات"],
+        (state.prospects || []).filter(p => !p.deleted).map(p => [
+          p.name, p.platform || "فيسبوك", p.phone, p.status, p.issue, p.notes || ""
+        ]),
+        { textCols: [3], statusCol: 4, statusType: "prospects" }
+      );
+
+      const now = Date.now();
+      writeStyledSheet(ss, "المترددين_24س",
+        ["اسم الزبون", "رقم الهاتف", "المنتج / الخدمة", "المتجر", "ساعات الانتظار", "حالة المتابعة"],
+        (state.followUps || []).filter(l => !l.deleted).map(l => {
+          const hrs = Math.max(0, Math.floor((now - (l.createdAt || now)) / 3600000));
+          return [l.name, l.phone || "", l.product, storeMap[l.storeId] || "", hrs, hrs >= 24 ? "مستحق المتابعة الآن" : "بانتظار إكمال 24س"];
+        }),
+        { textCols: [2], statusCol: 6, statusType: "leads" }
+      );
+
+      writeStyledSheet(ss, "المالية",
+        ["التاريخ", "المصدر / المتجر", "التصنيف", "المبلغ الأصلي", "العملة", "المعادل بالدولار ($)", "ملاحظة"],
+        (state.finances || []).filter(i => !i.deleted).map(i => {
+          const usd = i.currency === "IQD" ? +(Number(i.amount) / rate).toFixed(2) : Number(i.amount);
+          return [i.date, i.source, i.category || "", Number(i.amount || 0), i.currency || "USD", usd, i.note || ""];
+        }),
+        { textCols: [1], numberCols: [4], usdCols: [6] }
+      );
+
+      // 3. بناء ورقة الملخص التنفيذي بالمعادلات الحية في المقدمة
+      buildExecutiveDashboard(ss, state);
+
+    } catch (reportError) {
+      const storeWarning = storeFilesResult.failed
+        ? "؛ تعذر تحديث " + storeFilesResult.failed + " من ملفات المتاجر" : "";
+      return jsonOut({ ok: true, revision: revisionOf(raw), warning: "تم حفظ البيانات لكن تعذر تحديث بعض أوراق التقارير: " + String(reportError) + storeWarning, storeFiles: storeFilesResult });
+    }
+      const storeFilesWarning = storeFilesResult.failed
+        ? "تعذر تحديث " + storeFilesResult.failed + " من ملفات المتاجر؛ ستتم المحاولة في المزامنة التالية."
+        : "";
+      return jsonOut({ ok: true, revision: revisionOf(raw), syncedAt: Date.now(), storeFiles: storeFilesResult, warning: storeFilesWarning });
+
+}
+
+function readBusinessSnapshot_() {
+  const sh = ssForReports().getSheetByName(STORE_SHEET);
+  return sh && sh.getLastRow() ? sh.getRange(1, 1, sh.getLastRow(), 1).getValues().map(r => r[0] || "").join("") : "";
+}
+function acquireReportLease_() {
+  // Called only while the script lock is held.
+  const props = PropertiesService.getScriptProperties(), now = Date.now();
+  const current = JSON.parse(props.getProperty("REPORT_LEASE") || "null");
+  if (current && current.until > now) return null;
+  const lease = { id: Utilities.getUuid(), until: now + 360000 };
+  props.setProperty("REPORT_LEASE", JSON.stringify(lease));
+  return lease.id;
+}
+function releaseReportLease_(id) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return; // Lease expires automatically.
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const current = JSON.parse(props.getProperty("REPORT_LEASE") || "null");
+    if (current && current.id === id) props.deleteProperty("REPORT_LEASE");
+  } finally { lock.releaseLock(); }
+}
+
+// Install once from the editor. The bound spreadsheet is the source of truth.
+function installMaintenanceTrigger() {
+  const name = "runDashboardMaintenance";
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === name).forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger(name).timeBased().everyMinutes(15).create();
+}
+function runDashboardMaintenance() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  let raw;
+  try { raw = readBusinessSnapshot_(); } finally { lock.releaseLock(); }
+  if (!raw) return;
+  // Independent failures: a backup failure must not prevent report refresh.
+  try { backupBusinessSnapshot_(raw); } catch (err) { console.error("Backup failed: " + String(err)); }
+  const response = doPost({ postData: { contents: JSON.stringify({ token: SECRET_KEY, action: "reports", revision: revisionOf(raw) }) } });
+  const result = JSON.parse(response.getContent());
+  if (!result.ok || result.warning) console.warn("Report refresh: " + (result.error || result.warning || "failed"));
+}
+// Set BACKUP_FOLDER_ID in Script Properties to a private Drive folder before installing the trigger.
+// One successful snapshot per Baghdad calendar day; retain the latest seven daily files.
+function backupBusinessSnapshot_(raw) {
+  const props = PropertiesService.getScriptProperties();
+  const folderId = props.getProperty("BACKUP_FOLDER_ID");
+  if (!folderId) throw new Error("Set BACKUP_FOLDER_ID before enabling backups");
+  const day = Utilities.formatDate(new Date(), "Asia/Baghdad", "yyyy-MM-dd");
+  const folder = DriveApp.getFolderById(folderId);
+  const name = "dashboard-" + day + ".json";
+  const existing = folder.getFilesByName(name);
+  if (!existing.hasNext()) {
+    const payload = JSON.stringify({ format: 1, createdAt: new Date().toISOString(), revision: revisionOf(raw), state: JSON.parse(raw) });
+    folder.createFile(name, payload, MimeType.PLAIN_TEXT);
+  }
+  const files = [], it = folder.getFiles();
+  while (it.hasNext()) { const f = it.next(); if (/^dashboard-\d{4}-\d{2}-\d{2}\.json$/.test(f.getName())) files.push(f); }
+  files.sort((a,b) => b.getName().localeCompare(a.getName()));
+  files.slice(7).forEach(f => f.setTrashed(true));
+}
+// Non-destructive restore drill: set RESTORE_BACKUP_FILE_ID in Script Properties.
+// Creates a separate spreadsheet; never overwrites the live data.
+function restoreBackupToTestSpreadsheet() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty("RESTORE_BACKUP_FILE_ID");
+  if (!id) throw new Error("Set RESTORE_BACKUP_FILE_ID");
+  const data = JSON.parse(DriveApp.getFileById(id).getBlob().getDataAsString());
+  if (data.format !== 1 || !data.state || revisionOf(JSON.stringify(data.state)) !== data.revision) throw new Error("Invalid backup or revision mismatch");
+  const ss = SpreadsheetApp.create("Dashboard restore test " + new Date().toISOString());
+  saveCentralStoreState_(ss, data.state);
+  const sh = ss.getSheetByName(STORE_SHEET);
+  const raw = sh.getRange(1,1,sh.getLastRow(),1).getValues().map(r => r[0] || "").join("");
+  if (revisionOf(raw) !== data.revision) throw new Error("Restore verification failed");
+  console.log("Restore test verified: " + ss.getUrl());
+  return ss.getUrl();
+}
