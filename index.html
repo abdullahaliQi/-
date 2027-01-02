@@ -208,7 +208,7 @@
         <div id="fdList" class="work-list"></div><p id="fdMessage" role="status" class="work-meta"></p>
         <div class="work-actions"><button type="button" class="btn btn-soft" id="fdBackup">تصدير سجل المتابعات</button><button type="button" class="btn btn-soft" id="fdRestore">استعادة السجل</button><input id="fdFile" type="file" accept=".json,application/json" hidden></div>
       </div>
-      <div class="card stack-sm"><h3>البيانات الشخصية</h3><p>تُحفظ في ملف Google Sheets الشخصي المنفصل، ولا تدخل في مزامنة المتجر. استخدم حساباً خاصاً ولا تشارك رابط الربط أو المفتاح.</p><div class="work-actions"><button class="btn btn-soft" id="workBackup">تصدير نسخة شخصية</button><button class="btn btn-soft" id="workRestore">استعادة نسخة شخصية</button><input id="workFile" type="file" accept=".json,application/json" hidden></div><p id="workStorageStatus" role="status"></p></div>
+      <div class="card stack-sm"><h3>البيانات الشخصية</h3><p>تُحفظ في ملف Google Sheets الشخصي المنفصل، ولا تدخل في مزامنة المتجر. استخدم حساباً خاصاً ولا تشارك رابط الربط أو المفتاح.</p><p id="personalSyncStatus" role="status" aria-live="polite" class="work-meta">لم يتم الاتصال بالملف الشخصي بعد.</p><div class="work-actions"><button class="btn btn-soft" id="personalReload" type="button" hidden>إعادة تحميل أحدث نسخة سحابية</button><button class="btn btn-soft" id="workBackup">تصدير نسخة شخصية</button><button class="btn btn-soft" id="workRestore">استعادة نسخة شخصية</button><input id="workFile" type="file" accept=".json,application/json" hidden></div><p id="workStorageStatus" role="status"></p></div>
     </section>
     <dialog id="workDialog" class="work-dialog" aria-labelledby="workDialogTitle">
       <form id="workForm" class="stack-md entry-dialog"><h2 id="workDialogTitle">مهمة جديدة</h2><p class="entry-hint">أدخل عنوان المهمة وحدد المتجر والموعد عند الحاجة.</p>
@@ -1249,7 +1249,7 @@
       <button id="cloudConnect" class="btn btn-primary">اتصال وتحميل</button><p id="cloudSetupMessage" role="status"></p>
     </div>
   </div>
-  <div id="personalSaving" style="position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,.65);text-align:center;padding:20vh 20px;color:white" hidden>جارٍ الحفظ الشخصي…</div>
+  <div id="personalSaving" role="status" aria-live="polite" style="position:fixed;right:16px;bottom:16px;z-index:99998;background:rgba(20,30,40,.94);text-align:center;padding:12px 18px;color:white;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.22);pointer-events:none;max-width:min(90vw,420px)" hidden>جارٍ الحفظ الشخصي…</div>
 
   <!-- 1. البيانات الثابتة -->
   <script defer src="js/data/constants.js?v=20270102"></script>
@@ -1259,9 +1259,9 @@
   <!-- 2. البنية الأساسية -->
   <script defer src="js/core/effects.js?v=20270102"></script>
   <script defer src="js/core/utils.js?v=20270102"></script>
-  <script defer src="js/core/state.js?v=20270102"></script>
+  <script defer src="js/core/state.js?v=20270102-b"></script>
   <script defer src="js/core/sync-timers.js?v=20270102"></script>
-  <script defer src="js/core/cloud-first.js?v=20270102"></script>
+  <script defer src="js/core/cloud-first.js?v=20270102-b"></script>
 
   <!-- 3. الميزات -->
   <script defer src="js/features/store-profile.js?v=20270102"></script>
@@ -1283,8 +1283,8 @@
   <script defer src="js/features/store-accounts.js?v=20270101a"></script>
   <script defer src="js/main.js?v=20270102"></script>
   <script defer src="js/features/command-center.js?v=20270102"></script>
-  <script defer src="js/features/workspace.js?v=20270102"></script>
-  <script defer src="js/features/followup-desk.js?v=20270102"></script>
+  <script defer src="js/features/workspace.js?v=20270102-b"></script>
+  <script defer src="js/features/followup-desk.js?v=20270102-b"></script>
   <script defer src="js/features/job-opportunities.js?v=20270102"></script>
   <script defer src="js/features/personal-entry.js?v=20270102"></script>
 </body>
