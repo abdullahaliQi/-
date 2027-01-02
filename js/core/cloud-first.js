@@ -1,7 +1,8 @@
 /* Cloud-first persistence. Only connection settings are stored in this browser. */
 const CLOUD_CONFIG_KEY = 'dashboard_cloud_connections_v1';
 let cloudReady = false, businessRevision = null, personalRevision = null, personalData = { tasks: [], records: [], jobs: [] };
-let businessDirty = false, businessBusy = false, businessConflict = false, businessTimer = null, businessGeneration = 0, personalBusy = false;
+let businessDirty = false, businessBusy = false, businessConflict = false, businessTimer = null, businessGeneration = 0;
+let personalBusy = false, personalPendingCount = 0, personalConflict = false, personalQueue = Promise.resolve();
 const cloudEl = id => document.getElementById(id);
 function cloudStatus(text, status = '') { setCloudUiStatus(status, text); }
 function connectionConfig() { try {
@@ -128,27 +129,158 @@ async function reloadBusiness(silent = false) {
         cloudSyncInFlight = false;
     }
 }
-async function savePersonalPart(key, value) {
-    if (!cloudReady || personalBusy)
-        throw Error('الاتصال الشخصي غير جاهز');
-    personalBusy = true;
-    const next = { ...personalData, [key]: value };
+const PERSONAL_DATA_KEYS = new Set(['tasks', 'records', 'jobs']);
+function clonePersonalValue(value) {
+    return JSON.parse(JSON.stringify(value));
+}
+function normalizePersonalState(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value) ||
+        !Array.isArray(value.tasks) || !Array.isArray(value.records) ||
+        (value.jobs !== undefined && !Array.isArray(value.jobs)))
+        throw Error('الملف الشخصي غير صالح؛ لم يتم تغيير البيانات');
+    return clonePersonalValue({ tasks: value.tasks, records: value.records, jobs: value.jobs || [] });
+}
+function samePersonalState(a, b) {
+    try { return JSON.stringify(normalizePersonalState(a)) === JSON.stringify(normalizePersonalState(b)); }
+    catch { return false; }
+}
+function setPersonalSyncStatus(status, message) {
+    const label = cloudEl('personalSyncStatus');
+    if (label) {
+        label.textContent = message;
+        label.dataset.status = status;
+    }
+    const reload = cloudEl('personalReload');
+    if (reload) {
+        reload.hidden = !personalConflict;
+        reload.disabled = status === 'loading' || personalPendingCount > 0;
+    }
     const overlay = cloudEl('personalSaving');
-    overlay.hidden = false;
-    try {
-        const r = await cloudRequest(connectionConfig().personal, 'POST', { state: next, revision: personalRevision });
-        personalRevision = r.revision;
-        personalData = next;
-        return true;
-    }
-    catch (e) {
-        throw Error(e.conflict ? 'تغير السجل في جهاز آخر؛ صدّر نسخة ثم أعد تحميل الصفحة' : e.message);
-    }
-    finally {
-        personalBusy = false;
-        overlay.hidden = true;
+    if (overlay) {
+        overlay.hidden = status !== 'saving';
+        overlay.textContent = message;
     }
 }
+function markPersonalConflict(message) {
+    personalConflict = true;
+    setPersonalSyncStatus('conflict', message || 'توقف الحفظ بسبب تعارض. صدّر نسخك ثم أعد تحميل أحدث نسخة من الملف الشخصي.');
+}
+async function postPersonalWithVerification(cfg, next, baseRevision) {
+    const payload = { state: next, revision: baseRevision };
+    try {
+        return await cloudRequest(cfg, 'POST', payload);
+    }
+    catch (postError) {
+        let remote;
+        try {
+            remote = await cloudRequest(cfg);
+        }
+        catch (verifyError) {
+            markPersonalConflict('تعذر التحقق من نتيجة الحفظ بعد انقطاع الاتصال. أوقفنا الكتابة لحماية البيانات؛ صدّر النسخ المحلية ثم أعد تحميل الملف الشخصي.');
+            throw Error('تعذر التحقق من نتيجة الحفظ؛ تم إيقاف عمليات الكتابة مؤقتاً لحماية البيانات.');
+        }
+        // A POST may have committed even when its response was lost.
+        if (samePersonalState(remote.state, next)) return remote;
+        if (postError.conflict || remote.revision !== baseRevision) {
+            markPersonalConflict('تعارض: تغيّرت البيانات الشخصية في جهاز آخر. صدّر نسخك ثم أعد تحميل أحدث نسخة قبل متابعة التعديل.');
+            throw Error('تغيّرت البيانات في جهاز آخر؛ لم ندمج التغييرات تلقائياً حتى لا نفقد بيانات.');
+        }
+        // The remote revision is unchanged, so the first POST did not commit. Retry once.
+        try {
+            return await cloudRequest(cfg, 'POST', payload);
+        }
+        catch (retryError) {
+            let afterRetry;
+            try {
+                afterRetry = await cloudRequest(cfg);
+            }
+            catch (verifyRetryError) {
+                markPersonalConflict('تعذر التأكد من نتيجة إعادة المحاولة. أوقفنا الحفظ لحماية البيانات؛ صدّر النسخ ثم أعد تحميل أحدث نسخة.');
+                throw Error('تعذر التأكد من نتيجة الحفظ؛ أوقفنا عمليات الكتابة مؤقتاً.');
+            }
+            if (samePersonalState(afterRetry.state, next)) return afterRetry;
+            if (retryError.conflict || afterRetry.revision !== baseRevision) {
+                markPersonalConflict('تعارض: تغيّرت البيانات الشخصية أثناء إعادة المحاولة. صدّر نسخك ثم أعد تحميل أحدث نسخة.');
+                throw Error('تعارض في مراجعة الملف الشخصي؛ لم يتم استبدال بيانات الجهاز الآخر.');
+            }
+            throw Error('لم يتم الحفظ بعد إعادة المحاولة: ' + (retryError.message || postError.message));
+        }
+    }
+}
+async function savePersonalPart(key, value) {
+    if (!cloudReady) throw Error('الاتصال بالملف الشخصي غير جاهز');
+    if (!PERSONAL_DATA_KEYS.has(key) || !Array.isArray(value)) throw Error('نوع بيانات شخصية غير صالح');
+    if (personalConflict) throw Error('الحفظ متوقف بسبب تعارض سابق؛ أعد تحميل أحدث نسخة أولاً');
+    let snapshot;
+    try { snapshot = clonePersonalValue(value); }
+    catch { throw Error('تعذر تجهيز البيانات للحفظ'); }
+
+    personalPendingCount++;
+    personalBusy = true;
+    setPersonalSyncStatus('pending', 'هناك تغييرات شخصية بانتظار الحفظ (' + personalPendingCount + ')…');
+
+    const operation = personalQueue.then(async () => {
+        if (personalConflict) throw Error('الحفظ متوقف بسبب تعارض؛ أعد تحميل أحدث نسخة أولاً');
+        const cfg = connectionConfig().personal;
+        const baseRevision = personalRevision;
+        const next = normalizePersonalState({ ...personalData, [key]: snapshot });
+        setPersonalSyncStatus('saving', 'جارٍ حفظ البيانات الشخصية…');
+        const result = await postPersonalWithVerification(cfg, next, baseRevision);
+        personalRevision = result.revision;
+        personalData = next;
+        return true;
+    });
+
+    let operationError = '';
+    const tracked = operation.then(value => value, error => {
+        operationError = 'لم يتم حفظ البيانات الشخصية: ' + (error.message || 'خطأ غير معروف');
+        throw error;
+    }).finally(() => {
+        personalPendingCount = Math.max(0, personalPendingCount - 1);
+        personalBusy = personalPendingCount > 0;
+        if (personalConflict) return;
+        if (personalPendingCount > 0) {
+            setPersonalSyncStatus('pending', 'هناك تغييرات شخصية بانتظار الحفظ (' + personalPendingCount + ')…');
+        } else if (operationError) {
+            setPersonalSyncStatus('error', operationError);
+        } else {
+            setPersonalSyncStatus('saved', 'تم حفظ البيانات الشخصية في Google Sheets.');
+        }
+    });
+    // Keep the queue usable after a failed operation; conflict state blocks unsafe writes.
+    personalQueue = tracked.catch(() => undefined);
+    return tracked;
+}
+async function reloadPersonalFromCloud() {
+    if (!cloudReady) return false;
+    if (personalPendingCount) {
+        setPersonalSyncStatus('pending', 'انتظر اكتمال عمليات الحفظ المعلّقة قبل إعادة التحميل.');
+        return false;
+    }
+    if (!confirm('قبل إعادة التحميل، صدّر نسخ المهام والمتابعات وفرص العمل. أي تعديلات لم تُحفظ قد لا تكون ضمن النسخ. هل تريد تحميل أحدث نسخة سحابية واستبدال العرض الحالي؟')) return false;
+    try {
+        setPersonalSyncStatus('loading', 'جارٍ تحميل أحدث نسخة من الملف الشخصي…');
+        const result = await cloudRequest(connectionConfig().personal);
+        const fresh = normalizePersonalState(result.state);
+        const validRows = (rows, field) => rows.every(row => row && typeof row === 'object' && typeof row[field] === 'string' && row[field].trim());
+        if (!validRows(fresh.tasks, 'title') || !validRows(fresh.records, 'subject') || !validRows(fresh.jobs, 'name'))
+            throw Error('توجد سجلات شخصية غير صالحة؛ لم يتم استبدال العرض الحالي');
+        personalData = fresh;
+        personalRevision = result.revision;
+        workspaceCloud.load(fresh.tasks);
+        followupCloud.load(fresh.records);
+        jobsCloud.load(fresh.jobs);
+        personalConflict = false;
+        setPersonalSyncStatus('saved', 'تم تحميل أحدث نسخة شخصية بنجاح.');
+        if (typeof showToast === 'function') showToast('تم تحديث البيانات الشخصية من السحابة');
+        return true;
+    }
+    catch (error) {
+        setPersonalSyncStatus('error', 'تعذر تحميل البيانات الشخصية: ' + (error.message || 'خطأ غير معروف'));
+        return false;
+    }
+}
+window.reloadPersonalFromCloud = reloadPersonalFromCloud;
 window.addEventListener('beforeunload', e => { if (businessDirty || businessBusy || personalBusy) {
     e.preventDefault();
     e.returnValue = '';
@@ -224,15 +356,20 @@ async function startCloud({ auto = false } = {}) {
         state.sheetConfig = { ...business, lastSyncAt: Date.now() };
         businessRevision = b.revision;
         personalRevision = p.revision;
-        personalData = ps;
-        workspaceCloud.load(ps.tasks);
-        followupCloud.load(ps.records);
-        jobsCloud.load(ps.jobs || []);
+        personalData = normalizePersonalState(ps);
+        personalConflict = false;
+        personalPendingCount = 0;
+        personalBusy = false;
+        personalQueue = Promise.resolve();
+        workspaceCloud.load(personalData.tasks);
+        followupCloud.load(personalData.records);
+        jobsCloud.load(personalData.jobs);
         cloudReady = true;
         businessDirty = false;
         businessConflict = false;
         cloudEl('cloudSetup').hidden = true;
         cloudStatus('محفوظ في السحابة', 'connected');
+        setPersonalSyncStatus('saved', 'تم الاتصال بالملف الشخصي وحُملت البيانات بنجاح.');
         renderAll();
         document.dispatchEvent(new CustomEvent('dashboard:rendered'));
     }
@@ -250,6 +387,9 @@ document.addEventListener('DOMContentLoaded', () => {
     cloudEl('personalUrl').value = cfg.personal?.url || '';
     cloudEl('personalKey').value = cfg.personal?.secret || '';
     cloudEl('cloudConnect').addEventListener('click', () => startCloud());
+    const personalReloadButton = cloudEl('personalReload');
+    if (personalReloadButton) personalReloadButton.addEventListener('click', reloadPersonalFromCloud);
+    setPersonalSyncStatus('idle', 'لم يتم الاتصال بالملف الشخصي بعد.');
     cloudEl('cloudReload').addEventListener('click', () => openCloudSetup('إعادة تحميل الصفحة وفتح شاشة الربط؟ تأكد من حفظ أو تصدير التغييرات المعلقة.'));
     cloudEl('cloudSettings').addEventListener('click', () => openCloudSetup('تغيير إعدادات الربط؟ سيعاد تحميل الصفحة.'));
     ['gasUrlInput', 'gasSecretInput', 'gasAutoSyncCheck'].forEach(id => { const e = cloudEl(id); if (e)

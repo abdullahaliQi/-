@@ -167,7 +167,7 @@ function migrateState(rawObj = null) {
         deleted: !!r.deleted
       }))
       : [];
-    const replies = parsedReplies.length ? parsedReplies : defaults.replies;
+    const replies = Array.isArray(parsed.replies) ? parsedReplies : defaults.replies;
 
     let theme = parsed.theme || (parsed.darkMode === false ? 'daylight' : 'luxury');
     if (!['luxury', 'daylight', 'lite'].includes(theme)) theme = 'luxury';
