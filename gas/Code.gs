@@ -1,5 +1,5 @@
 /**
- * Google Apps Script v5.0 — Executive Dashboard + Products + Expenses + Conditional Formatting
+ * Google Apps Script — Admin API, Store Accounts and Store Portal
  * 1. ضع المفتاح السري المطابق للوحة التحكم في SECRET_KEY
  * 2. Deploy -> New deployment -> Web app (Execute as: Me, Who has access: Anyone)
  */
@@ -180,10 +180,16 @@ function doPost(e) {
    ========================================================= */
 const STORE_ACCOUNTS_SHEET = "_StoreAccounts";
 const STORE_ACCOUNT_AUDIT_SHEET = "_StoreAccountAudit";
-const STORE_ACCOUNT_HASH_VERSION = "pbkdf2-hmac-sha256-v2-10000";
-// Apps Script Utilities HMAC calls are comparatively slow; 10,000 rounds keep
-// demo logins responsive. Do not use this reduced work factor for real customer accounts.
-const STORE_ACCOUNT_HASH_ROUNDS = 10000;
+// New accounts use the 120k profile. Both historical formats remain readable
+// so deploying this revision does not invalidate previously-created accounts.
+const STORE_ACCOUNT_HASH_VERSION = "pbkdf2-hmac-sha256-v3-120000";
+const STORE_ACCOUNT_HASH_ROUNDS = 120000;
+const STORE_ACCOUNT_HASH_ROUNDS_BY_VERSION = {
+  "pbkdf2-hmac-sha256-v1": 120000,
+  "pbkdf2-hmac-sha256-v2-10000": 10000,
+  "pbkdf2-hmac-sha256-v3-120000": 120000
+};
+const STORE_ACCOUNT_LEGACY_HASH_VERSION = "pbkdf2-hmac-sha256-v2-10000";
 const STORE_ACCOUNT_HEADERS = [
   "Account ID", "Store ID", "Username", "Username Key", "Password Salt",
   "Password Hash", "Hash Version", "Active", "Created At", "Updated At", "Last Login At"
@@ -211,24 +217,59 @@ function storePasswordPepper_() {
   const props = PropertiesService.getScriptProperties();
   let pepper = props.getProperty("STORE_PASSWORD_PEPPER");
   if (!pepper) {
+    // Never silently rotate the pepper: existing password hashes cannot be
+    // verified or migrated without the exact original value.
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const accounts = ss && ss.getSheetByName(STORE_ACCOUNTS_SHEET);
+    if (accounts && accounts.getLastRow() > 1) {
+      const hashes = accounts.getRange(2, 6, accounts.getLastRow() - 1, 1).getValues();
+      if (hashes.some(row => String(row[0] || "").trim())) {
+        throw new Error("إعداد STORE_PASSWORD_PEPPER مفقود بينما توجد حسابات محفوظة. استعد القيمة الأصلية من Script Properties قبل متابعة تسجيل الدخول أو إدارة الحسابات؛ لا تنشئ مفتاحاً جديداً.");
+      }
+    }
     pepper = Utilities.getUuid() + "-" + Utilities.getUuid() + "-" + Utilities.getUuid();
     props.setProperty("STORE_PASSWORD_PEPPER", pepper);
   }
   return pepper;
 }
 
-function hashStorePassword_(password, salt) {
-  // PBKDF2-HMAC-SHA256, 10,000 iterations, 256-bit output.
-  // The pepper is kept in Script Properties and is never returned to clients.
+function storeAccountHashRounds_(version) {
+  return Number(STORE_ACCOUNT_HASH_ROUNDS_BY_VERSION[String(version || "")]) || 0;
+}
+
+function hashStorePasswordWithRounds_(password, salt, rounds) {
+  const workFactor = Number(rounds);
+  if (!Number.isInteger(workFactor) || workFactor < 10000 || workFactor > 600000) {
+    throw new Error("إعداد عدد جولات تجزئة كلمة المرور غير صالح.");
+  }
+  // PBKDF2-HMAC-SHA256, one 256-bit block. Keep the pepper in Script Properties.
   const keyBytes = Utilities.newBlob(String(password) + "|" + storePasswordPepper_(), "text/plain").getBytes();
   const saltBlock = Utilities.newBlob(String(salt), "text/plain").getBytes().concat([0, 0, 0, 1]);
   let u = Utilities.computeHmacSha256Signature(saltBlock, keyBytes);
   const derived = u.slice();
-  for (let round = 1; round < STORE_ACCOUNT_HASH_ROUNDS; round++) {
+  for (let round = 1; round < workFactor; round++) {
     u = Utilities.computeHmacSha256Signature(u, keyBytes);
     for (let i = 0; i < derived.length; i++) derived[i] = derived[i] ^ u[i];
   }
   return Utilities.base64EncodeWebSafe(derived);
+}
+
+function hashStorePassword_(password, salt) {
+  return hashStorePasswordWithRounds_(password, salt, STORE_ACCOUNT_HASH_ROUNDS);
+}
+
+// Run manually from the Apps Script editor to measure the selected work factor
+// on the actual Google account/runtime. This function is not exposed by doPost.
+function benchmarkStorePasswordHash_() {
+  const startedAt = Date.now();
+  hashStorePassword_("temporary-benchmark-password", "temporary-benchmark-salt");
+  const result = {
+    hashVersion: STORE_ACCOUNT_HASH_VERSION,
+    rounds: STORE_ACCOUNT_HASH_ROUNDS,
+    elapsedMs: Date.now() - startedAt
+  };
+  Logger.log(JSON.stringify(result));
+  return result;
 }
 
 function readCentralStoreState_(ss) {
@@ -351,6 +392,10 @@ const STORE_PORTAL_SESSION_PREFIX = "STORE_PORTAL_SESSION_";
 const STORE_PORTAL_SESSION_TTL_SECONDS = 21600; // 6 hours; CacheService max TTL.
 const STORE_PORTAL_LOGIN_WINDOW_SECONDS = 900;
 const STORE_PORTAL_MAX_LOGIN_ATTEMPTS = 7;
+// Unknown usernames share a separate ceiling to slow username-enumeration scans
+// without allowing failed guesses against one account to lock every other store.
+const STORE_PORTAL_UNKNOWN_LOGIN_MAX_ATTEMPTS = 10;
+const STORE_PORTAL_UNKNOWN_LOGIN_CACHE_KEY = "STORE_PORTAL_UNKNOWN_LOGIN";
 const STORE_PORTAL_ORDER_STATUSES = ["بانتظار التأكيد", "تم التثبيت", "قيد التوصيل", "تم التوصيل", "راجع"];
 const STORE_PORTAL_INQUIRY_STATUSES = ["جديد", "تم التواصل", "بانتظار الرد", "متابعة لاحقاً", "مغلق"];
 const STORE_PORTAL_AUDIT_SHEET = "_StorePortalAudit";
@@ -574,7 +619,9 @@ function handleStorePortalLogin_(body, ss) {
   const username = String(body.username || "").trim();
   const usernameKey = username.toLowerCase();
   const password = String(body.password || "");
-  if (username.length > 32 || password.length > 128 || !username || !password) return jsonOut({ ok: false, error: "اسم المستخدم أو كلمة المرور غير صحيحة." });
+  if (username.length > 32 || password.length > 128 || !username || !password) {
+    return jsonOut({ ok: false, error: "اسم المستخدم أو كلمة المرور غير صحيحة." });
+  }
 
   const cache = CacheService.getScriptCache();
   const limiterKey = "STORE_PORTAL_LOGIN_" + portalTokenDigest_(usernameKey).slice(0, 48);
@@ -588,17 +635,38 @@ function handleStorePortalLogin_(body, ss) {
   const lastRow = accounts.getLastRow();
   const rows = lastRow > 1 ? accounts.getRange(2, 1, lastRow - 1, STORE_ACCOUNT_HEADERS.length).getValues() : [];
   const row = rows.find(r => String(r[3] || "").toLowerCase() === usernameKey) || null;
-  // Always perform the expensive password derivation for unknown users too, reducing user-enumeration timing signals.
+
+  let unknownLimiter = {};
+  if (!row) {
+    try { unknownLimiter = JSON.parse(cache.get(STORE_PORTAL_UNKNOWN_LOGIN_CACHE_KEY) || "{}"); } catch (ignore) {}
+    if (Number(unknownLimiter.count || 0) >= STORE_PORTAL_UNKNOWN_LOGIN_MAX_ATTEMPTS) {
+      return jsonOut({ ok: false, error: "تعذر إكمال تسجيل الدخول حالياً. تحقق من بيانات الحساب وحاول لاحقاً." });
+    }
+  }
+
+  // Preserve compatibility with both historic formats. Rows without a version
+  // were written by the v2 server, so interpret them as the 10k legacy format.
+  const storedVersion = row ? String(row[6] || STORE_ACCOUNT_LEGACY_HASH_VERSION) : "";
+  const rounds = row ? storeAccountHashRounds_(storedVersion) : STORE_ACCOUNT_HASH_ROUNDS;
   const salt = row ? String(row[4] || "") : "portal-invalid-user-salt";
   const expectedHash = row ? String(row[5] || "") : "invalid-user-hash";
   let actualHash = "";
-  try { actualHash = hashStorePassword_(password, salt); } catch (ignore) {}
+  try { actualHash = hashStorePasswordWithRounds_(password, salt, rounds || STORE_ACCOUNT_HASH_ROUNDS); } catch (ignore) {}
   const passwordMatches = portalTimingSafeEqual_(actualHash, expectedHash);
   const active = !!row && (row[7] === true || String(row[7]).toLowerCase() === "true");
-  const hashVersionOk = !!row && String(row[6] || STORE_ACCOUNT_HASH_VERSION) === STORE_ACCOUNT_HASH_VERSION;
-  if (!row || !active || !hashVersionOk || !passwordMatches || !password) {
+  // Legacy 10k rows get a current-cost dummy derivation on failed/inactive
+  // attempts to reduce timing differences without doubling successful upgrades.
+  if (row && rounds > 0 && rounds < STORE_ACCOUNT_HASH_ROUNDS && (!passwordMatches || !active)) {
+    try { hashStorePasswordWithRounds_(password, salt + "|timing", STORE_ACCOUNT_HASH_ROUNDS); } catch (ignore) {}
+  }
+  const supportedHashVersion = !!row && rounds > 0;
+  if (!row || !active || !supportedHashVersion || !passwordMatches || !password) {
     limiter.count = Number(limiter.count || 0) + 1;
     cache.put(limiterKey, JSON.stringify(limiter), STORE_PORTAL_LOGIN_WINDOW_SECONDS);
+    if (!row) {
+      unknownLimiter.count = Number(unknownLimiter.count || 0) + 1;
+      cache.put(STORE_PORTAL_UNKNOWN_LOGIN_CACHE_KEY, JSON.stringify(unknownLimiter), STORE_PORTAL_LOGIN_WINDOW_SECONDS);
+    }
     return jsonOut({ ok: false, error: "اسم المستخدم أو كلمة المرور غير صحيحة." });
   }
 
@@ -606,13 +674,28 @@ function handleStorePortalLogin_(body, ss) {
   const store = (snapshot.state?.stores || []).find(s => String(s.id) === String(row[1]) && !s.deleted);
   if (!store) return jsonOut({ ok: false, error: "المتجر المرتبط بالحساب غير نشط." });
 
+  // Upgrade 10k legacy hashes only after a successful password check. The v1
+  // 120k format has identical derivation parameters, so only its label changes.
+  const rowIndex = rows.indexOf(row) + 2;
+  let accountUpdatedAt = Number(row[9] || 0);
+  if (storedVersion !== STORE_ACCOUNT_HASH_VERSION) {
+    if (rounds !== STORE_ACCOUNT_HASH_ROUNDS) {
+      const upgradedSalt = Utilities.getUuid() + Utilities.getUuid();
+      const upgradedHash = hashStorePassword_(password, upgradedSalt);
+      accounts.getRange(rowIndex, 5, 1, 3).setValues([[upgradedSalt, upgradedHash, STORE_ACCOUNT_HASH_VERSION]]);
+    } else {
+      accounts.getRange(rowIndex, 7).setValue(STORE_ACCOUNT_HASH_VERSION);
+    }
+    accountUpdatedAt = Math.max(Date.now(), accountUpdatedAt + 1);
+    accounts.getRange(rowIndex, 10).setValue(accountUpdatedAt);
+  }
+
   const token = Utilities.getUuid().replace(/-/g, "") + Utilities.getUuid().replace(/-/g, "");
   const session = {
     accountId: String(row[0]), storeId: String(row[1]), username: String(row[2]),
-    accountUpdatedAt: Number(row[9] || 0), issuedAt: Date.now()
+    accountUpdatedAt: accountUpdatedAt, issuedAt: Date.now()
   };
   cache.put(STORE_PORTAL_SESSION_PREFIX + portalTokenDigest_(token), JSON.stringify(session), STORE_PORTAL_SESSION_TTL_SECONDS);
-  const rowIndex = rows.indexOf(row) + 2;
   accounts.getRange(rowIndex, 11).setValue(Date.now());
   cache.remove(limiterKey);
   const account = { accountId: String(row[0]), storeId: String(row[1]), username: String(row[2]) };
@@ -1035,7 +1118,7 @@ function buildExecutiveDashboard(ss, state) {
   try { ss.setActiveSheet(sh); ss.moveActiveSheet(1); } catch (ignore) { }
 
   sh.getRange("A1:F1").merge()
-    .setValue("💎 الملخص التنفيذي للعمليات والمبيعات والمصروفات — تحديث تلقائي v5.0")
+    .setValue("💎 الملخص التنفيذي للعمليات والمبيعات والمصروفات — تحديث تلقائي")
     .setBackground("#1e3a8a").setFontColor("#ffffff").setFontWeight("bold").setFontSize(13)
     .setHorizontalAlignment("center").setVerticalAlignment("middle");
   sh.setRowHeight(1, 38);
