@@ -12,7 +12,7 @@
     const str = (s, n) => typeof s === 'string' ? s.slice(0, n) : '';
     const own = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
     const clean = r => ({ id: str(r.id, 150) || uid(), store: str(r.store, 150) || 'all', kind: own(kinds, r.kind) ? r.kind : 'follow', status: own(statuses, r.status) ? r.status : 'open', refType: ['order', 'lead'].includes(r.refType) ? r.refType : '', refId: str(r.refId, 150), refLabel: str(r.refLabel, 300), subject: str(r.subject, 160), note: str(r.note, 3000), share: str(r.share, 2000), due: dateOK(r.due) ? r.due : '', time: timeOK(r.time) ? r.time : '', created: str(r.created, 40), updated: str(r.updated, 40), history: Array.isArray(r.history) ? r.history.filter(h => h && typeof h === 'object').slice(-500).map(h => ({ at: str(h.at, 40), action: str(h.action, 160), note: str(h.note, 3000) })) : [] });
-    let records = [], editing = null, storeAtOpen = 'all', refs = [], healthy = true, previous = null;
+    let records = [], editing = null, storeAtOpen = 'all', refs = [], healthy = true, previous = null, saveBusy = false;
     const scope = () => state.activeStoreId || 'all';
     const visible = () => records.filter(r => scope() === 'all' || r.store === scope());
     const storeName = id => id === 'all' ? 'عام' : (activeItems(state.stores).find(s => String(s.id) === id)?.name || 'متجر غير متاح');
@@ -36,19 +36,31 @@
         msg('تعذر قراءة السجل المحلي. لم يتم استبداله؛ احتفظ ببيانات المتصفح قبل المتابعة.');
     }
     window.followupCloud = { refresh: render, snapshot: () => records, load: data => { records = Array.isArray(data) ? data.filter(r => r && typeof r.subject === 'string' && r.subject.trim()).map(clean) : []; healthy = true; render(); } };
-    async function save(next) { if (!healthy) {
-        msg('تعذر قراءة النسخة القديمة.');
-        return false;
-    } try {
-        await savePersonalPart('records', next);
-        records = next;
-        msg('تم الحفظ في الملف الشخصي.');
-        return true;
+    async function save(next) {
+        if (!healthy) {
+            msg('تعذر قراءة النسخة القديمة.');
+            return false;
+        }
+        if (saveBusy) {
+            msg('هناك عملية حفظ للمتابعات جارية؛ انتظر اكتمالها.');
+            return false;
+        }
+        saveBusy = true;
+        msg('جارٍ حفظ سجل المتابعات…');
+        try {
+            await savePersonalPart('records', next);
+            records = next;
+            msg('تم الحفظ في الملف الشخصي.');
+            return true;
+        }
+        catch (e) {
+            msg('لم يتم الحفظ: ' + e.message);
+            return false;
+        }
+        finally {
+            saveBusy = false;
+        }
     }
-    catch (e) {
-        msg('لم يتم الحفظ: ' + e.message);
-        return false;
-    } }
     const isDue = r => r.status !== 'done' && r.due && r.due <= today();
     const late = r => r.status !== 'done' && r.due && r.due < today();
     const norm = s => normalizeSearchText(s || '');

@@ -10,7 +10,7 @@
     const date = () => getLocalDateStr();
     const validDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s + 'T12:00:00')) && getLocalDateStr(new Date(s + 'T12:00:00')) === s;
     const clean = t => ({ id: String(t.id || uid()).slice(0, 150), store: String(t.store || 'all').slice(0, 150), title: String(t.title || '').slice(0, 160), priority: Object.hasOwn(priorities, t.priority) ? t.priority : 'normal', status: Object.hasOwn(labels, t.status) ? t.status : 'open', due: validDate(t.due) ? t.due : '', time: /^([01]\d|2[0-3]):[0-5]\d$/.test(t.time || '') ? t.time : '', note: String(t.note || '').slice(0, 4000), share: String(t.share || '').slice(0, 2000), created: validDate(t.created) ? t.created : date(), completed: validDate(t.completed) ? t.completed : '', shared: validDate(t.shared) ? t.shared : '' });
-    let tasks = [], editId = null, editStore = 'all', storageOK = true;
+    let tasks = [], editId = null, editStore = 'all', storageOK = true, saveBusy = false;
     function status(msg) { $('workStorageStatus').textContent = msg; }
     try {
         const raw = localStorage.getItem(KEY);
@@ -32,6 +32,12 @@
             status('تعذر قراءة النسخة القديمة؛ لا يمكن الحفظ.');
             return false;
         }
+        if (saveBusy) {
+            status('هناك عملية حفظ للمهام جارية؛ انتظر اكتمالها.');
+            return false;
+        }
+        saveBusy = true;
+        status('جارٍ حفظ المهام الشخصية…');
         try {
             await savePersonalPart('tasks', next);
             tasks = next;
@@ -41,6 +47,9 @@
         catch (e) {
             status('لم يتم الحفظ: ' + e.message);
             return false;
+        }
+        finally {
+            saveBusy = false;
         }
     }
     const scope = () => state.activeStoreId || 'all';
