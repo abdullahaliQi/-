@@ -27,6 +27,7 @@ const CacheService={getScriptCache(){return {get(k){const x=cache.get(k);return 
 const ctx={Utilities,CacheService,ContentService:{MimeType:{JSON:'JSON'},createTextOutput(s){return {body:s,setMimeType(){return this;},getContent(){return this.body;}};}},PropertiesService:{getScriptProperties(){return {getProperty(k){return props[k]||null;},setProperty(k,v){props[k]=v;}};}},SpreadsheetApp:{},Date,JSON,Math,String,Number,Array,Object,RegExp,Error,console};
 vm.createContext(ctx); vm.runInContext(fs.readFileSync(require('path').join(__dirname, '..', 'gas', 'Code.gs'),'utf8'),ctx);
 const ss=new Spreadsheet();
+ctx.SpreadsheetApp.getActiveSpreadsheet = () => ss;
 const state={stores:[{id:'st_A',name:'Store A',deleted:false},{id:'st_B',name:'Store B',deleted:false}],orders:[
 {id:'ord_A',storeId:'st_A',customer:'Customer A',item:'Item A',status:'تم التثبيت',qty:2,productId:'prod_A',stockDeducted:true,stockDeductedQty:2,stockDeductedProductId:'prod_A',total:1000},
 {id:'ord_B',storeId:'st_B',customer:'Customer B',item:'Item B',status:'بانتظار التأكيد',qty:1,total:20}],

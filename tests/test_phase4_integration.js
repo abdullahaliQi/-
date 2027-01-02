@@ -92,9 +92,40 @@ function assert(ok,msg){if(!ok)throw Error(msg);}
 function call(body){return parse(ctx.doPost({postData:{contents:JSON.stringify(body)}}));}
 function adminCall(body){return parse(ctx.doPost({postData:{contents:JSON.stringify({token:'phase4-admin-test-token',...body})}}));}
 
-// Accounts: create two unique accounts.
+// Accounts: create two unique accounts using the current hash profile.
 let r=adminCall({action:'storeAccounts.save',storeId:'st_A',username:'store.owner',password:'StrongPass!123',active:true}); assert(r.ok,'create A account');
 r=adminCall({action:'storeAccounts.save',storeId:'st_B',username:'store.other',password:'OtherPass!456',active:true}); assert(r.ok,'create B account');
+const accountsSheet = central.getSheetByName('_StoreAccounts');
+let accountRows = accountsSheet.getRange(2,1,2,11).getValues();
+assert(accountRows[0][6] === 'pbkdf2-hmac-sha256-v3-120000','new accounts use the current hash profile');
+
+// Simulate a v2 account (10k rounds) and a v1 account (120k rounds) created by
+// either historical server/template. Both must remain usable after deployment.
+accountRows[0][6] = 'pbkdf2-hmac-sha256-v2-10000';
+accountRows[0][5] = ctx.hashStorePasswordWithRounds_('StrongPass!123', accountRows[0][4], 10000);
+accountRows[1][6] = 'pbkdf2-hmac-sha256-v1';
+accountRows[1][5] = ctx.hashStorePasswordWithRounds_('OtherPass!456', accountRows[1][4], 120000);
+accountsSheet.getRange(2,1,2,11).setValues(accountRows);
+
+// Missing pepper must fail closed instead of silently rotating the key and
+// making all existing hashes unverifiable.
+const originalPepper = properties.STORE_PASSWORD_PEPPER;
+delete properties.STORE_PASSWORD_PEPPER;
+let pepperMissingError = false;
+try { ctx.storePasswordPepper_(); } catch (err) { pepperMissingError = /STORE_PASSWORD_PEPPER/.test(String(err)); }
+assert(pepperMissingError,'missing pepper is detected when account hashes already exist');
+properties.STORE_PASSWORD_PEPPER = originalPepper;
+
+// Login with the v2 account; a successful login migrates its hash to v3.
+r=call({action:'storePortal.login',username:'store.owner',password:'StrongPass!123'}); assert(r.ok&&r.sessionToken,'login A legacy v2 account');
+accountRows = accountsSheet.getRange(2,1,2,11).getValues();
+assert(accountRows[0][6] === 'pbkdf2-hmac-sha256-v3-120000','v2 hash upgraded after successful login');
+
+// The v1 120k format remains compatible; migration updates its version label.
+const legacyV1Login = call({action:'storePortal.login',username:'store.other',password:'OtherPass!456'});
+assert(legacyV1Login.ok&&legacyV1Login.sessionToken,'login B legacy v1 account');
+accountRows = accountsSheet.getRange(2,1,2,11).getValues();
+assert(accountRows[1][6] === 'pbkdf2-hmac-sha256-v3-120000','v1 hash version migrated after successful login');
 
 // Login and scope: only A data may be present in the returned snapshot.
 r=call({action:'storePortal.login',username:'store.owner',password:'StrongPass!123'}); assert(r.ok&&r.sessionToken,'login A');
@@ -172,9 +203,13 @@ assert(reportA.getSheetByName('الاستفسارات').getRange(2,1,1,8).getVal
 r=adminCall({action:'storeAccounts.toggle',storeId:'st_A',active:false}); assert(r.ok,'deactivate A account');
 r=call({action:'storePortal.dashboard',sessionToken:token}); assert(!r.ok&&r.auth===false,'deactivation invalidates session');
 r=call({action:'storePortal.login',username:'store.owner',password:'wrong'}); assert(!r.ok,'wrong password rejected');
+for (let i=0;i<10;i++) call({action:'storePortal.login',username:'unknown.user.'+i,password:'WrongPass!123'});
+r=call({action:'storePortal.login',username:'unknown.user.final',password:'WrongPass!123'});
+assert(!r.ok&&/حالياً/.test(r.error),'unknown usernames are rate-limited across the portal');
 
 console.log('PHASE 4 INTEGRATION TESTS PASSED');
-console.log('- Account authentication and tenant-scoped snapshots');
+console.log('- Account authentication, legacy hash compatibility, and automatic hash migration');
+console.log('- Missing pepper fails closed; unknown-username scans are rate-limited');
 console.log('- Cross-tenant reads/writes rejected, including corrupt cross-store product references');
 console.log('- Order stock restore/reserve/idempotence and quantity validation');
 console.log('- Inquiry status and inventory mutation validation');
